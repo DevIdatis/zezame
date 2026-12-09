@@ -1,3 +1,4 @@
+import { HoursHmPipe } from '../../../core/hours-hm.pipe';
 import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import {
   LucideAngularModule,
@@ -12,13 +13,16 @@ import {
   Target,
   ChevronRight,
   Sparkles,
+  Coffee,
   LucideIconData,
 } from 'lucide-angular';
+import { RouterLink } from '@angular/router';
 import { TimeService } from 'services/time.service';
 import { AuthService } from 'services/auth.service';
 import { ProjectService } from 'services/project.service';
 import { distinctUntilChanged, Subject, takeUntil } from 'rxjs';
 import { EntryType, Project, TimeEntry } from '../../../core/models';
+import { formatSecondsHm } from '../../../core/time-format';
 import { BreakdownPeriod, BreakDownDialog } from './components/break-down-dialog/break-down-dialog';
 import {
   AssignActivityDialog,
@@ -26,7 +30,7 @@ import {
 } from './components/assign-activity-dialog/assign-activity-dialog';
 
 interface RecentActivity {
-  id: number;
+  id: string;
   project: string;
   task: string;
   duration: string;
@@ -46,7 +50,7 @@ type TimerStatus = 'idle' | 'working' | 'paused';
 
 @Component({
   selector: 'app-timer',
-  imports: [LucideAngularModule, BreakDownDialog, AssignActivityDialog],
+  imports: [HoursHmPipe, LucideAngularModule, BreakDownDialog, AssignActivityDialog, RouterLink],
   templateUrl: './timer.html',
   styleUrl: './timer.scss',
 })
@@ -84,11 +88,11 @@ export class Timer implements OnInit, OnDestroy {
     Target,
     ChevronRight,
     Sparkles,
+    Coffee,
   };
 
   // State signals
   isTimerRunning = signal(false);
-  timerTime = signal('00:45:23');
   breakdownPeriod = signal<BreakdownPeriod | null>(null);
   currentTask = signal('Sin actividad');
   assignOpen = signal(false);
@@ -106,58 +110,29 @@ export class Timer implements OnInit, OnDestroy {
   // Meta del día
   readonly goalHours = 6;
   readonly goalProgress = computed(() => {
-    const pct = (this.todayWorkSeconds() / (this.goalHours * 3600)) * 100;
+    const pct = (this.workElapsed() / (this.goalHours * 3600)) * 100;
     return Math.min(100, Math.round(pct));
   });
-  readonly workedTodayLabel = computed(() => this.formatHm(this.todayWorkSeconds()));
+  readonly workedTodayLabel = computed(() => this.formatHm(this.workElapsed()));
   readonly goalRemainingLabel = computed(() => {
-    const remaining = this.goalHours * 3600 - this.todayWorkSeconds();
+    const remaining = this.goalHours * 3600 - this.workElapsed();
     return remaining > 0 ? this.formatHm(remaining) : null;
   });
 
-  // TODO(Fase 6): reemplazar por actividad reciente real del backend
-  readonly mockRecentActivity: RecentActivity[] = [
-    {
-      id: 1,
-      project: 'Diseño Web Zezame',
-      task: 'Diseño de landing page',
-      duration: '2h 15m',
-      time: 'Hoy, 10:30',
-    },
-    {
-      id: 2,
-      project: 'App Mobile React',
-      task: 'Implementación de auth',
-      duration: '1h 45m',
-      time: 'Hoy, 08:15',
-    },
-    {
-      id: 3,
-      project: 'Dashboard Analytics',
-      task: 'Gráficos de rendimiento',
-      duration: '3h 20m',
-      time: 'Ayer, 14:00',
-    },
-    {
-      id: 4,
-      project: 'API Backend',
-      task: 'Endpoints de usuarios',
-      duration: '2h 00m',
-      time: 'Ayer, 09:30',
-    },
-  ];
+  // Totales reales (segundos de trabajo cerrados; la sesión en curso se suma aparte)
+  weekWorkSeconds = signal(0);
+  monthWorkSeconds = signal(0);
+  todayBreakSeconds = signal(0);
+  recentActivity = signal<RecentActivity[]>([]);
 
-  // Signals para estadísticas reactivas
-  todayHours = signal<string>('Nada');
-  weekHours = signal<string>('Nada');
-  monthHours = signal<string>('Nada');
-  productivity = signal<number>(0);
+  private readonly currentWork = computed(() => (this.isRunning() ? this.elapsed() : 0));
+  private readonly currentBreak = computed(() => (this.status() === 'paused' ? this.elapsed() : 0));
 
-  // Stats computados automáticamente
+  // Stats computados automáticamente (incluyen la sesión en curso)
   stats = computed<Stat[]>(() => [
     {
       label: 'Hoy',
-      value: this.todayHours(),
+      value: this.format(this.workElapsed()),
       icon: Clock,
       color: 'coral',
       period: 'day',
@@ -165,7 +140,7 @@ export class Timer implements OnInit, OnDestroy {
     },
     {
       label: 'Esta semana',
-      value: this.weekHours(),
+      value: formatSecondsHm(this.weekWorkSeconds() + this.currentWork()),
       icon: Calendar,
       color: 'cyan',
       period: 'week',
@@ -173,18 +148,18 @@ export class Timer implements OnInit, OnDestroy {
     },
     {
       label: 'Este mes',
-      value: this.monthHours(),
+      value: formatSecondsHm(this.monthWorkSeconds() + this.currentWork()),
       icon: TrendingUp,
       color: 'yellow',
       period: 'month',
       emoji: '📈',
     },
     {
-      label: 'Productividad',
-      value: `${this.productivity()}%`,
-      icon: Zap,
+      label: 'Pausas hoy (no cuentan)',
+      value: formatSecondsHm(this.todayBreakSeconds() + this.currentBreak()),
+      icon: Coffee,
       color: 'lime',
-      emoji: '⚡',
+      emoji: '☕',
     },
   ]);
 
@@ -200,6 +175,7 @@ export class Timer implements OnInit, OnDestroy {
     this.projectService.list().subscribe({
       next: (list) => {
         this.projects.set(list);
+        this.loadTotals();
         if (!this.currentProject() && list.length > 0) {
           this.currentProject.set(list[0]);
         }
@@ -233,9 +209,10 @@ export class Timer implements OnInit, OnDestroy {
         }
 
         if (entry.type === EntryType.Break) {
+          // En pausa el contador de trabajo se congela; el tiempo de pausa se cuenta aparte.
           this.status.set('paused');
           this.isTimerRunning.set(false);
-          this.elapsed.set(0);
+          this.startTick(entry.startTime);
           return;
         }
 
@@ -270,6 +247,72 @@ export class Timer implements OnInit, OnDestroy {
       },
       error: (err) => console.error('Error cargando entradas:', err),
     });
+    this.loadTotals();
+  }
+
+  /** Semana (lunes a domingo), mes natural y actividad reciente de los últimos 7 días. */
+  private loadTotals(): void {
+    const now = new Date();
+    const weekStart = new Date(now);
+    weekStart.setHours(0, 0, 0, 0);
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+    weekEnd.setMilliseconds(-1);
+
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    monthEnd.setMilliseconds(-1);
+
+    this.time.list(weekStart, weekEnd).subscribe((list) => this.weekWorkSeconds.set(this.closedSeconds(list, EntryType.Work)));
+    this.time.list(monthStart, monthEnd).subscribe((list) => this.monthWorkSeconds.set(this.closedSeconds(list, EntryType.Work)));
+
+    const recentFrom = new Date(now);
+    recentFrom.setHours(0, 0, 0, 0);
+    recentFrom.setDate(recentFrom.getDate() - 6);
+    const todayEnd = new Date(now);
+    todayEnd.setHours(23, 59, 59, 999);
+    this.time.list(recentFrom, todayEnd).subscribe((list) => this.buildRecent(list));
+  }
+
+  private closedSeconds(list: TimeEntry[], type: EntryType): number {
+    return list
+      .filter((e) => e.type === type && e.endTime)
+      .reduce((sum, e) => sum + this.entrySeconds(e), 0);
+  }
+
+  private entrySeconds(e: TimeEntry): number {
+    return Math.max(0, Math.floor((new Date(e.endTime!).getTime() - new Date(e.startTime).getTime()) / 1000));
+  }
+
+  private buildRecent(list: TimeEntry[]): void {
+    const projectName = (id?: string | null) =>
+      (id && this.projects().find((p) => p.id === id)?.name) || 'Sin proyecto';
+    const today = new Date().toDateString();
+    const yesterday = new Date(Date.now() - 86_400_000).toDateString();
+    const dayLabel = (d: Date) =>
+      d.toDateString() === today
+        ? 'Hoy'
+        : d.toDateString() === yesterday
+          ? 'Ayer'
+          : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' });
+
+    this.recentActivity.set(
+      list
+        .filter((e) => e.type === EntryType.Work && e.endTime)
+        .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
+        .slice(0, 5)
+        .map((e) => {
+          const start = new Date(e.startTime);
+          return {
+            id: e.id,
+            project: projectName(e.projectId),
+            task: e.description || 'Sin descripción',
+            duration: this.formatHm(this.entrySeconds(e)),
+            time: `${dayLabel(start)}, ${start.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`,
+          };
+        }),
+    );
   }
 
   openBreakdown(period?: BreakdownPeriod) {
@@ -312,21 +355,7 @@ export class Timer implements OnInit, OnDestroy {
     }
 
     this.todayWorkSeconds.set(totalSeconds);
-    this.todayHours.set(this.formatDuration(totalSeconds));
-  }
-
-  private formatDuration(totalSeconds: number): string {
-    if (totalSeconds === 0) return '00:00:00';
-
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-
-    const hh = hours.toString().padStart(2, '0');
-    const mm = minutes.toString().padStart(2, '0');
-    const ss = seconds.toString().padStart(2, '0');
-
-    return `${hh}:${mm}:${ss}`;
+    this.todayBreakSeconds.set(this.closedSeconds(list, EntryType.Break));
   }
 
   start(): void {

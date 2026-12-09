@@ -1,5 +1,6 @@
 import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   LucideAngularModule,
   Settings as SettingsIcon,
@@ -14,12 +15,9 @@ import {
   Monitor,
   Check,
   ChevronRight,
-  Camera,
   Mail,
   Lock,
   Smartphone,
-  Trash2,
-  Download,
   LucideIconData,
 } from 'lucide-angular';
 import { UserService } from 'services/user.service';
@@ -46,7 +44,7 @@ interface NotificationPrefs {
 
 @Component({
   selector: 'app-settings',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, RouterLink],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -72,12 +70,9 @@ export class Settings implements OnInit {
     Monitor,
     Check,
     ChevronRight,
-    Camera,
     Mail,
     Lock,
     Smartphone,
-    Trash2,
-    Download,
   };
 
   activeTab = signal<TabId>('profile');
@@ -88,7 +83,7 @@ export class Settings implements OnInit {
     { id: 'notifications', label: 'Notificaciones', icon: Bell, canSee: true },
     { id: 'appearance', label: 'Apariencia', icon: Palette, canSee: true },
     { id: 'security', label: 'Seguridad', icon: Shield, canSee: true },
-    { id: 'billing', label: 'Facturación', icon: CreditCard, canSee: this.isOwner() },
+    { id: 'billing', label: 'Facturación', icon: CreditCard, canSee: this.isOwner() || this.isAdmin() },
   ];
 
   // ===== Perfil =====

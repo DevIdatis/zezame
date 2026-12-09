@@ -195,7 +195,7 @@
               <div class="flex items-center justify-between text-sm">
                 <div class="flex items-center gap-1 text-muted-foreground">
                   <lucide-icon [img]="icons.Clock" class="w-4 h-4"></lucide-icon>
-                  <span>{{ project.hours }}h</span>
+                  <span>{{ project.hours | hm }}</span>
                 </div>
                 <div class="flex items-center gap-1 text-muted-foreground">
                   <lucide-icon [img]="icons.CheckCircle2" class="w-4 h-4"></lucide-icon>
@@ -262,7 +262,7 @@
             <div class="hidden md:flex items-center gap-6 text-sm text-muted-foreground">
               <div class="flex items-center gap-1">
                 <lucide-icon [img]="icons.Clock" class="w-4 h-4"></lucide-icon>
-                {{ project.hours }}h
+                {{ project.hours | hm }}
               </div>
               <div class="w-24">
                 <div class="h-2 bg-muted rounded-full overflow-hidden">

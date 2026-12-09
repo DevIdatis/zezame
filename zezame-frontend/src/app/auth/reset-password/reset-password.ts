@@ -2,10 +2,12 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
+import { PasswordInput, strongPassword } from '../../shared/password-input/password-input';
+import { apiErrorMessage } from '../../core/api-error';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, PasswordInput],
   templateUrl: './reset-password.html',
 })
 export class ResetPassword {
@@ -19,7 +21,7 @@ export class ResetPassword {
   submitting = signal(false);
 
   form = this.fb.group({
-    newPassword: ['', [Validators.required, Validators.minLength(8)]],
+    newPassword: ['', [Validators.required, strongPassword]],
   });
 
   submit(): void {
@@ -34,8 +36,10 @@ export class ResetPassword {
       },
       error: (e) => {
         this.error.set(
-          e?.error?.message ??
-            'No se pudo restablecer la contraseña. El enlace puede haber caducado o la contraseña no cumple los requisitos (mínimo 8 caracteres, con mayúscula, minúscula y número).',
+          apiErrorMessage(
+            e,
+            'No se pudo restablecer la contraseña. El enlace puede haber caducado: solicita uno nuevo.',
+          ),
         );
         this.submitting.set(false);
       },

@@ -121,7 +121,7 @@
       <div
         class="p-4 rounded-2xl bg-gradient-to-br from-coral/30 via-yellow/15 to-cyan/30 border border-border/50"
       >
-        <div class="flex items-center gap-3 mb-3">
+        <div class="flex items-center gap-3">
           <img
             [src]="user().avatar"
             [alt]="user().name"
@@ -129,13 +129,8 @@
           />
           <div>
             <p class="font-semibold text-foreground">{{ user().name }}</p>
-            <p class="text-xs text-muted-foreground">{{ user().level }}</p>
+            <p class="text-xs text-muted-foreground">{{ user().roleLabel }}</p>
           </div>
-        </div>
-        <div class="flex items-center gap-2 text-sm">
-          <lucide-icon [img]="icons.Flame" class="w-4 h-4 text-coral"></lucide-icon>
-          <span class="text-coral font-semibold">{{ user().streak }} días de racha</span>
-          <span class="text-xl">🔥</span>
         </div>
       </div>
 
@@ -159,7 +154,7 @@
         <h1 class="text-3xl font-display font-bold text-foreground">
           ¡Hola, {{ firstName() }}! 👋
         </h1>
-        <p class="text-muted-foreground mt-1">Llevas una semana increíble, ¡sigue así! 💪</p>
+        <p class="text-muted-foreground mt-1">Este es tu resumen de hoy.</p>
       </div>
 
       <div class="flex items-center gap-3">

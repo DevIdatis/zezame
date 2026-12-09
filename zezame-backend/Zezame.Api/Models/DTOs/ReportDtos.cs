@@ -19,21 +19,22 @@ namespace Zezame.Api.Models.DTOs {
         IReadOnlyList<DayEntryDto> Entries
     );
 
-    // Resumen del mes (4 stats con variación vs mes anterior)
+    // Resumen del mes (4 stats con variación vs mes anterior).
+    // TotalHours = solo trabajo; las pausas van aparte en BreakHours.
     public record SummaryDto(
         double TotalHours,
         double TotalChange,
         double AvgDailyHours,
         double AvgChange,
-        int Productivity,
-        double ProductivityChange,
-        double FocusHours,
-        double FocusChange
+        double BreakHours,
+        double BreakChange,
+        int DaysWorked,
+        double DaysChange
     );
 
     public record ProjectBreakdownDto(string Name, double Hours, int Percentage);
 
     public record WeeklyPointDto(string Week, double Hours, int Target);
 
-    public record TeamMemberDto(string Name, string Avatar, double Hours, int Productivity);
+    public record TeamMemberDto(string Name, string Avatar, double Hours, double BreakHours);
 }

@@ -74,7 +74,7 @@
                 {{ day.day }}
               </span>
               @if (day.hours > 0) {
-                <span class="text-xs text-muted-foreground">{{ day.hours }}h</span>
+                <span class="text-xs text-muted-foreground">{{ day.hours | hm }}</span>
               }
               @if (isToday(day.day)) {
                 <div
@@ -203,7 +203,7 @@
                   ></div>
                 </div>
                 <span class="text-sm font-medium text-foreground w-12 text-right">
-                  {{ d.hours }}h
+                  {{ d.hours | hm }}
                 </span>
               </div>
             }
@@ -211,7 +211,7 @@
           <div class="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
             <span class="text-sm text-muted-foreground">Total semanal</span>
             <span class="text-lg font-display font-bold text-coral">
-              {{ weeklyTotal() | number: '1.0-1' }}h
+              {{ weeklyTotal() | hm }}
             </span>
           </div>
         </div>

@@ -64,20 +64,7 @@
 
             <div class="space-y-2">
               <label for="acc-pass" class="text-sm font-medium">Contraseña</label>
-              <input
-                id="acc-pass"
-                type="password"
-                autocomplete="new-password"
-                formControlName="password"
-                placeholder="••••••••"
-                class="h-12 w-full rounded-xl border-2 border-border/50 bg-background/50 px-4 focus:outline-none focus:border-coral"
-              />
-              <span
-                class="text-xs"
-                [class]="form.controls.password.invalid && form.controls.password.touched ? 'text-coral' : 'text-muted-foreground'"
-              >
-                Mínimo 8 caracteres, con mayúscula, minúscula y número.
-              </span>
+              <app-password-input inputId="acc-pass" formControlName="password" />
             </div>
 
             @if (error()) {

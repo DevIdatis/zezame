@@ -1,18 +1,25 @@
 @if (isOpen) {
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md">
     <div
-      class="relative sm:max-w-md w-full mx-4 p-0 bg-gradient-to-br from-background via-background to-coral/5 rounded-3xl border border-border/50 shadow-2xl overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="isSignUp ? 'Crear cuenta' : 'Iniciar sesión'"
+      class="relative sm:max-w-md w-full mx-4 p-0 bg-gradient-to-br from-background via-background to-coral/5 rounded-3xl border border-border/50 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden"
     >
-      <!-- Decorations -->
-      <div
-        class="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-coral/30 to-yellow/30 rounded-full blur-3xl"
-      ></div>
-      <div
-        class="absolute -bottom-20 -left-20 w-40 h-40 bg-gradient-to-br from-cyan/30 to-lime/30 rounded-full blur-3xl"
-      ></div>
+      <!-- Decoraciones: en su propia capa recortada, para que no desplacen el contenido -->
+      <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">
+        <div
+          class="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-coral/30 to-yellow/30 rounded-full blur-3xl"
+        ></div>
+        <div
+          class="absolute -bottom-20 -left-20 w-40 h-40 bg-gradient-to-br from-cyan/30 to-lime/30 rounded-full blur-3xl"
+        ></div>
+      </div>
 
       <!-- Close -->
       <button
+        type="button"
+        aria-label="Cerrar"
         (click)="closeModal()"
         class="absolute top-4 right-4 p-2 rounded-full hover:bg-muted transition-colors"
       >
@@ -123,6 +130,9 @@
               Requerido
             </span>
           }
+          @if (isSignUp) {
+            <app-password-input inputId="signup-pass" formControlName="password" />
+          } @else {
           <div class="relative">
             <lucide-icon
               [img]="Lock"
@@ -140,6 +150,7 @@
             <button
               type="button"
               (click)="showPassword = !showPassword"
+              [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
               class="absolute right-4 top-1/2 -translate-y-1/2"
             >
               <lucide-icon
@@ -148,6 +159,7 @@
               ></lucide-icon>
             </button>
           </div>
+          }
         </div>
         @if (!isSignUp) {
           <div class="text-right -mt-2">
@@ -161,11 +173,6 @@
           </div>
         }
 
-        @if (resetMsg) {
-          <p class="text-sm text-muted-foreground bg-muted/50 rounded-xl px-4 py-2">
-            {{ resetMsg }}
-          </p>
-        }
         <!-- Submit -->
         <button
           type="submit"

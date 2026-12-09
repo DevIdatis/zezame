@@ -8,7 +8,9 @@ namespace Zezame.Domain.Interfaces {
         Task<bool> IsMemberAsync(Guid projectId, Guid userId);
 
         // Proyectos del usuario (propios o como miembro) con navegaciones para calcular stats
-        Task<IEnumerable<Project>> GetAllWithStatsAsync(Guid userId, ProjectStatus? status = null);
+        // allInOrganization: Owner/Admin ven todos los proyectos de su organización (el filtro de tenant
+        // de EF limita el resultado a ella); el resto, solo los suyos o en los que es miembro.
+        Task<IEnumerable<Project>> GetAllWithStatsAsync(Guid userId, ProjectStatus? status = null, bool allInOrganization = false);
         Task AddMemberAsync(ProjectMember member);
 
         // IDs de usuarios con los que el usuario comparte proyecto (propietarios y

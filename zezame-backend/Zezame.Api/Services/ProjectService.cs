@@ -42,7 +42,9 @@ namespace Zezame.Api.Services {
         }
 
         public async Task<IEnumerable<ProjectDto>> GetProjectsAsync(Guid userId, ProjectStatus? status = null) {
-            var projects = await _projects.GetAllWithStatsAsync(userId, status);
+            var user = await _users.GetByIdAsync(userId) ?? throw new UnauthorizedException();
+            var seesAll = user.Role is OrganizationRole.Admin or OrganizationRole.Owner;
+            var projects = await _projects.GetAllWithStatsAsync(userId, status, seesAll);
             return projects.Select(p => MapToDto(p, p.Owner?.FullName ?? "Unknown"));
         }
 
@@ -141,8 +143,10 @@ namespace Zezame.Api.Services {
         }
 
         private static ProjectDto MapToDto(Project p, string ownerName) {
-            var totalMinutes = p.TimeEntries?.Sum(te => te.DurationMin ?? 0) ?? 0;
-            var hours = Math.Round(totalMinutes / 60.0, 1);
+            var totalSeconds = p.TimeEntries?
+                .Where(te => te.Type == EntryType.Work && !te.IsDeleted)
+                .Sum(Durations.Seconds) ?? 0;
+            var hours = Durations.ToHours(totalSeconds);
 
             var tasksTotal = p.Activities?.Count ?? 0;
             var tasksCompleted = p.Activities?.Count(a => a.Status == ActivityStatus.Done) ?? 0;

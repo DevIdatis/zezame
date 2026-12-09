@@ -28,6 +28,15 @@ builder.WebHost.ConfigureKestrel(o => {
 
 var frontendUrl = builder.Configuration["FrontendUrl"] ?? "http://localhost:4200";
 
+// Los enlaces de los emails (recuperar contraseña, invitaciones, verificación) se construyen
+// con FrontendUrl. En producción, un valor ausente o local genera enlaces que no abren nada.
+if (builder.Environment.IsProduction() &&
+    (!Uri.TryCreate(frontendUrl, UriKind.Absolute, out var frontendUri) || frontendUri.IsLoopback ||
+     frontendUri.Scheme != Uri.UriSchemeHttps))
+    throw new InvalidOperationException(
+        "En Production 'FrontendUrl' (FRONTEND_URL) debe ser la URL pública https del frontend; " +
+        "si no, los enlaces de los emails apuntan a una dirección que no existe.");
+
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException(
         "Falta la configuración 'Jwt:Key'. Defínela en user-secrets o en una variable de entorno.");

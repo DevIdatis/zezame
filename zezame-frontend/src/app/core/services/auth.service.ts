@@ -25,6 +25,19 @@ const CSRF_HEADERS = new HttpHeaders({ 'X-Requested-With': 'XMLHttpRequest' });
 const LEGACY_KEYS = ['token', 'expires', 'refreshToken'];
 
 /**
+ * Decodifica el payload de un JWT respetando UTF-8.
+ * `atob` devuelve bytes como caracteres Latin-1, así que «José» salía como «JosÃ©»;
+ * hay que pasar esos bytes por TextDecoder.
+ */
+export function decodeJwtPayload(token: string): unknown {
+  const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder('utf-8').decode(bytes));
+}
+
+/**
  * Sesión del usuario.
  *
  * - El access token (15 min) vive solo en memoria: no se guarda en localStorage.
@@ -142,7 +155,7 @@ export class AuthService {
 
   private setUserFromToken(token: string): void {
     try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as any;
+      const payload = decodeJwtPayload(token) as any;
       this.user$.next({
         id: payload.sub || payload.nameidentifier,
         email: payload.email,

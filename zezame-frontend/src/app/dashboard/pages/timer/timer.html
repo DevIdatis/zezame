@@ -166,9 +166,9 @@
           <lucide-icon [img]="icons.Target" class="w-5 h-5 text-coral"></lucide-icon>
           Proyectos Activos
         </h3>
-        <button class="text-sm text-coral hover:underline flex items-center">
+        <a routerLink="/dashboard/projects" class="text-sm text-coral hover:underline flex items-center">
           Ver todos <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4 ml-1"></lucide-icon>
-        </button>
+        </a>
       </div>
       <div class="px-6 pb-6 space-y-4">
         @if (projects().length === 0) {
@@ -187,7 +187,7 @@
                     {{ project.name }}
                   </span>
                 </div>
-                <span class="text-sm text-muted-foreground">{{ project.hours }}h</span>
+                <span class="text-sm text-muted-foreground">{{ project.hours | hm }}</span>
               </div>
               <div class="relative h-2 bg-muted rounded-full overflow-hidden">
                 <div
@@ -210,15 +210,15 @@
           <lucide-icon [img]="icons.Sparkles" class="w-5 h-5 text-yellow"></lucide-icon>
           Actividad Reciente
         </h3>
-        <button class="text-sm text-coral hover:underline flex items-center">
+        <a routerLink="/dashboard/calendar" class="text-sm text-coral hover:underline flex items-center">
           Ver todo <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4 ml-1"></lucide-icon>
-        </button>
+        </a>
       </div>
       <div class="px-6 pb-6 space-y-3">
-        @if (mockRecentActivity.length === 0) {
-          <p class="text-center text-muted-foreground py-10">No hay actividad reciente.</p>
+        @if (recentActivity().length === 0) {
+          <p class="text-center text-muted-foreground py-10">Aún no hay registros en los últimos 7 días.</p>
         } @else {
-          @for (activity of mockRecentActivity; track activity.id) {
+          @for (activity of recentActivity(); track activity.id) {
             <div
               class="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors group cursor-pointer"
             >

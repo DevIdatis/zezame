@@ -1,3 +1,5 @@
+import { formatHoursHm } from '../../../core/time-format';
+import { HoursHmPipe } from '../../../core/hours-hm.pipe';
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import {
@@ -29,7 +31,7 @@ type FilterKey = 'all' | 'active' | 'paused' | 'completed';
 
 @Component({
   selector: 'app-projects',
-  imports: [LucideAngularModule, DatePipe, ProjectFormDialog, ProjectManageDialog],
+  imports: [HoursHmPipe, LucideAngularModule, DatePipe, ProjectFormDialog, ProjectManageDialog],
   templateUrl: './projects.html',
   styleUrl: './projects.scss',
 })
@@ -105,7 +107,7 @@ export class Projects implements OnInit {
         color: 'lime',
         emoji: '🚀',
       },
-      { label: 'Horas Totales', value: `${Math.round(totalHours)}h`, color: 'cyan', emoji: '⏰' },
+      { label: 'Horas Totales', value: formatHoursHm(totalHours), color: 'cyan', emoji: '⏰' },
       {
         label: 'Completados',
         value: `${list.filter((p) => p.status.toLowerCase() === 'completed').length}`,

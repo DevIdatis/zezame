@@ -1,3 +1,4 @@
+import { HoursHmPipe } from '../../../core/hours-hm.pipe';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import {
@@ -23,7 +24,7 @@ interface WeekdaySummary {
 
 @Component({
   selector: 'app-calendar',
-  imports: [LucideAngularModule, DecimalPipe, EntryFormDialog],
+  imports: [HoursHmPipe, LucideAngularModule, DecimalPipe, EntryFormDialog],
   templateUrl: './calendar.html',
   styleUrl: './calendar.scss',
 })

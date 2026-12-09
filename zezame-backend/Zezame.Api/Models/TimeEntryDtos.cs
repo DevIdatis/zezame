@@ -22,7 +22,9 @@ namespace Zezame.Api.Models {
             DateTime? EndTime,
             int? DurationMin,
             string? Description,
-            EntryType Type
+            EntryType Type,
+            Guid? ProjectId = null,
+            Guid? ActivityId = null
         );
     }
 }

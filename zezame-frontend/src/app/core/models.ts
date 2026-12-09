@@ -149,6 +149,8 @@ export interface TimeEntry {
   durationMin: number | null;
   description: string | null;
   type: number;
+  projectId?: string | null;
+  activityId?: string | null;
 }
 
 export enum EntryType {
@@ -241,15 +243,16 @@ export interface DaySummary {
   entries: DayEntry[];
 }
 
+// Resumen del mes. totalHours = solo trabajo; las pausas van aparte (breakHours).
 export interface ReportSummary {
   totalHours: number;
   totalChange: number;
   avgDailyHours: number;
   avgChange: number;
-  productivity: number;
-  productivityChange: number;
-  focusHours: number;
-  focusChange: number;
+  breakHours: number;
+  breakChange: number;
+  daysWorked: number;
+  daysChange: number;
 }
 
 export interface ProjectBreakdown {
@@ -268,7 +271,7 @@ export interface TeamMember {
   name: string;
   avatar: string;
   hours: number;
-  productivity: number;
+  breakHours: number;
 }
 
 // Perfil (GET/PUT /api/users/me)

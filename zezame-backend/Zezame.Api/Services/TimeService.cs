@@ -87,7 +87,7 @@ namespace Zezame.Api.Services {
                 OrganizationId = await ResolveOrganizationIdAsync(userId),
                 StartTime = start,
                 EndTime = end,
-                DurationMin = (int)(end - start).TotalMinutes,
+                DurationMin = Durations.RoundedMinutes(start, end),
                 Description = dto.Description,
                 Type = EntryType.Work,
                 ProjectId = dto.ProjectId,
@@ -107,7 +107,7 @@ namespace Zezame.Api.Services {
                 throw new InvalidOperationException("No hay entrada activa");
 
             entry.EndTime = DateTime.UtcNow;
-            entry.DurationMin = (int)(entry.EndTime.Value - entry.StartTime).TotalMinutes;
+            entry.DurationMin = Durations.RoundedMinutes(entry.StartTime, entry.EndTime.Value);
             entry.UpdatedAt = DateTime.UtcNow;
 
             await _repo.UpdateAsync(entry);
@@ -122,7 +122,7 @@ namespace Zezame.Api.Services {
             // 1. Cerrar entrada de trabajo activa
             var workEntry = await _repo.GetRunningAsync(userId, EntryType.Work) ?? throw new ConflictException("No hay trabajo activo para pausar");
             workEntry.EndTime = DateTime.UtcNow;
-            workEntry.DurationMin = (int)(workEntry.EndTime.Value - workEntry.StartTime).TotalMinutes;
+            workEntry.DurationMin = Durations.RoundedMinutes(workEntry.StartTime, workEntry.EndTime.Value);
             await _repo.UpdateAsync(workEntry);
 
             // 2. Iniciar automáticamente entrada de pausa
@@ -146,17 +146,24 @@ namespace Zezame.Api.Services {
             if (breakEntry == null) throw new ConflictException("No hay pausa activa");
 
             breakEntry.EndTime = DateTime.UtcNow;
-            breakEntry.DurationMin = (int)(breakEntry.EndTime.Value - breakEntry.StartTime).TotalMinutes;
+            breakEntry.DurationMin = Durations.RoundedMinutes(breakEntry.StartTime, breakEntry.EndTime.Value);
             await _repo.UpdateAsync(breakEntry);
 
-            // 2. Iniciar automáticamente trabajo
+            // 2. Iniciar automáticamente trabajo, continuando el proyecto y la tarea del tramo
+            //    anterior a la pausa (si no, todo lo trabajado tras una pausa caía en «Otros»).
+            var previous = (await _repo.ListAsync(userId, breakEntry.StartTime.AddDays(-2), breakEntry.StartTime))
+                .FirstOrDefault(e => e.Type == EntryType.Work && e.EndTime.HasValue && e.StartTime <= breakEntry.StartTime);
+            var now = DateTime.UtcNow;
             var workEntry = new TimeEntry {
                 UserId = userId,
                 OrganizationId = breakEntry.OrganizationId,
-                StartTime = DateTime.UtcNow,
+                StartTime = now,
                 Type = EntryType.Work,
-                Description = "Trabajo reanudado",
-                CreatedAt = DateTime.UtcNow
+                Description = previous?.Description ?? "Trabajo reanudado",
+                ProjectId = previous?.ProjectId,
+                ActivityId = previous?.ActivityId,
+                CreatedAt = now,
+                UpdatedAt = now
             };
             await _repo.AddAsync(workEntry);
 
@@ -168,6 +175,6 @@ namespace Zezame.Api.Services {
             => (await _repo.ListAsync(userId, from, to)).Select(ToVm).ToList();
 
         private static EntryVm ToVm(TimeEntry e)
-            => new(e.Id, e.StartTime, e.EndTime, e.DurationMin, e.Description, e.Type);
+            => new(e.Id, e.StartTime, e.EndTime, e.DurationMin, e.Description, e.Type, e.ProjectId, e.ActivityId);
     }
 }

@@ -1,14 +1,16 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { BehaviorSubject, Observable, tap, shareReplay } from 'rxjs';
+import { BehaviorSubject, Observable, tap, shareReplay, map, distinctUntilChanged } from 'rxjs';
 import { TimeEntry } from '../models';
 import { SignalRService } from './signalR.service';
+import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class TimeService {
   private http = inject(HttpClient);
   private hub = inject(SignalRService);
+  private auth = inject(AuthService);
   private api = environment.apiUrl;
 
   private listCache = new Map<string, Observable<TimeEntry[]>>();
@@ -18,7 +20,18 @@ export class TimeService {
   current$ = this.currentSubject.asObservable();
 
   constructor() {
-    this.syncCurrent();
+    // Las cachés son de un usuario concreto: al cerrar sesión o cambiar de usuario
+    // se vacían, para que nadie vea los datos de la sesión anterior.
+    this.auth.currentUser$
+      .pipe(
+        map((u) => u?.id ?? null),
+        distinctUntilChanged(),
+      )
+      .subscribe((userId) => {
+        this.listCache.clear();
+        this.currentSubject.next(null);
+        if (userId) this.syncCurrent();
+      });
     this.hub.onTimerStarted(() => this.syncCurrent());
     this.hub.onTimerPaused(() => this.syncCurrent());
     this.hub.onTimerResumed(() => this.syncCurrent());
@@ -123,9 +136,8 @@ export class TimeService {
     return { from, to };
   }
 
+  // Cualquier cambio de registro afecta a hoy, a la semana y al mes: se vacía toda la caché.
   private invalidateTodayCache() {
-    const { from, to } = this.todayRange();
-    const key = `${from.toISOString()}_${to.toISOString()}`;
-    this.listCache.delete(key);
+    this.listCache.clear();
   }
 }

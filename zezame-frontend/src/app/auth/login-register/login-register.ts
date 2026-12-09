@@ -13,11 +13,12 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { LoginRequest, RegisterRequest } from '../../core/models';
 import { AsyncPipe } from '@angular/common';
+import { PasswordInput, strongPassword } from '../../shared/password-input/password-input';
 import { ErrorModalService } from '../../core/services/error-modal.service';
 
 @Component({
   selector: 'app-login-register',
-  imports: [FormsModule, ReactiveFormsModule, LucideAngularModule, AsyncPipe],
+  imports: [FormsModule, ReactiveFormsModule, LucideAngularModule, AsyncPipe, PasswordInput],
   templateUrl: './login-register.html',
   styleUrl: './login-register.scss',
 })
@@ -49,7 +50,6 @@ export class LoginRegister implements OnChanges {
   });
 
   showPassword = false;
-  resetMsg = '';
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['isSignUp']) {
@@ -57,16 +57,12 @@ export class LoginRegister implements OnChanges {
     }
   }
 
+  // La recuperación vive en su propia pantalla; si ya escribió el email, se lo pasamos
+  // por el estado de navegación (no por la URL, para que no quede en el historial).
   requestPasswordReset() {
-    const email = this.form.get('email')?.value;
-    if (!email || this.form.get('email')?.invalid) {
-      this.resetMsg = 'Escribe un email válido arriba y vuelve a pulsar.';
-      return;
-    }
-    // Respuesta neutra: el backend no revela si el email existe.
-    this.auth.forgotPassword(email).subscribe({ next: () => {}, error: () => {} });
-    this.resetMsg =
-      'Si ese email tiene cuenta, te hemos enviado instrucciones para restablecer la contraseña.';
+    const email = this.form.get('email')?.value?.trim() || undefined;
+    this.close.emit();
+    this.router.navigate(['/forgot-password'], { state: email ? { email } : {} });
   }
 
   submit() {
@@ -104,7 +100,6 @@ export class LoginRegister implements OnChanges {
     this.form.markAsUntouched();
 
     this.showPassword = false;
-    this.resetMsg = '';
 
     this.close.emit();
   }
@@ -116,6 +111,11 @@ export class LoginRegister implements OnChanges {
 
   private updateValidators(): void {
     const requiredFields = ['fullname', 'organizationName'];
+
+    // Al registrarse se exige la política completa (y se muestra); al entrar, solo que no esté vacía.
+    const password = this.form.get('password');
+    password?.setValidators(this.isSignUp ? [Validators.required, strongPassword] : [Validators.required]);
+    password?.updateValueAndValidity();
 
     for (const name of requiredFields) {
       const control = this.form.get(name);

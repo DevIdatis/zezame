@@ -11,7 +11,6 @@ import {
   LogOut,
   Bell,
   Search,
-  Flame,
   Menu,
   X,
   UserPlus,
@@ -38,8 +37,7 @@ interface UserCard {
   name: string;
   email: string;
   avatar: string;
-  streak: number;
-  level: string;
+  roleLabel: string;
   organization: string;
 }
 
@@ -64,8 +62,7 @@ export class Dashboard {
     LogOut,
     Bell,
     Search,
-    Flame,
-    Menu,
+      Menu,
     X,
     UserPlus,
     Users,
@@ -88,9 +85,12 @@ export class Dashboard {
     this.auth.currentUser$.pipe(takeUntilDestroyed()).subscribe((u) => this.currentUser.set(u));
   }
 
-  // Placeholders cosméticos (aún sin lógica de negocio: racha/nivel)
-  private readonly placeholderStreak = 12;
-  private readonly placeholderLevel = 'Pro Timer ⚡';
+  private static readonly ROLE_LABELS: Record<number, string> = {
+    [OrganizationRole.Owner]: 'Propietario',
+    [OrganizationRole.Admin]: 'Administrador',
+    [OrganizationRole.Manager]: 'Coordinador',
+    [OrganizationRole.Employee]: 'Empleado',
+  };
 
   // Datos que consume la plantilla, derivados del usuario real
   readonly user = computed<UserCard>(() => {
@@ -103,8 +103,7 @@ export class Dashboard {
       name,
       email: u?.email ?? '',
       avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=ffdfbf`,
-      streak: this.placeholderStreak,
-      level: this.placeholderLevel,
+      roleLabel: u ? (Dashboard.ROLE_LABELS[u.role] ?? '') : '',
       organization,
     };
   });
@@ -113,7 +112,7 @@ export class Dashboard {
 
   // Computado: se recalcula si cambia el rol del usuario (p. ej. tras renovar el token).
   readonly navItems = computed<NavItem[]>(() => [
-    { icon: this.icons.Clock, label: 'Timer', path: '/dashboard', canSee: true },
+    { icon: this.icons.Clock, label: 'Temporizador', path: '/dashboard', canSee: true },
     { icon: this.icons.Target, label: 'Proyectos', path: '/dashboard/projects', canSee: true },
     { icon: this.icons.Calendar, label: 'Calendario', path: '/dashboard/calendar', canSee: true },
     { icon: this.icons.TrendingUp, label: 'Reportes', path: '/dashboard/reports', canSee: true },

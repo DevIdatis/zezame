@@ -24,14 +24,14 @@ namespace Zezame.Api.Services {
                 .GroupBy(e => e.StartTime.Day)
                 .ToDictionary(
                     g => g.Key,
-                    g => (Minutes: g.Sum(e => e.DurationMin ?? 0), Count: g.Count())
+                    g => (Seconds: g.Sum(Durations.Seconds), Count: g.Count())
                 );
 
             var daysInMonth = DateTime.DaysInMonth(year, month);
             var result = new List<CalendarDayDto>(daysInMonth);
             for (var d = 1; d <= daysInMonth; d++) {
                 if (byDay.TryGetValue(d, out var v))
-                    result.Add(new CalendarDayDto(d, Math.Round(v.Minutes / 60.0, 1), v.Count));
+                    result.Add(new CalendarDayDto(d, Durations.ToHours(v.Seconds), v.Count));
                 else
                     result.Add(new CalendarDayDto(d, 0, 0));
             }
@@ -46,29 +46,24 @@ namespace Zezame.Api.Services {
             var prev = await AggregateAsync(userId, start.AddMonths(-1), start);
 
             return new SummaryDto(
-                Math.Round(cur.TotalHours, 1), Change(cur.TotalHours, prev.TotalHours),
-                Math.Round(cur.AvgDaily, 1), Change(cur.AvgDaily, prev.AvgDaily),
-                cur.Productivity, Change(cur.Productivity, prev.Productivity),
-                Math.Round(cur.FocusHours, 1), Change(cur.FocusHours, prev.FocusHours)
+                cur.WorkHours, Change(cur.WorkHours, prev.WorkHours),
+                cur.AvgDaily, Change(cur.AvgDaily, prev.AvgDaily),
+                cur.BreakHours, Change(cur.BreakHours, prev.BreakHours),
+                cur.DaysWorked, Change(cur.DaysWorked, prev.DaysWorked)
             );
         }
 
-        private async Task<(double TotalHours, double FocusHours, double AvgDaily, int Productivity)>
+        // Las pausas se informan aparte y NO cuentan como tiempo trabajado.
+        private async Task<(double WorkHours, double BreakHours, double AvgDaily, int DaysWorked)>
             AggregateAsync(Guid userId, DateTime start, DateTime endExclusive) {
             var entries = await _entries.GetByUserAsync(userId, start, endExclusive.AddSeconds(-1));
-            var workMin = entries.Where(e => e.Type == EntryType.Work).Sum(e => e.DurationMin ?? 0);
-            var breakMin = entries.Where(e => e.Type == EntryType.Break).Sum(e => e.DurationMin ?? 0);
-            var daysWorked = entries.Where(e => e.Type == EntryType.Work)
+            var workSec = entries.Where(e => e.Type == EntryType.Work).Sum(Durations.Seconds);
+            var breakSec = entries.Where(e => e.Type == EntryType.Break).Sum(Durations.Seconds);
+            var daysWorked = entries.Where(e => e.Type == EntryType.Work && e.EndTime.HasValue)
                 .Select(e => e.StartTime.Date).Distinct().Count();
 
-            var focusHours = workMin / 60.0;
-            var totalHours = (workMin + breakMin) / 60.0;
-            var avgDaily = daysWorked > 0 ? focusHours / daysWorked : 0;
-            var productivity = (workMin + breakMin) > 0
-                ? (int)Math.Round((double)workMin / (workMin + breakMin) * 100)
-                : 0;
-
-            return (totalHours, focusHours, avgDaily, productivity);
+            var avgDaily = daysWorked > 0 ? Durations.ToHours(workSec / daysWorked) : 0;
+            return (Durations.ToHours(workSec), Durations.ToHours(breakSec), avgDaily, daysWorked);
         }
 
         private static double Change(double cur, double prev) {
@@ -81,16 +76,16 @@ namespace Zezame.Api.Services {
             var start = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
             var entries = await _entries.GetByUserAsync(userId, start, start.AddMonths(1).AddSeconds(-1));
             var work = entries.Where(e => e.Type == EntryType.Work).ToList();
-            var totalMin = work.Sum(e => e.DurationMin ?? 0);
+            var totalSec = work.Sum(Durations.Seconds);
 
             var groups = work
-                .GroupBy(e => e.Project?.Name ?? "Otros")
+                .GroupBy(e => e.Project?.Name ?? "Sin proyecto")
                 .Select(g => {
-                    var min = g.Sum(e => e.DurationMin ?? 0);
+                    var sec = g.Sum(Durations.Seconds);
                     return new ProjectBreakdownDto(
                         g.Key,
-                        Math.Round(min / 60.0, 1),
-                        totalMin > 0 ? (int)Math.Round((double)min / totalMin * 100) : 0);
+                        Durations.ToHours(sec),
+                        totalSec > 0 ? (int)Math.Round(sec / totalSec * 100, MidpointRounding.AwayFromZero) : 0);
                 })
                 .OrderByDescending(x => x.Hours)
                 .ToList();
@@ -104,18 +99,18 @@ namespace Zezame.Api.Services {
             var entries = await _entries.GetByUserAsync(userId, start, start.AddMonths(1).AddSeconds(-1));
             var work = entries.Where(e => e.Type == EntryType.Work);
 
-            var buckets = new Dictionary<int, int>();
+            var buckets = new Dictionary<int, double>();
             foreach (var e in work) {
                 var week = (e.StartTime.Day - 1) / 7 + 1; // 1..5
-                buckets[week] = buckets.GetValueOrDefault(week) + (e.DurationMin ?? 0);
+                buckets[week] = buckets.GetValueOrDefault(week) + Durations.Seconds(e);
             }
 
             var daysInMonth = DateTime.DaysInMonth(year, month);
             var weekCount = (daysInMonth - 1) / 7 + 1;
             var result = new List<WeeklyPointDto>();
             for (var w = 1; w <= weekCount; w++) {
-                var min = buckets.GetValueOrDefault(w);
-                result.Add(new WeeklyPointDto($"Sem {w}", Math.Round(min / 60.0, 1), 40));
+                var sec = buckets.GetValueOrDefault(w);
+                result.Add(new WeeklyPointDto($"Sem {w}", Durations.ToHours(sec), 40));
             }
             return result;
         }
@@ -136,13 +131,10 @@ namespace Zezame.Api.Services {
                 .Where(e => e.User != null)
                 .GroupBy(e => new { e.UserId, e.User.FullName })
                 .Select(g => {
-                    var workMin = g.Where(e => e.Type == EntryType.Work).Sum(e => e.DurationMin ?? 0);
-                    var breakMin = g.Where(e => e.Type == EntryType.Break).Sum(e => e.DurationMin ?? 0);
-                    var productivity = (workMin + breakMin) > 0
-                        ? (int)Math.Round((double)workMin / (workMin + breakMin) * 100)
-                        : 0;
+                    var workSec = g.Where(e => e.Type == EntryType.Work).Sum(Durations.Seconds);
+                    var breakSec = g.Where(e => e.Type == EntryType.Break).Sum(Durations.Seconds);
                     var firstName = g.Key.FullName.Split(' ')[0];
-                    return new TeamMemberDto(g.Key.FullName, firstName, Math.Round(workMin / 60.0, 1), productivity);
+                    return new TeamMemberDto(g.Key.FullName, firstName, Durations.ToHours(workSec), Durations.ToHours(breakSec));
                 })
                 .OrderByDescending(m => m.Hours)
                 .ToList();
@@ -158,7 +150,7 @@ namespace Zezame.Api.Services {
                 .ToList();
 
             var work = entries.Where(e => e.Type == EntryType.Work).ToList();
-            var totalMinutes = work.Sum(e => e.DurationMin ?? 0);
+            var totalMinutes = Durations.ToMinutes(work.Sum(Durations.Seconds));
 
             var dtos = entries
                 .Select(e => new DayEntryDto(
@@ -168,7 +160,7 @@ namespace Zezame.Api.Services {
                     e.Activity?.Name,
                     e.StartTime,
                     e.EndTime,
-                    e.DurationMin,
+                    e.EndTime.HasValue ? Durations.ToMinutes(Durations.Seconds(e)) : null,
                     e.Type.ToString()))
                 .ToList();
 

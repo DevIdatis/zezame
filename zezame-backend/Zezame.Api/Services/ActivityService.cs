@@ -87,7 +87,7 @@ namespace Zezame.Api.Services {
             a.Project?.Name ?? "Unknown",
             a.AssignedTo?.FullName,
             a.EstimatedMinutes,
-            a.TimeEntries?.Sum(te => te.DurationMin),
+            a.TimeEntries is null ? null : Durations.ToMinutes(a.TimeEntries.Where(te => te.Type == EntryType.Work && !te.IsDeleted).Sum(Durations.Seconds)),
             a.CreatedAt
         );
     }
