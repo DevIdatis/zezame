@@ -22,6 +22,8 @@ export interface User {
   organizationId?: string;
   organizationName?: string;
   role: OrganizationRole;
+  /** Administrador de plataforma (sin organización). Solo para la interfaz: la API lo comprueba en BD. */
+  isPlatformAdmin?: boolean;
 }
 
 export interface UserOrgDto {
@@ -299,3 +301,87 @@ export interface AppNotification {
   isRead: boolean;
   createdAt: string;
 }
+
+// ===== Administración de plataforma (Fase 9) =====
+
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface PlanCount {
+  code: PlanCode;
+  name: string;
+  organizations: number;
+  seats: number;
+}
+
+export interface PlatformStats {
+  organizations: number;
+  activeOrganizations: number;
+  suspendedOrganizations: number;
+  users: number;
+  activeUsers: number;
+  byPlan: PlanCount[];
+  /** Ingresos mensuales cobrados por Stripe, sin IVA. No incluye asignaciones manuales. */
+  billedMonthlyRevenue: number;
+  billedSubscriptions: number;
+  manualSubscriptions: number;
+  currency: string;
+}
+
+export interface PlatformOrganization {
+  id: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  planCode: PlanCode;
+  planName: string;
+  status: SubscriptionStatus;
+  seats: number | null;
+  /** Pagada a través de Stripe. */
+  billed: boolean;
+  activeUsers: number;
+}
+
+export interface PlatformMember {
+  id: string;
+  fullName: string;
+  email: string;
+  role: MemberRole;
+  isActive: boolean;
+  emailConfirmed: boolean;
+  createdAt: string;
+}
+
+export interface OrganizationActivity {
+  projects: number;
+  timeEntriesLast30Days: number;
+  lastTimeEntryAt: string | null;
+  pendingInvitations: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  createdAt: string;
+  actorEmail: string;
+  action: string;
+  organizationId: string | null;
+  organizationName: string | null;
+  summary: string | null;
+  reason: string | null;
+}
+
+export interface PlatformOrganizationDetail {
+  organization: PlatformOrganization;
+  subscription: Subscription;
+  members: PlatformMember[];
+  activity: OrganizationActivity;
+  recentAudit: AuditEntry[];
+}
+
+export type OrganizationStatusFilter = 'all' | 'active' | 'suspended';

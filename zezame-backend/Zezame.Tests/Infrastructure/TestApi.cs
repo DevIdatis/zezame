@@ -61,6 +61,25 @@ namespace Zezame.Tests.Infrastructure {
             return await ToSessionAsync(res, email);
         }
 
+        /// <summary>
+        /// Crea un administrador de plataforma (sin organización) directamente en BD, como hace
+        /// el comando del Migrator, e inicia sesión. Devuelve un cliente autenticado.
+        /// </summary>
+        public async Task<(HttpClient Client, Guid UserId, string Email)> CreatePlatformAdminAsync() {
+            var email = UniqueEmail("platform");
+            var user = new User {
+                Email = email, FullName = "Paula Plataforma", PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password),
+                IsPlatformAdmin = true, IsActive = true, EmailConfirmed = true, OrganizationId = null,
+            };
+            await factory.WithDbAsync(async db => { db.Users.Add(user); await db.SaveChangesAsync(); });
+            var res = await Anonymous().PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+            await EnsureOk(res);
+            var token = (await Body(res)).GetProperty("token").GetString()!;
+            var client = factory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return (client, user.Id, email);
+        }
+
         public string LastInvitationToken(string email) {
             var mail = factory.Emails.To(email).LastOrDefault()
                 ?? throw new InvalidOperationException($"No hay email para {email}");

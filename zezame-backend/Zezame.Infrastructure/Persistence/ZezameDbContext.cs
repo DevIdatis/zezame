@@ -20,6 +20,7 @@ namespace Zezame.Infrastructure.Persistence {
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<Plan> Plans => Set<Plan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
+        public DbSet<PlatformAuditLog> PlatformAuditLogs => Set<PlatformAuditLog>();
 
         public ZezameDbContext(DbContextOptions<ZezameDbContext> options, ITenantContext tenant)
             : base(options) {
@@ -66,6 +67,7 @@ namespace Zezame.Infrastructure.Persistence {
             // Catálogo global y suscripción (se lee por OrganizationId explícito).
             modelBuilder.Entity<Plan>().HasQueryFilter(e => !e.IsDeleted);
             modelBuilder.Entity<Subscription>().HasQueryFilter(e => !e.IsDeleted);
+            modelBuilder.Entity<PlatformAuditLog>().HasQueryFilter(e => !e.IsDeleted);
 
             // Aislamiento multi-tenant (fail-closed): sin organización resuelta,
             // CurrentOrganizationId es null y estas consultas no devuelven nada.
@@ -240,6 +242,16 @@ namespace Zezame.Infrastructure.Persistence {
                 .HasIndex(n => new { n.UserId, n.IsRead });
 
             ConfigureBilling(modelBuilder);
+
+            // Auditoría de la administración de plataforma (Fase 9). Sin FKs: el registro
+            // debe sobrevivir aunque el actor o la organización cambien.
+            var audit = modelBuilder.Entity<PlatformAuditLog>();
+            audit.Property(a => a.ActorEmail).HasMaxLength(256).IsRequired();
+            audit.Property(a => a.Action).HasMaxLength(60).IsRequired();
+            audit.Property(a => a.Summary).HasMaxLength(500);
+            audit.Property(a => a.Reason).HasMaxLength(500);
+            audit.HasIndex(a => new { a.OrganizationId, a.CreatedAt });
+            audit.HasIndex(a => a.CreatedAt);
         }
 
         // ===== Planes y suscripciones (Fase 7) =====

@@ -2,7 +2,7 @@
 
 > Documento vivo: estado **verificado en código y tests** de la transformación de Zezame en un SaaS
 > multi-tenant. Sustituye a cualquier estado indicado en mensajes de commit o conversaciones.
-> Última revisión: 2026-12-09 (Fase 8).
+> Última revisión: 2026-12-09 (Fase 9).
 
 ## Numeración
 
@@ -21,7 +21,7 @@ de la interfaz de React a Angular, ya cerrada.
 | 6 | Invitaciones | ✅ Completada | Ver §Fase 6. 25 casos de integración en `InvitationTests` (37 en total en el backend). |
 | 7 | Suscripciones | ✅ Completada | Ver §Fase 7. 10 tests de integración. |
 | 8 | Stripe | ✅ Completada | Ver §Fase 8. 11 tests de integración y 4 de mapeo (62 en total). Verificada de extremo a extremo con la cuenta de pruebas. |
-| 9 | Administración de plataforma | ⏳ Pendiente | `User.IsPlatformAdmin` existe; no hay endpoints. |
+| 9 | Administración de plataforma | ✅ Completada | Ver §Fase 9. 8 tests de integración (70 en total) y 4 de Angular. Verificada en el navegador. |
 | 10 | Seguridad | 🟡 Parcial | Ver "Pendientes conocidos". |
 | 11 | Production readiness | ⏳ Pendiente | |
 
@@ -96,6 +96,34 @@ no con `cancel_at_period_end`.
 
 Las descripciones de los productos de pruebas se alinearon con el catálogo el 2026-12-09 («De 1 a 25 usuarios» y
 «Usuarios ilimitados»). En producción hay que usar los mismos textos.
+
+## Fase 9: administración de plataforma (criterios de aceptación)
+
+- **Quién:** usuarios con `IsPlatformAdmin`, sin organización. Se crean solo con el comando del Migrator
+  `create-platform-admin` (contraseña por variable de entorno, mínimo 12 caracteres); no hay endpoint para
+  crearlos ni para convertir a un usuario de una organización (decisión D1).
+- **Autorización:** política `RequirePlatformAdmin` sobre un claim que pone `TenantResolutionMiddleware` leyendo la
+  BD en cada petición; el claim del token se descarta. Retirar el permiso en BD corta el acceso al instante. Las
+  escrituras vuelven a comprobar el permiso en BD.
+- **API** (`/api/platform`): métricas (`stats`), listado de organizaciones con búsqueda por nombre o email del
+  Owner, filtros por estado y plan y paginación (máximo 100), detalle, suspender, reactivar, asignar plan y
+  auditoría.
+- **Métricas:** organizaciones, usuarios, reparto por plan en vigor e ingresos mensuales **solo de lo cobrado en
+  Stripe** (sin IVA). Las asignaciones manuales se cuentan aparte.
+- **Detalle:** suscripción, plazas, miembros e indicadores de uso **agregados** (proyectos, registros de tiempo de
+  los últimos 30 días, último registro). La plataforma no ve el contenido de las organizaciones.
+- **Suspender/reactivar:** el motivo es obligatorio para suspender. Los usuarios pierden el acceso al instante
+  (peticiones, login y refresh). No se borra nada y la suscripción de Stripe no se cancela.
+- **Asignar plan:** sin cobro (cortesías, acuerdos o volver a Gratis), con motivo obligatorio y validación de
+  plazas del catálogo. Se rechaza (409) si la organización paga con Stripe: el cambio se hace en Stripe y llega
+  por webhook. Si después contratan con Stripe, el plan pagado sustituye al manual.
+- **Auditoría:** tabla `platformauditlogs` (migración `PlatformAuditLog`, solo añade). Guarda actor, acción,
+  organización, resumen del cambio y motivo, en la misma transacción que el cambio. Es de solo inserción.
+- **Frontend:** panel `/platform` (Organizaciones, detalle y Auditoría). Un administrador de plataforma que
+  entra en `/dashboard` va al panel, y los demás usuarios no pueden entrar en `/platform`. Los guards son solo
+  de interfaz.
+- **Fuera de alcance, a propósito:** suplantar a usuarios y borrar organizaciones. Ambas son irreversibles o
+  delicadas y necesitan una decisión de negocio.
 
 ## Pendientes conocidos (priorizados)
 

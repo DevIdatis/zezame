@@ -1,0 +1,48 @@
+<div class="min-h-screen bg-gradient-to-br from-background via-background to-cyan/30 bg-fixed">
+  <header class="sticky top-0 z-40 bg-card/90 backdrop-blur-xl border-b border-border/50">
+    <div class="max-w-7xl mx-auto px-4 lg:px-8 h-16 flex items-center gap-6">
+      <a routerLink="/platform" class="flex items-center gap-3 shrink-0">
+        <span class="w-9 h-9 bg-gradient-to-br from-coral via-yellow to-cyan rounded-xl flex items-center justify-center shadow-lg">
+          <lucide-icon [img]="icons.Clock" class="w-5 h-5 text-white" aria-hidden="true"></lucide-icon>
+        </span>
+        <span class="text-xl font-display font-bold bg-gradient-to-r from-coral via-yellow to-cyan bg-clip-text text-transparent">
+          Zezame
+        </span>
+        <span class="hidden sm:inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-foreground text-background">
+          <lucide-icon [img]="icons.ShieldCheck" class="w-3.5 h-3.5" aria-hidden="true"></lucide-icon>
+          Plataforma
+        </span>
+      </a>
+
+      <nav class="flex items-center gap-1" aria-label="Administración de plataforma">
+        @for (item of nav; track item.path) {
+          <a
+            [routerLink]="item.path"
+            routerLinkActive="bg-coral/10 text-coral"
+            [routerLinkActiveOptions]="{ exact: item.exact }"
+            class="flex items-center gap-2 h-9 px-3 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <lucide-icon [img]="item.icon" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+            <span class="hidden sm:inline">{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+
+      <div class="ml-auto flex items-center gap-3">
+        <span class="hidden md:block text-sm text-muted-foreground truncate max-w-56">{{ user()?.email }}</span>
+        <button
+          type="button"
+          (click)="logout()"
+          class="flex items-center gap-2 h-9 px-3 rounded-xl text-sm font-medium text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+        >
+          <lucide-icon [img]="icons.LogOut" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+          <span class="hidden sm:inline">Cerrar sesión</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 lg:px-8 py-8">
+    <router-outlet />
+  </main>
+</div>

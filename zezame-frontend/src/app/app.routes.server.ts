@@ -5,6 +5,8 @@ export const serverRoutes: ServerRoute[] = [
   // no tiene sentido prerenderizarlo en el servidor -> render en cliente.
   { path: 'dashboard', renderMode: RenderMode.Client },
   { path: 'dashboard/**', renderMode: RenderMode.Client },
+  { path: 'platform', renderMode: RenderMode.Client },
+  { path: 'platform/**', renderMode: RenderMode.Client },
 
   // Landing y páginas públicas: prerender estático.
   { path: '**', renderMode: RenderMode.Prerender },

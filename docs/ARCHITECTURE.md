@@ -55,6 +55,17 @@ por campo.
 - Nadie se modifica a sí mismo desde la gestión de miembros, y el Owner no puede ser modificado ni desactivado.
 - Angular replica estas reglas (`AuthorizationService.canManageRole`) **solo para decidir qué se muestra**.
 
+## Administración de plataforma
+
+- `User.IsPlatformAdmin` sin organización (`OrganizationId = null`). Sin rol de organización: las políticas
+  de rol fallan y los query filters de tenant no devuelven nada, así que no puede usar el área de organización.
+- `TenantResolutionMiddleware` añade el claim `platform_admin` solo si la BD lo dice y borra cualquier claim
+  equivalente del token. La política `RequirePlatformAdmin` exige ese claim.
+- `PlatformRepository` es el único sitio que cruza organizaciones a propósito. Para proyectos y tiempos ignora
+  el filtro de tenant **solo para contar**.
+- Cada escritura (`PlatformService`) se hace en una transacción con bloqueo de la organización y deja su registro
+  en `PlatformAuditLog`. Si falla la auditoría, el cambio se revierte.
+
 ## Plazas (límite de usuarios)
 
 - El límite sale del **plan en vigor** (`SubscriptionService.GetEntitlementAsync`):

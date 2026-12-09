@@ -1,0 +1,347 @@
+<div class="space-y-6">
+  <a routerLink="/platform" class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-coral">
+    <lucide-icon [img]="icons.ArrowLeft" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+    Organizaciones
+  </a>
+
+  @if (notice()) {
+    <div class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm bg-emerald-50 text-emerald-800 border border-emerald-200" role="status">
+      {{ notice() }}
+      <button type="button" (click)="notice.set(null)" class="text-xs font-semibold hover:underline">Cerrar</button>
+    </div>
+  }
+
+  @if (loading() && !detail()) {
+    <div class="space-y-4 animate-pulse" aria-busy="true" aria-label="Cargando organización">
+      <div class="h-24 rounded-2xl bg-muted"></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="h-48 rounded-2xl bg-muted"></div>
+        <div class="h-48 rounded-2xl bg-muted"></div>
+      </div>
+      <div class="h-64 rounded-2xl bg-muted"></div>
+    </div>
+  } @else if (error()) {
+    <div class="bg-card border border-border rounded-2xl p-8 text-center space-y-4" role="alert">
+      <p class="text-muted-foreground">{{ error() }}</p>
+      <button type="button" (click)="reload()" class="inline-flex items-center gap-2 h-10 px-4 rounded-xl border-2 border-border font-semibold hover:border-coral">
+        <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4"></lucide-icon> Reintentar
+      </button>
+    </div>
+  } @else if (detail(); as d) {
+    <!-- Cabecera -->
+    <div class="flex flex-col md:flex-row md:items-center gap-4">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-2xl lg:text-3xl font-display font-bold">{{ d.organization.name }}</h1>
+          @if (d.organization.isActive) {
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Activa</span>
+          } @else {
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-coral/10 text-coral">Suspendida</span>
+          }
+        </div>
+        <p class="text-sm text-muted-foreground">
+          Alta el {{ d.organization.createdAt | date: 'dd/MM/yyyy' }} · Propietario:
+          {{ d.organization.ownerName ?? '—' }} ({{ d.organization.ownerEmail ?? 'sin propietario' }})
+        </p>
+      </div>
+      <div class="md:ml-auto flex flex-wrap gap-2">
+        <button
+          type="button"
+          (click)="openDialog('plan')"
+          class="inline-flex items-center gap-2 h-10 px-4 rounded-xl border-2 border-border font-semibold hover:border-coral transition-colors"
+        >
+          <lucide-icon [img]="icons.Layers" class="w-4 h-4" aria-hidden="true"></lucide-icon> Cambiar plan
+        </button>
+        @if (d.organization.isActive) {
+          <button
+            type="button"
+            (click)="openDialog('suspend')"
+            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl font-semibold text-white bg-coral hover:opacity-90 transition-opacity"
+          >
+            <lucide-icon [img]="icons.PauseCircle" class="w-4 h-4" aria-hidden="true"></lucide-icon> Suspender
+          </button>
+        } @else {
+          <button
+            type="button"
+            (click)="openDialog('reactivate')"
+            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl font-semibold text-white bg-gradient-to-r from-coral to-yellow hover:opacity-90 transition-opacity"
+          >
+            <lucide-icon [img]="icons.PlayCircle" class="w-4 h-4" aria-hidden="true"></lucide-icon> Reactivar
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (!d.organization.isActive) {
+      <div class="flex gap-3 rounded-xl bg-coral/10 border border-coral/30 px-4 py-3 text-sm" role="status">
+        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-coral" aria-hidden="true"></lucide-icon>
+        <p>Organización suspendida: ninguno de sus usuarios puede iniciar sesión ni usar la aplicación. Sus datos se conservan.</p>
+      </div>
+    }
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Suscripción -->
+      <section class="bg-card border border-border/50 rounded-2xl p-5 shadow-sm space-y-3" aria-labelledby="sub-title">
+        <h2 id="sub-title" class="flex items-center gap-2 font-display font-semibold">
+          <lucide-icon [img]="icons.Layers" class="w-4 h-4 text-coral" aria-hidden="true"></lucide-icon> Suscripción
+        </h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xl font-display font-bold">{{ d.subscription.plan.name }}</span>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted">{{ statusLabel[d.subscription.status] }}</span>
+          @if (!d.subscription.plan.isFree) {
+            <span
+              class="text-xs font-semibold px-2 py-0.5 rounded-full"
+              [class]="d.organization.billed ? 'bg-emerald-50 text-emerald-700' : 'bg-yellow/20 text-amber-700'"
+            >
+              {{ d.organization.billed ? 'Cobrada en Stripe' : 'Asignación manual sin cobro' }}
+            </span>
+          }
+        </div>
+        @if (d.subscription.effectivePlan.code !== d.subscription.plan.code) {
+          <p class="text-sm text-amber-700">Ahora se aplican las condiciones de {{ d.subscription.effectivePlan.name }}.</p>
+        }
+        <dl class="grid grid-cols-2 gap-y-2 text-sm">
+          <dt class="text-muted-foreground">Plazas</dt>
+          <dd>
+            {{ d.subscription.usage.activeUsers }} de {{ d.subscription.usage.limit ?? 'ilimitadas' }}
+            @if (d.subscription.usage.overLimit) {
+              <span class="text-coral font-semibold">· por encima del límite</span>
+            }
+          </dd>
+          <dt class="text-muted-foreground">Invitaciones pendientes</dt>
+          <dd>{{ d.subscription.usage.pendingInvitations }}</dd>
+          @if (d.subscription.currentPeriodEnd) {
+            <dt class="text-muted-foreground">{{ d.subscription.cancelAtPeriodEnd ? 'Termina el' : 'Se renueva el' }}</dt>
+            <dd>{{ d.subscription.currentPeriodEnd | date: 'dd/MM/yyyy' }}</dd>
+          }
+        </dl>
+      </section>
+
+      <!-- Actividad -->
+      <section class="bg-card border border-border/50 rounded-2xl p-5 shadow-sm space-y-3" aria-labelledby="act-title">
+        <h2 id="act-title" class="flex items-center gap-2 font-display font-semibold">
+          <lucide-icon [img]="icons.Activity" class="w-4 h-4 text-coral" aria-hidden="true"></lucide-icon> Uso
+        </h2>
+        <dl class="grid grid-cols-2 gap-y-2 text-sm">
+          <dt class="text-muted-foreground">Proyectos</dt>
+          <dd>{{ d.activity.projects }}</dd>
+          <dt class="text-muted-foreground">Registros de tiempo (30 días)</dt>
+          <dd>{{ d.activity.timeEntriesLast30Days }}</dd>
+          <dt class="text-muted-foreground">Último registro</dt>
+          <dd>{{ d.activity.lastTimeEntryAt ? (d.activity.lastTimeEntryAt | date: 'dd/MM/yyyy HH:mm') : 'Nunca' }}</dd>
+        </dl>
+        <p class="text-xs text-muted-foreground">Solo se muestran totales: el contenido de la organización no es visible desde la plataforma.</p>
+      </section>
+    </div>
+
+    <!-- Miembros -->
+    <section class="bg-card border border-border/50 rounded-2xl shadow-sm" aria-labelledby="members-title">
+      <h2 id="members-title" class="p-5 flex items-center gap-2 font-display font-semibold border-b border-border/50">
+        <lucide-icon [img]="icons.Users" class="w-4 h-4 text-coral" aria-hidden="true"></lucide-icon>
+        Miembros ({{ d.members.length }})
+      </h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-left text-muted-foreground">
+            <tr class="border-b border-border/50">
+              <th scope="col" class="px-5 py-3 font-medium">Nombre</th>
+              <th scope="col" class="px-5 py-3 font-medium">Rol</th>
+              <th scope="col" class="px-5 py-3 font-medium">Estado</th>
+              <th scope="col" class="px-5 py-3 font-medium">Alta</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of d.members; track m.id) {
+              <tr class="border-b border-border/30 last:border-0">
+                <td class="px-5 py-3">
+                  <div class="font-medium">{{ m.fullName }}</div>
+                  <div class="text-xs text-muted-foreground">{{ m.email }}</div>
+                </td>
+                <td class="px-5 py-3">{{ roleLabel[m.role] ?? m.role }}</td>
+                <td class="px-5 py-3">
+                  @if (m.isActive) {
+                    <span class="text-emerald-700">Activo</span>
+                  } @else {
+                    <span class="text-muted-foreground">Desactivado</span>
+                  }
+                  @if (!m.emailConfirmed) {
+                    <span class="text-xs text-muted-foreground"> · email sin verificar</span>
+                  }
+                </td>
+                <td class="px-5 py-3 text-muted-foreground whitespace-nowrap">{{ m.createdAt | date: 'dd/MM/yyyy' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Auditoría -->
+    <section class="bg-card border border-border/50 rounded-2xl shadow-sm" aria-labelledby="audit-title">
+      <div class="p-5 flex items-center gap-2 border-b border-border/50">
+        <h2 id="audit-title" class="flex items-center gap-2 font-display font-semibold">
+          <lucide-icon [img]="icons.ScrollText" class="w-4 h-4 text-coral" aria-hidden="true"></lucide-icon> Historial de la plataforma
+        </h2>
+        <a routerLink="/platform/audit" [queryParams]="{ organizationId: d.organization.id }" class="ml-auto text-sm text-coral hover:underline">Ver todo</a>
+      </div>
+      @if (d.recentAudit.length === 0) {
+        <p class="p-5 text-sm text-muted-foreground">Ningún administrador ha hecho cambios en esta organización.</p>
+      } @else {
+        <ul class="divide-y divide-border/30">
+          @for (a of d.recentAudit; track a.id) {
+            <li class="px-5 py-3 text-sm">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold">{{ actionLabel[a.action] ?? a.action }}</span>
+                <span class="text-muted-foreground">{{ a.summary }}</span>
+                <span class="ml-auto text-xs text-muted-foreground whitespace-nowrap">{{ a.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+              <div class="text-xs text-muted-foreground">
+                Por {{ a.actorEmail }}@if (a.reason) { · Motivo: «{{ a.reason }}» }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>
+
+<!-- Diálogos -->
+@if (dialog(); as kind) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+    (click)="closeDialog()"
+    (keydown.escape)="closeDialog()"
+  >
+    <form
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="'dialog-title'"
+      class="relative w-full max-w-md bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden"
+      (click)="$event.stopPropagation()"
+      (submit)="$event.preventDefault(); submit()"
+    >
+      <div class="absolute inset-x-0 top-0 h-1.5" [class]="kind === 'suspend' ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"></div>
+      <div class="p-7 space-y-4">
+        <div class="flex items-start justify-between gap-4">
+          <h2 id="dialog-title" class="text-lg font-display font-semibold">
+            @switch (kind) {
+              @case ('suspend') { Suspender {{ org()?.name }} }
+              @case ('reactivate') { Reactivar {{ org()?.name }} }
+              @case ('plan') { Cambiar el plan de {{ org()?.name }} }
+            }
+          </h2>
+          <button type="button" (click)="closeDialog()" [disabled]="busy()" class="p-1 rounded-lg hover:bg-muted" aria-label="Cerrar">
+            <lucide-icon [img]="icons.X" class="w-4 h-4"></lucide-icon>
+          </button>
+        </div>
+
+        @switch (kind) {
+          @case ('suspend') {
+            <p class="text-sm text-muted-foreground">
+              @if (org()?.activeUsers === 1) { Su único usuario perderá } @else { Sus {{ org()?.activeUsers }} usuarios perderán }
+              el acceso al instante. No se borra ningún dato y puedes reactivarla
+              cuando quieras. La suscripción de Stripe, si la hay, no se cancela.
+            </p>
+          }
+          @case ('reactivate') {
+            <p class="text-sm text-muted-foreground">Sus usuarios podrán volver a iniciar sesión.</p>
+          }
+          @case ('plan') {
+            @if (managedByStripe()) {
+              <div class="flex gap-3 rounded-xl bg-yellow/15 border border-yellow/40 px-4 py-3 text-sm" role="status">
+                <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-amber-600" aria-hidden="true"></lucide-icon>
+                <p>Esta organización paga su plan con Stripe. Cambia el plan o cancélalo en Stripe; el cambio llegará aquí automáticamente.</p>
+              </div>
+            } @else {
+              <p class="text-sm text-muted-foreground">
+                Asignación manual sin cobro (cortesías, acuerdos fuera de Stripe o volver a Gratis). Si después contratan con
+                Stripe, el plan pagado la sustituye.
+              </p>
+              <label class="block space-y-1">
+                <span class="text-sm font-medium">Plan</span>
+                <select
+                  [value]="planCode()"
+                  (change)="selectPlan($any($event.target).value)"
+                  class="h-10 w-full px-3 rounded-xl border border-border bg-background text-sm"
+                >
+                  @for (p of plans(); track p.code) {
+                    <option [value]="p.code">{{ p.name }}</option>
+                  }
+                </select>
+              </label>
+              @if (selectedPlan()?.isPerSeat) {
+                <label class="block space-y-1">
+                  <span class="text-sm font-medium">Plazas</span>
+                  <input
+                    type="number"
+                    min="1"
+                    [attr.max]="selectedPlan()?.maxSeats"
+                    [value]="seats()"
+                    (input)="setSeats($any($event.target).value)"
+                    class="h-10 w-full px-3 rounded-xl border border-border bg-background text-sm"
+                  />
+                  <span class="text-xs" [class]="seatsValid() ? 'text-muted-foreground' : 'text-coral'">
+                    @if (selectedPlan()?.maxSeats) { Entre 1 y {{ selectedPlan()?.maxSeats }}. } @else { Mínimo 1. }
+                    Ahora tiene {{ detail()?.subscription?.usage?.activeUsers }}
+                    {{ detail()?.subscription?.usage?.activeUsers === 1 ? 'usuario activo' : 'usuarios activos' }}.
+                  </span>
+                </label>
+              }
+            }
+          }
+        }
+
+        @if (kind !== 'plan' || !managedByStripe()) {
+          <label class="block space-y-1">
+            <span class="text-sm font-medium">Motivo{{ kind === 'reactivate' ? ' (opcional)' : '' }}</span>
+            <textarea
+              rows="3"
+              maxlength="500"
+              [value]="reason()"
+              (input)="reason.set($any($event.target).value)"
+              placeholder="Queda registrado en el historial de la plataforma"
+              class="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm resize-none focus:outline-none focus:ring-2 focus:ring-coral/40"
+            ></textarea>
+            @if (kind !== 'reactivate' && reason().length > 0 && !reasonValid()) {
+              <span class="text-xs text-coral">Escribe al menos 5 caracteres.</span>
+            }
+          </label>
+        }
+
+        @if (dialogError()) {
+          <p class="text-sm text-coral" role="alert">{{ dialogError() }}</p>
+        }
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            (click)="closeDialog()"
+            [disabled]="busy()"
+            class="h-10 px-4 rounded-xl border border-border font-medium hover:bg-muted transition-colors disabled:opacity-60"
+          >
+            Cancelar
+          </button>
+          @if (kind !== 'plan' || !managedByStripe()) {
+            <button
+              type="submit"
+              [disabled]="busy() || !canSubmit()"
+              class="h-10 px-4 rounded-xl font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              [class]="kind === 'suspend' ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+            >
+              @if (busy()) {
+                Procesando…
+              } @else {
+                @switch (kind) {
+                  @case ('suspend') { Suspender }
+                  @case ('reactivate') { Reactivar }
+                  @case ('plan') { Asignar plan }
+                }
+              }
+            </button>
+          }
+        </div>
+      </div>
+    </form>
+  </div>
+}

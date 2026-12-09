@@ -117,6 +117,7 @@ export class AuthService {
         organizationId: payload.org_id,
         organizationName: payload.org_name,
         role: Number(payload.role) as OrganizationRole,
+        isPlatformAdmin: payload.is_platform_admin === 'true',
       });
     } catch {
       this.user$.next(null);

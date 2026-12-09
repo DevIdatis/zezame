@@ -64,7 +64,8 @@ Todas las entidades comparten `Id`, fechas de creación/actualización y borrado
 | Entidad | Descripción |
 |---|---|
 | **Organization** | Tenant del SaaS: nombre, `IsActive`. |
-| **Plan** / **Subscription** | Catálogo de planes (Gratis, Pro, Business) y suscripción de cada organización, de la que sale el límite de plazas. |
+| **Plan** / **Subscription** | Catálogo de planes (Gratis, Starter, Business) y suscripción de cada organización, de la que sale el límite de plazas. |
+| **PlatformAuditLog** | Registro de las acciones de los administradores de plataforma (suspender, reactivar, cambiar plan). |
 | **User** | Email, contraseña (hash BCrypt), nombre, `Role` (Owner/Admin/Manager/Employee), `IsActive`, `EmailConfirmed`, organización. |
 | **Invitation** | Invitación a una organización con un rol: hash del token, caducidad y estado (Pending/Accepted/Revoked; Expired se deriva de la fecha). |
 | **Project** / **ProjectMember** | Proyecto de la organización y su equipo. |
@@ -86,6 +87,10 @@ de personas entra por **invitación** desde la página *Equipo*.
 | `Manager` | Además: crear y gestionar proyectos y actividades, ver el equipo y el ranking. |
 | `Admin` | Además: invitar personas y gestionar a Managers y Employees, y todos los proyectos. |
 | `Owner` | Además: gestionar Admins y transferir la propiedad. |
+
+Por encima de las organizaciones está el **administrador de plataforma** (`IsPlatformAdmin`, sin organización).
+Desde el panel `/platform` ve todas las organizaciones, las suspende o reactiva y asigna planes sin cobro, y
+cada acción queda auditada.
 
 - Access token JWT de 15 min con refresh token rotatorio de 7 días. El rol, el estado y la organización
   se leen de la base de datos **en cada petición**: desactivar a alguien o cambiar su rol surte efecto al instante.
@@ -142,6 +147,19 @@ dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..." --project Zezame.Api
 
 Los productos de Stripe de cada plan se configuran en `Stripe:Products` (ver `appsettings.Development.json`).
 Para pagar, usa la tarjeta de prueba `4242 4242 4242 4242` con cualquier fecha futura y cualquier CVC.
+
+### Administrador de plataforma
+
+No hay registro público para este rol. Se crea con el Migrator; la contraseña se pasa por variable de entorno
+para que no quede en el historial. Comprueba antes a qué base apunta la cadena de conexión: el comando la muestra.
+
+```powershell
+$env:ZEZAME_PLATFORM_ADMIN_PASSWORD = "<mínimo 12 caracteres, mayúscula, minúscula y número>"
+dotnet run --project Zezame.Migrator -- create-platform-admin --email admin@tu-dominio.com --name "Tu nombre"
+Remove-Item Env:ZEZAME_PLATFORM_ADMIN_PASSWORD
+```
+
+Al iniciar sesión con esa cuenta se abre el panel `/platform`.
 
 ### Tests del backend
 

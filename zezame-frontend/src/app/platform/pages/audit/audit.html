@@ -1,0 +1,74 @@
+<div class="space-y-6">
+  <div class="flex items-center gap-3">
+    <lucide-icon [img]="icons.ScrollText" class="w-7 h-7 text-coral" aria-hidden="true"></lucide-icon>
+    <div>
+      <h1 class="text-2xl lg:text-3xl font-display font-bold">Auditoría</h1>
+      <p class="text-muted-foreground">Cambios hechos por los administradores de plataforma</p>
+    </div>
+  </div>
+
+  @if (organizationId()) {
+    <div class="inline-flex items-center gap-2 rounded-full bg-coral/10 text-coral px-3 py-1 text-sm">
+      Organización: {{ organizationName() ?? 'seleccionada' }}
+      <button type="button" (click)="clearFilter()" class="hover:opacity-70" aria-label="Quitar filtro">
+        <lucide-icon [img]="icons.X" class="w-3.5 h-3.5"></lucide-icon>
+      </button>
+    </div>
+  }
+
+  <section class="bg-card border border-border/50 rounded-2xl shadow-sm">
+    @if (error()) {
+      <div class="p-8 text-center space-y-4" role="alert">
+        <p class="text-muted-foreground">{{ error() }}</p>
+        <button type="button" (click)="load()" class="inline-flex items-center gap-2 h-10 px-4 rounded-xl border-2 border-border font-semibold hover:border-coral">
+          <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4"></lucide-icon> Reintentar
+        </button>
+      </div>
+    } @else if (loading() && !result()) {
+      <div class="p-5 space-y-3 animate-pulse" aria-busy="true" aria-label="Cargando historial">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="h-12 rounded-xl bg-muted"></div>
+        }
+      </div>
+    } @else if (result(); as r) {
+      @if (r.items.length === 0) {
+        <p class="p-10 text-center text-muted-foreground">Todavía no hay acciones registradas.</p>
+      } @else {
+        <ul class="divide-y divide-border/30" [class.opacity-60]="loading()">
+          @for (a of r.items; track a.id) {
+            <li class="px-5 py-4 text-sm space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold">{{ actionLabel[a.action] ?? a.action }}</span>
+                @if (a.organizationId) {
+                  <a [routerLink]="['/platform/organizations', a.organizationId]" class="text-coral hover:underline">
+                    {{ a.organizationName ?? 'Organización' }}
+                  </a>
+                }
+                <span class="ml-auto text-xs text-muted-foreground whitespace-nowrap">{{ a.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+              @if (a.summary) {
+                <div>{{ a.summary }}</div>
+              }
+              <div class="text-xs text-muted-foreground">
+                Por {{ a.actorEmail }}@if (a.reason) { · Motivo: «{{ a.reason }}» }
+              </div>
+            </li>
+          }
+        </ul>
+        <div class="p-4 flex items-center justify-between text-sm text-muted-foreground border-t border-border/50">
+          <span>{{ r.total }} acciones · página {{ r.page }} de {{ totalPages() }}</span>
+          <div class="flex gap-2">
+            <button type="button" (click)="goToPage(r.page - 1)" [disabled]="r.page <= 1 || loading()"
+              class="h-9 w-9 flex items-center justify-center rounded-xl border border-border hover:bg-muted disabled:opacity-40" aria-label="Página anterior">
+              <lucide-icon [img]="icons.ChevronLeft" class="w-4 h-4"></lucide-icon>
+            </button>
+            <button type="button" (click)="goToPage(r.page + 1)" [disabled]="r.page >= totalPages() || loading()"
+              class="h-9 w-9 flex items-center justify-center rounded-xl border border-border hover:bg-muted disabled:opacity-40" aria-label="Página siguiente">
+              <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4"></lucide-icon>
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+</div>

@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
 import { minRoleGuard } from './core/role.guard';
+import { organizationMemberGuard, platformAdminGuard } from './core/platform.guard';
 import { OrganizationRole } from './core/enum/organization-role.enum';
 import { Main } from './main/main';
 import { NotFound } from './shared/not-found/not-found';
@@ -28,7 +29,7 @@ export const routes: Routes = [
 
   {
     path: 'dashboard',
-    canActivate: [authGuard],
+    canActivate: [authGuard, organizationMemberGuard],
     loadComponent: () => import('./dashboard/dashboard').then((m) => m.Dashboard),
     children: [
       {
@@ -62,6 +63,28 @@ export const routes: Routes = [
       {
         path: 'settings',
         loadComponent: () => import('./dashboard/pages/settings/settings').then((m) => m.Settings),
+      },
+    ],
+  },
+
+  // Administración de plataforma (Fase 9). La API exige el permiso en cada petición.
+  {
+    path: 'platform',
+    canActivate: [authGuard, platformAdminGuard],
+    loadComponent: () => import('./platform/platform').then((m) => m.Platform),
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./platform/pages/overview/overview').then((m) => m.PlatformOverview),
+      },
+      {
+        path: 'organizations/:id',
+        loadComponent: () =>
+          import('./platform/pages/organization/organization').then((m) => m.PlatformOrganizationPage),
+      },
+      {
+        path: 'audit',
+        loadComponent: () => import('./platform/pages/audit/audit').then((m) => m.PlatformAudit),
       },
     ],
   },

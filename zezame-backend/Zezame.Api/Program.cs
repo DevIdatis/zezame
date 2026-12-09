@@ -126,6 +126,10 @@ builder.Services.AddAuthorization(options => {
     // Solo el propietario (p. ej. transferir la propiedad).
     options.AddPolicy("RequireOwner", policy =>
         policy.RequireRole("Owner"));
+    // Administración de plataforma (Fase 9). El claim lo pone TenantResolutionMiddleware
+    // a partir de la BD; el del token se descarta.
+    options.AddPolicy("RequirePlatformAdmin", policy =>
+        policy.RequireClaim(TenantResolutionMiddleware.PlatformAdminClaim, "true"));
 });
 
 // Rate limiting: limita los intentos en endpoints de autenticación por IP
@@ -173,6 +177,7 @@ builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IOrganizationRepository, OrganizationRepository>();
 builder.Services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
 builder.Services.AddScoped<IPlanRepository, PlanRepository>();
+builder.Services.AddScoped<IPlatformRepository, PlatformRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Contexto de tenant (organización de la petición), consumido por el query filter de EF.
@@ -193,6 +198,7 @@ builder.Services.PostConfigure<Zezame.Api.Billing.StripeOptions>(o => {
 builder.Services.AddSingleton<Zezame.Api.Billing.IPaymentGateway, Zezame.Api.Billing.StripePaymentGateway>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<SeatService>();
+builder.Services.AddScoped<PlatformService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ActivityService>();

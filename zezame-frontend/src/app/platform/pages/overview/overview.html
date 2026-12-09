@@ -1,0 +1,209 @@
+<div class="space-y-8">
+  <div>
+    <h1 class="text-2xl lg:text-3xl font-display font-bold">Plataforma</h1>
+    <p class="text-muted-foreground">Organizaciones, planes e ingresos de Zezame</p>
+  </div>
+
+  <!-- Métricas -->
+  @if (statsError()) {
+    <div class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm bg-coral/10 text-coral border border-coral/30" role="alert">
+      {{ statsError() }}
+      <button type="button" (click)="loadStats()" class="font-semibold hover:underline">Reintentar</button>
+    </div>
+  } @else if (stats(); as s) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-card border border-border/50 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center gap-2 text-sm text-muted-foreground">
+          <lucide-icon [img]="icons.Building2" class="w-4 h-4" aria-hidden="true"></lucide-icon> Organizaciones
+        </div>
+        <p class="mt-2 text-3xl font-display font-bold">{{ s.organizations }}</p>
+        <p class="text-xs text-muted-foreground">{{ s.activeOrganizations }} activas · {{ s.suspendedOrganizations }} suspendidas</p>
+      </div>
+      <div class="bg-card border border-border/50 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center gap-2 text-sm text-muted-foreground">
+          <lucide-icon [img]="icons.Users" class="w-4 h-4" aria-hidden="true"></lucide-icon> Usuarios
+        </div>
+        <p class="mt-2 text-3xl font-display font-bold">{{ s.activeUsers }}</p>
+        <p class="text-xs text-muted-foreground">activos de {{ s.users }} en total</p>
+      </div>
+      <div class="bg-card border border-border/50 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center gap-2 text-sm text-muted-foreground">
+          <lucide-icon [img]="icons.Euro" class="w-4 h-4" aria-hidden="true"></lucide-icon> Ingresos mensuales
+        </div>
+        <p class="mt-2 text-3xl font-display font-bold">{{ revenue() }}</p>
+        <p class="text-xs text-muted-foreground">
+          sin IVA · {{ s.billedSubscriptions }} cobradas en Stripe
+          @if (s.manualSubscriptions) { · {{ s.manualSubscriptions }} manuales sin cobro }
+        </p>
+      </div>
+      <div class="bg-card border border-border/50 rounded-2xl p-5 shadow-sm">
+        <p class="text-sm text-muted-foreground">Por plan (organizaciones activas)</p>
+        <ul class="mt-2 space-y-1 text-sm">
+          @for (p of s.byPlan; track p.code) {
+            <li class="flex justify-between gap-2">
+              <span class="font-medium">{{ p.name }}</span>
+              <span class="text-muted-foreground">{{ p.organizations }} org. · {{ p.seats }} plazas</span>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse" aria-busy="true" aria-label="Cargando métricas">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="h-32 rounded-2xl bg-muted"></div>
+      }
+    </div>
+  }
+
+  <!-- Organizaciones -->
+  <section class="bg-card border border-border/50 rounded-2xl shadow-sm" aria-labelledby="orgs-title">
+    <div class="p-5 flex flex-col lg:flex-row lg:items-center gap-3 border-b border-border/50">
+      <h2 id="orgs-title" class="text-lg font-display font-semibold">Organizaciones</h2>
+      <div class="lg:ml-auto flex flex-col sm:flex-row gap-2">
+        <label class="relative">
+          <span class="sr-only">Buscar por nombre o email</span>
+          <span class="absolute left-3 inset-y-0 flex items-center text-muted-foreground pointer-events-none" aria-hidden="true">
+            <lucide-icon [img]="icons.Search" class="w-4 h-4"></lucide-icon>
+          </span>
+          <input
+            type="search"
+            placeholder="Nombre o email…"
+            [value]="filters().search"
+            (input)="setSearch($any($event.target).value)"
+            maxlength="100"
+            class="h-10 w-full sm:w-64 pl-9 pr-3 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-coral/40"
+          />
+        </label>
+        <label>
+          <span class="sr-only">Estado</span>
+          <select
+            [value]="filters().status"
+            (change)="setStatus($any($event.target).value)"
+            class="h-10 px-3 rounded-xl border border-border bg-background text-sm"
+          >
+            <option value="all">Todos los estados</option>
+            <option value="active">Activas</option>
+            <option value="suspended">Suspendidas</option>
+          </select>
+        </label>
+        <label>
+          <span class="sr-only">Plan</span>
+          <select
+            [value]="filters().plan"
+            (change)="setPlan($any($event.target).value)"
+            class="h-10 px-3 rounded-xl border border-border bg-background text-sm"
+          >
+            <option value="">Todos los planes</option>
+            <option value="free">Gratis</option>
+            <option value="starter">Starter</option>
+            <option value="business">Business</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    @if (error()) {
+      <div class="p-8 text-center space-y-4" role="alert">
+        <p class="text-muted-foreground">{{ error() }}</p>
+        <button type="button" (click)="retry()" class="inline-flex items-center gap-2 h-10 px-4 rounded-xl border-2 border-border font-semibold hover:border-coral">
+          <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4"></lucide-icon> Reintentar
+        </button>
+      </div>
+    } @else if (loading() && !result()) {
+      <div class="p-5 space-y-3 animate-pulse" aria-busy="true" aria-label="Cargando organizaciones">
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <div class="h-12 rounded-xl bg-muted"></div>
+        }
+      </div>
+    } @else if (result(); as r) {
+      @if (r.items.length === 0) {
+        <p class="p-10 text-center text-muted-foreground">No hay organizaciones que coincidan con los filtros.</p>
+      } @else {
+        <div class="overflow-x-auto" [class.opacity-60]="loading()">
+          <table class="w-full text-sm">
+            <thead class="text-left text-muted-foreground">
+              <tr class="border-b border-border/50">
+                <th scope="col" class="px-5 py-3 font-medium">Organización</th>
+                <th scope="col" class="px-5 py-3 font-medium">Propietario</th>
+                <th scope="col" class="px-5 py-3 font-medium">Plan</th>
+                <th scope="col" class="px-5 py-3 font-medium text-right">Usuarios</th>
+                <th scope="col" class="px-5 py-3 font-medium">Alta</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (org of r.items; track org.id) {
+                <tr
+                  class="border-b border-border/30 last:border-0 hover:bg-muted/50 cursor-pointer transition-colors"
+                  tabindex="0"
+                  (click)="open(org)"
+                  (keydown.enter)="open(org)"
+                  [attr.aria-label]="'Ver ' + org.name"
+                >
+                  <td class="px-5 py-3">
+                    <div class="flex items-center gap-2">
+                      <span class="font-medium">{{ org.name }}</span>
+                      @if (!org.isActive) {
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-coral/10 text-coral">
+                          <lucide-icon [img]="icons.PauseCircle" class="w-3 h-3" aria-hidden="true"></lucide-icon> Suspendida
+                        </span>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-5 py-3">
+                    <div>{{ org.ownerName ?? '—' }}</div>
+                    <div class="text-xs text-muted-foreground">{{ org.ownerEmail }}</div>
+                  </td>
+                  <td class="px-5 py-3">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="font-medium">{{ org.planName }}</span>
+                      @if (org.seats) {
+                        <span class="text-muted-foreground">· {{ org.seats }} plazas</span>
+                      }
+                      @if (org.planCode !== 'free') {
+                        <span
+                          class="text-xs font-semibold px-2 py-0.5 rounded-full"
+                          [class]="org.billed ? 'bg-emerald-50 text-emerald-700' : 'bg-yellow/20 text-amber-700'"
+                        >
+                          {{ org.billed ? 'Stripe' : 'Manual' }}
+                        </span>
+                      }
+                      @if (org.status !== 'Active') {
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted">{{ statusLabel[org.status] }}</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-5 py-3 text-right tabular-nums">{{ org.activeUsers }}</td>
+                  <td class="px-5 py-3 text-muted-foreground whitespace-nowrap">{{ org.createdAt | date: 'dd/MM/yyyy' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="p-4 flex items-center justify-between text-sm text-muted-foreground border-t border-border/50">
+          <span>{{ r.total }} organizaciones · página {{ r.page }} de {{ totalPages() }}</span>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              (click)="goToPage(r.page - 1)"
+              [disabled]="r.page <= 1 || loading()"
+              class="h-9 w-9 flex items-center justify-center rounded-xl border border-border hover:bg-muted disabled:opacity-40"
+              aria-label="Página anterior"
+            >
+              <lucide-icon [img]="icons.ChevronLeft" class="w-4 h-4"></lucide-icon>
+            </button>
+            <button
+              type="button"
+              (click)="goToPage(r.page + 1)"
+              [disabled]="r.page >= totalPages() || loading()"
+              class="h-9 w-9 flex items-center justify-center rounded-xl border border-border hover:bg-muted disabled:opacity-40"
+              aria-label="Página siguiente"
+            >
+              <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4"></lucide-icon>
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+</div>

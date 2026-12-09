@@ -17,6 +17,9 @@ namespace Zezame.Api.Multitenancy {
     /// </summary>
     public class TenantResolutionMiddleware(RequestDelegate next) {
         private const string RoleNumericClaim = "role";
+        // Claim de confianza para la política RequirePlatformAdmin: solo lo emite este middleware.
+        public const string PlatformAdminClaim = "platform_admin";
+        private const string TokenPlatformAdminClaim = "is_platform_admin";
 
         public async Task InvokeAsync(HttpContext context, ITenantContext tenant, ZezameDbContext db) {
             var principal = context.User;
@@ -52,12 +55,16 @@ namespace Zezame.Api.Multitenancy {
             }
 
             // Sustituye los claims de rol del token por el rol vigente.
-            foreach (var claim in identity.FindAll(c => c.Type is ClaimTypes.Role or RoleNumericClaim).ToList())
+            foreach (var claim in identity.FindAll(c => c.Type is ClaimTypes.Role or RoleNumericClaim
+                         or PlatformAdminClaim or TokenPlatformAdminClaim).ToList())
                 identity.RemoveClaim(claim);
             if (state.OrganizationId is not null) {
                 identity.AddClaim(new Claim(ClaimTypes.Role, state.Role.ToString()));
                 identity.AddClaim(new Claim(RoleNumericClaim, ((int)state.Role).ToString()));
             }
+
+            if (state.IsPlatformAdmin)
+                identity.AddClaim(new Claim(PlatformAdminClaim, "true"));
 
             tenant.SetTenant(state.OrganizationId, state.IsPlatformAdmin);
             await next(context);
