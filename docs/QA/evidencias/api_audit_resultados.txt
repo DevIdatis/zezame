@@ -1,0 +1,189 @@
+# Ejecución 1 (docs/QA/scripts/api_audit.py, 2026-12-09) — se interrumpió en API-SEC-03 por un fallo del script al leer el 413
+
+== Registro y autenticación ==
+[PASS] API-AUTH-01 Registro de organización A (con tildes) -> 200 (esperado 200) 
+[PASS] API-AUTH-02 El refresh token no viaja en el cuerpo y llega en cookie HttpOnly -> True (esperado True) 
+[PASS] API-ENC-01 El JWT contiene el nombre con tildes en UTF-8 -> José Núñez Güell (esperado José Núñez Güell) · name='José Núñez Güell'
+[PASS] API-AUTH-03 Registro de organización B -> 200 (esperado 200) 
+[PASS] API-AUTH-04 Registro con email duplicado -> 400 (esperado [400, 409]) 
+[PASS] API-AUTH-05 Registro con contraseña sin mayúscula -> 400 (esperado 400) · mensaje: La contraseña debe incluir al menos una mayúscula.
+[PASS] API-AUTH-06 Contraseña sin carácter especial (Abcdefg1) es aceptada por la API -> 200 (esperado 200) · la API NO exige caracteres especiales
+[PASS] API-AUTH-07 Login con contraseña incorrecta -> 401 (esperado 401) 
+[PASS] API-AUTH-08 Login con email inexistente: mismo mensaje genérico -> 401 (esperado 401) · mensaje: Credenciales inválidas
+[PASS] API-AUTH-09 Refresh con cookie pero sin cabecera X-Requested-With (CSRF) -> 403 (esperado 403) 
+[PASS] API-AUTH-10 Refresh con cookie y cabecera anti-CSRF (rotación) -> 200 (esperado 200) · cookie rotada
+[PASS] API-AUTH-11 Reutilizar un refresh token ya rotado -> 401 (esperado 401) 
+   · límite de peticiones /auth alcanzado, espero 61s
+[PASS] API-AUTH-12 Tras la reutilización se revocan todas las sesiones del usuario -> 401 (esperado 401) 
+[PASS] API-AUTH-13 Access token con firma alterada -> 401 (esperado 401) 
+[PASS] API-AUTH-14 Access token con alg=none -> 401 (esperado 401) 
+[PASS] API-AUTH-15 Endpoint protegido sin token -> 401 (esperado 401) 
+[PASS] API-AUTH-16 Verificar email con el enlace recibido -> 204 (esperado 204) 
+[PASS] API-AUTH-17 Reutilizar el enlace de verificación -> 400 (esperado 400) 
+
+== Invitaciones, roles y plazas ==
+[PASS] API-ENC-02 GET /users/me devuelve el nombre con tildes intacto -> José Núñez Güell (esperado José Núñez Güell) 
+[PASS] API-INV-01a Invitar admin.a@zezame.test como Admin -> 200 (esperado 200) 
+[PASS] API-INV-01b Vista previa de la invitación de admin.a@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-01c Aceptar invitación de admin.a@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-01d Reutilizar el mismo enlace de invitación -> 409 (esperado [400, 404, 409]) 
+[PASS] API-INV-02a Invitar manager.a@zezame.test como Manager -> 200 (esperado 200) 
+[PASS] API-INV-02b Vista previa de la invitación de manager.a@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-02c Aceptar invitación de manager.a@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-02d Reutilizar el mismo enlace de invitación -> 409 (esperado [400, 404, 409]) 
+[PASS] API-INV-03a Invitar employee.a@zezame.test como Employee -> 200 (esperado 200) 
+   · límite de peticiones /auth alcanzado, espero 61s
+[PASS] API-INV-03b Vista previa de la invitación de employee.a@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-03c Aceptar invitación de employee.a@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-03d Reutilizar el mismo enlace de invitación -> 409 (esperado [400, 404, 409]) 
+[PASS] API-INV-04a Invitar employee2.a@zezame.test como Employee -> 200 (esperado 200) 
+[PASS] API-INV-04b Vista previa de la invitación de employee2.a@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-04c Aceptar invitación de employee2.a@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-04d Reutilizar el mismo enlace de invitación -> 409 (esperado [400, 404, 409]) 
+[PASS] API-INV-05a Invitar employee.b@zezame.test como Employee -> 200 (esperado 200) 
+[PASS] API-INV-05b Vista previa de la invitación de employee.b@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-05c Aceptar invitación de employee.b@zezame.test -> 200 (esperado 200) 
+[PASS] API-INV-05d Reutilizar el mismo enlace de invitación -> 409 (esperado [400, 404, 409]) 
+[PASS] API-ROLE-01 Admin invita a otro Admin (rol no inferior) -> 403 (esperado 403) 
+[PASS] API-ROLE-02 Manager intenta invitar -> 403 (esperado 403) 
+[PASS] API-ROLE-03 Employee intenta invitar -> 403 (esperado 403) 
+[PASS] API-SEAT-01 Invitar a una 6.ª persona con el plan Gratis (5 plazas ocupadas) -> 409 (esperado [409, 400, 403]) · mensaje: Has alcanzado el límite de 5 plazas del plan Gratis (usuarios activos más invitaciones pendientes). Revoca una invitación, desactiva un usuario o mejora el plan.
+[PASS] API-INV-06 Invitar a un email que ya tiene cuenta en otra organización -> 409 (esperado [409, 400]) · mensaje: Ese email ya tiene una cuenta en Zezame y no puede unirse a otra organización.
+[PASS] API-ROLE-04 Employee lista miembros -> 403 (esperado 403) 
+[PASS] API-ROLE-05 Manager lista miembros -> 200 (esperado 200) 
+[PASS] API-ROLE-06 Manager cambia el rol de un Employee -> 403 (esperado 403) 
+[PASS] API-ROLE-07 Admin asciende Employee2 a Manager -> 200 (esperado 200) 
+[PASS] API-ROLE-08 Admin devuelve Employee2 a Employee -> 200 (esperado 200) 
+[PASS] API-ROLE-09 Admin intenta degradar al Owner -> 403 (esperado 403) 
+[PASS] API-ROLE-10 Admin intenta cambiarse su propio rol -> 400 (esperado [400, 403]) 
+[PASS] API-ROLE-11 Admin intenta asignar el rol Owner -> 400 (esperado [400, 403]) 
+[PASS] API-MEM-01 Admin desactiva a Employee2 -> 200 (esperado 200) 
+[PASS] API-MEM-02 El access token de un usuario desactivado deja de servir al instante -> 401 (esperado 401) 
+[PASS] API-MEM-03 Un usuario desactivado no puede iniciar sesión -> 401 (esperado 401) 
+[PASS] API-MEM-04 Admin reactiva a Employee2 -> 200 (esperado 200) 
+   · límite de peticiones /auth alcanzado, espero 61s
+[PASS] API-MEM-05 Eliminar un miembro (no existe endpoint) -> 404 (esperado [404, 405]) · no hay borrado de miembros, solo desactivación
+
+== Proyectos y tareas ==
+[PASS] API-PRJ-01 Employee intenta crear un proyecto -> 403 (esperado 403) 
+[PASS] API-PRJ-02 Manager crea un proyecto -> 200 (esperado 200) 
+[PASS] API-PRJ-03 Owner B crea un proyecto en B -> 200 (esperado 200) 
+[PASS] API-PRJ-04 Manager añade a Employee A al proyecto -> 204 (esperado 204) 
+[PASS] API-PRJ-05 Manager edita su proyecto -> 200 (esperado 200) 
+[PASS] API-PRJ-06 Employee miembro consulta el proyecto -> 200 (esperado 200) 
+[PASS] API-PRJ-07 Employee NO miembro consulta el proyecto -> 404 (esperado 404) 
+[PASS] API-PRJ-08 Employee miembro intenta editar el proyecto -> 403 (esperado 403) 
+[PASS] API-TSK-01 Manager crea una tarea asignada a Employee A -> 200 (esperado 200) 
+[PASS] API-TSK-02 Employee intenta crear una tarea -> 403 (esperado 403) 
+[PASS] API-TSK-03 Employee consulta sus tareas asignadas -> 200 (esperado 200) · 1 tarea(s)
+[PASS] API-TSK-04 PUT /activities/{id} (editar/estado/borrar tarea) -> 404 (esperado [404, 405]) · no existe endpoint: las tareas no se pueden editar, cambiar de estado ni borrar
+[PASS] API-TSK-04 PATCH /activities/{id}/status (editar/estado/borrar tarea) -> 404 (esperado [404, 405]) · no existe endpoint: las tareas no se pueden editar, cambiar de estado ni borrar
+[PASS] API-TSK-04 DELETE /activities/{id} (editar/estado/borrar tarea) -> 404 (esperado [404, 405]) · no existe endpoint: las tareas no se pueden editar, cambiar de estado ni borrar
+[PASS] API-MT-01 Asignar una tarea de A a un usuario de B -> 404 (esperado 404) 
+
+== Aislamiento entre organizaciones (B ataca recursos de A) ==
+[PASS] API-MT-02 Owner B: GET recurso de A -> 404 (esperado [404]) 
+[PASS] API-MT-03 Owner B: PUT recurso de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-04 Owner B: DELETE recurso de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-05 Owner B: GET recurso de A -> 404 (esperado [404]) 
+[PASS] API-MT-06 Owner B: GET recurso de A -> 404 (esperado [404]) 
+[PASS] API-MT-07 Owner B: POST recurso de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-08 Owner B: POST recurso de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-09 Owner B: POST recurso de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-10 Owner B: POST recurso de A -> 403 (esperado [403, 404]) 
+[PASS] API-MT-11 Owner B: PUT recurso de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-12 Owner B: POST recurso de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-13 Owner B: POST recurso de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-14 Manager A añade a un usuario de B a su proyecto -> 403 (esperado [403, 404]) 
+[PASS] API-MT-15 Owner B revoca una invitación de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-16 Owner B reenvía una invitación de A -> 404 (esperado [403, 404]) 
+[PASS] API-MT-17 Owner B marca como leída una notificación de Employee A -> 404 (esperado 404) 
+[PASS] API-MT-18 Owner B borra una notificación de Employee A -> 404 (esperado 404) 
+[PASS] API-MT-19 Owner B lista proyectos: solo ve los de B -> 200 (esperado True) · proyectos: ['Proyecto B']
+[PASS] API-MT-20 Owner B lista miembros: solo ve los de B -> 200 (esperado True) · ['owner.b@zezame.test', 'employee.b@zezame.test']
+[PASS] API-MT-21 Owner B: GetMembersOrganization solo devuelve B -> 200 (esperado True) · ['employee.b@zezame.test', 'owner.b@zezame.test']
+
+== Registros de tiempo ==
+[PASS] API-TIME-01 Entrada manual 09:00–10:30 UTC (90 min) -> 200 (esperado 200) · durationMin=90
+[FAIL] API-TIME-02 Entrada manual solapada con otra (10:00–11:00) -> 200 (esperado 400) · la API la acepta: no hay control de solapes
+[FAIL] API-TIME-03 Entrada manual en el futuro (junio 2027) -> 200 (esperado 400) · la API acepta horas futuras
+[FAIL] API-TIME-04 Entrada manual de 19 días seguidos (456 h) -> 200 (esperado 400) · la API acepta una entrada de 27.360 min
+[PASS] API-TIME-05 Entrada manual con fin anterior al inicio -> 400 (esperado 400) 
+[FAIL] API-TIME-06 PUT /timeEntries/{id} (corregir o borrar un registro) -> 404 (esperado [200, 204]) · no existe: no se puede editar ni borrar un registro
+[FAIL] API-TIME-06 PATCH /timeEntries/{id} (corregir o borrar un registro) -> 404 (esperado [200, 204]) · no existe: no se puede editar ni borrar un registro
+[FAIL] API-TIME-06 DELETE /timeEntries/{id} (corregir o borrar un registro) -> 404 (esperado [200, 204]) · no existe: no se puede editar ni borrar un registro
+[PASS] API-CALC-01 Informe del día 2026-12-01: incluye 90 + 60 (solape) min -> 200 (esperado 200) · totalMinutes=150
+[PASS] API-TIME-07 Pausar sin temporizador en marcha -> 409 (esperado 409) 
+[PASS] API-TIME-08 Iniciar temporizador con proyecto y tarea -> 200 (esperado 200) 
+[PASS] API-TIME-09 Iniciar un segundo temporizador a la vez -> 400 (esperado 400) 
+[PASS] API-TIME-10 Pausar tras ~65 s de trabajo -> 200 (esperado 200) · devuelve la entrada de pausa (type=1)
+[PASS] API-TIME-11 Reanudar tras ~65 s de pausa -> 200 (esperado 200) 
+[PASS] API-TIME-12 Detener tras ~40 s más de trabajo -> 200 (esperado 200) · durationMin del último tramo=0 (40 s reales)
+[FAIL] API-CALC-02 El tramo reanudado conserva proyecto y tarea -> 200 (esperado True) · tramo reanudado: proyecto=None, tarea=None
+[PASS] API-CALC-03 Minutos de trabajo registrados vs. reales (65 s + 40 s = 105 s) -> 200 (esperado 1-2 min) · totalMinutes=1 (los segundos de cada tramo se truncan)
+
+== Informes y permisos ==
+[PASS] API-REP-01 Employee pide el ranking del equipo -> 403 (esperado 403) 
+[PASS] API-REP-02 Manager pide el ranking del equipo -> 200 (esperado 200) · [{"name": "Lucía Peñalver", "avatar": "Lucía", "hours": 2.5, "productivity": 99}]
+[PASS] API-REP-03 Owner pide el ranking del equipo -> 200 (esperado 200) · [{"name": "Lucía Peñalver", "avatar": "Lucía", "hours": 2.5, "productivity": 99}]
+[PASS] API-MT-22 Owner B: el ranking no incluye personas de A -> 200 (esperado True) · []
+[FAIL] API-REP-04 Informe de tiempo de OTRO usuario por rango de fechas (admin) -> 200 (esperado 200) · no existe informe por usuario: userId se ignora y se devuelve el del propio Owner
+[FAIL] API-REP-04 Informe de tiempo de OTRO usuario por rango de fechas (admin) -> 404 (esperado 200) · no existe informe por usuario: userId se ignora y se devuelve el del propio Owner
+[PASS] API-REP-05 Mes inválido -> 400 (esperado 400) 
+[FAIL] API-REP-06 Exportación en servidor /reports/export?format=xlsx -> 404 (esperado 200) · no existe exportación Excel/PDF en el servidor
+[FAIL] API-REP-06 Exportación en servidor /reports/export?format=pdf -> 404 (esperado 200) · no existe exportación Excel/PDF en el servidor
+
+== Contraseñas ==
+[PASS] API-PWD-01 Cambio de contraseña con la actual incorrecta -> 401 (esperado 401) 
+[PASS] API-PWD-02 Cambio a contraseña débil -> 400 (esperado 400) · mensaje: La contraseña debe tener al menos 8 caracteres.
+[PASS] API-PWD-03 Cambio de contraseña correcto -> 204 (esperado 204) 
+[PASS] API-PWD-04 El cambio de contraseña cierra las demás sesiones (refresh) -> 401 (esperado 401) 
+[PASS] API-PWD-05 Restaurar la contraseña de prueba -> 204 (esperado 204) 
+
+== Bloqueo y recuperación de contraseña ==
+   · límite de peticiones /auth alcanzado, espero 61s
+[PASS] API-LOCK-01 Tras 5 fallos la cuenta se bloquea (incluso con la contraseña buena) -> 429 (esperado 429) · mensaje: Demasiados intentos fallidos. Vuelve a intentarlo en 15 min o restablece tu contraseña.
+[PASS] API-RST-01 Olvidé mi contraseña con email inexistente: respuesta neutra -> 204 (esperado 204) 
+[PASS] API-RST-02 Olvidé mi contraseña con email existente -> 204 (esperado 204) 
+[PASS] API-RST-03 Se genera el email con el enlace /reset-password?token=… -> 0 (esperado True) · enlace encontrado en el log
+[PASS] API-RST-04 Un enlace anterior queda invalidado al pedir otro -> 400 (esperado 400) 
+[PASS] API-RST-05 Reset con token inventado -> 400 (esperado 400) 
+[PASS] API-RST-06 Reset con contraseña que no cumple la política -> 400 (esperado 400) · mensaje: La contraseña debe tener al menos 8 caracteres.
+[PASS] API-RST-07 Reset con el enlace válido -> 204 (esperado 204) 
+[PASS] API-RST-08 Reutilizar el enlace de reset -> 400 (esperado 400) 
+   · límite de peticiones /auth alcanzado, espero 61s
+[PASS] API-RST-09 Login tras el reset (y desbloqueo de la cuenta) -> 200 (esperado 200) 
+
+== Administración de plataforma ==
+[PASS] API-PLAT-01 Owner de organización pide métricas de plataforma -> 403 (esperado 403) 
+[PASS] API-PLAT-02 Login del administrador de plataforma -> 200 (esperado 200) 
+[PASS] API-PLAT-03 Métricas de plataforma -> 200 (esperado 200) · {"organizations": 3, "activeOrganizations": 3, "suspendedOrganizations": 0, "users": 8, "activeUsers": 8, "byPlan": [{"code": "free", "name": "Gratis", "organiz
+[PASS] API-PLAT-04 Buscar organizaciones -> 200 (esperado 200) 
+[PASS] API-PLAT-05 El admin de plataforma no ve proyectos de clientes -> 200 (esperado True) · status=200, 0 proyectos
+[PASS] API-PLAT-06 Suspender sin motivo -> 400 (esperado 400) 
+[PASS] API-PLAT-07 Suspender organización B -> 200 (esperado 200) 
+[PASS] API-PLAT-08 Usuario de B pierde el acceso al instante -> 401 (esperado 401) 
+[PASS] API-PLAT-09 Reactivar organización B -> 200 (esperado 200) 
+[PASS] API-PLAT-10 La auditoría registra suspensión y reactivación -> 200 (esperado True) · {"items": [{"id": "fae2d23e-5f68-4966-ad8f-681069a7b585", "createdAt": "2026-12-09T18:59:06.595575Z", "actorEmail": "platform.qa@zezame.test", "action": "organization.reactivate", "organizationId": "b
+
+== Seguridad general ==
+[PASS] API-SEC-01 CORS: origen no permitido no recibe Access-Control-Allow-Origin -> 0 (esperado None) · ACAO=None
+[PASS] API-SEC-02 Cabeceras de seguridad en /api -> 200 (esperado True) · {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", "Cache-Control": "no-store", "Server": null}
+
+# Ejecución 2 (QA_ONLY=tail): bloque final de seguridad
+
+== Seguridad general ==
+[PASS] API-SEC-01 CORS: origen no permitido no recibe Access-Control-Allow-Origin -> 0 (esperado None) · ACAO=None
+[PASS] API-SEC-02 Cabeceras de seguridad en /api -> 200 (esperado True) · {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", "Cache-Control": "no-store", "Server": null}
+[PASS] API-SEC-03 Cuerpo de más de 1 MB -> 413 (esperado 413) 
+[PASS] API-SEC-04 Asignación masiva: PUT /users/me con role/isPlatformAdmin se ignora -> Employee (esperado Employee) 
+[PASS] API-SEC-05 Cambiar mi email a uno ya usado por otra cuenta -> 409 (esperado 409) 
+[PASS] API-SEC-06 Proyecto con HTML/JS en el nombre (se guarda; Angular debe escaparlo) -> 200 (esperado 200) 
+[PASS] API-SEC-07 Identificador mal formado -> 400 (esperado [400, 404]) 
+[PASS] API-SEC-08 Swagger accesible (solo debería en Development) -> 200 (esperado 200) · entorno Development
+[PASS] API-SEC-09 Listado de entradas: solo devuelve las propias -> 200 (esperado 200) · 2 entradas
+[PASS] API-AUTH-18 Logout revoca el refresh token -> 204 (esperado 204) 
+[PASS] API-AUTH-19 Refresh tras logout -> 401 (esperado 401) · el access token emitido antes del logout sigue valiendo hasta 15 min
+[FAIL] API-AUTH-20 Access token anterior al logout -> 200 (esperado 401) · sigue siendo válido hasta su caducidad
+
+TOTAL 12 · PASS 11 · FAIL 1 · resultados en C:/Users/david/AppData/Local/Temp/claude/s/762162417727/scratchpad/tail.json
