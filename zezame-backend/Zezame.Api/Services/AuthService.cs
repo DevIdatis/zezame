@@ -1,4 +1,4 @@
-﻿using Microsoft.IdentityModel.Tokens;
+using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -19,7 +19,9 @@ namespace Zezame.Api.Services {
         IUserTokenRepository userTokens,
         IEmailSender email,
         IConfiguration cfg,
-        NotificationService notifications) : ITokenIssuer {
+        NotificationService notifications,
+        IUnitOfWork unitOfWork,
+        ILogger<AuthService> logger) : ITokenIssuer {
 
         private readonly IUserRepository _users = users;
         private readonly IRepository<Organization> _orgs = orgs;
@@ -28,6 +30,8 @@ namespace Zezame.Api.Services {
         private readonly IEmailSender _email = email;
         private readonly IConfiguration _cfg = cfg;
         private readonly NotificationService _notifications = notifications;
+        private readonly IUnitOfWork _unitOfWork = unitOfWork;
+        private readonly ILogger<AuthService> _logger = logger;
 
         private static readonly TimeSpan VerificationTtl = TimeSpan.FromHours(48);
         private static readonly TimeSpan ResetTtl = TimeSpan.FromHours(2);
@@ -35,32 +39,37 @@ namespace Zezame.Api.Services {
         private int AccessMinutes => int.TryParse(_cfg["Jwt:AccessTokenMinutes"], out var m) ? m : 15;
         private int RefreshDays => int.TryParse(_cfg["Jwt:RefreshTokenDays"], out var d) ? d : 7;
         private string FrontendUrl => (_cfg["FrontendUrl"] ?? "http://localhost:4200").TrimEnd('/');
+        private int DefaultSeatLimit => int.TryParse(_cfg["Saas:DefaultSeatLimit"], out var n) && n > 0 ? n : 5;
 
         public async Task<TokenDto> RegisterAsync(RegisterDto dto) {
-            var email = dto.Email.ToLower();
+            var email = dto.Email.Trim().ToLowerInvariant();
 
             if (await _users.GetByEmailAsync(email) != null)
                 throw new InvalidOperationException("Email ya registrado");
 
             // El registro público crea una organización nueva y convierte al
-            // registrante en su Owner. El resto de usuarios entrará por invitación.
-            var organization = new Organization {
-                Name = dto.OrganizationName,
-                CreatedAt = DateTime.UtcNow
-            };
-            await _orgs.AddAsync(organization);
+            // registrante en su Owner. El resto de usuarios entra por invitación.
+            // Organización y usuario se crean juntos o no se crea ninguno.
+            var user = await _unitOfWork.ExecuteInTransactionAsync(async () => {
+                var organization = new Organization {
+                    Name = dto.OrganizationName.Trim(),
+                    SeatLimit = DefaultSeatLimit,
+                    CreatedAt = DateTime.UtcNow
+                };
+                await _orgs.AddAsync(organization);
 
-            var user = new User {
-                Email = email,
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
-                FullName = dto.FullName,
-                Role = OrganizationRole.Owner,
-                OrganizationId = organization.Id,
-                Organization = organization,
-                CreatedAt = DateTime.UtcNow,
-            };
-
-            await _users.AddAsync(user);
+                var owner = new User {
+                    Email = email,
+                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+                    FullName = dto.FullName.Trim(),
+                    Role = OrganizationRole.Owner,
+                    OrganizationId = organization.Id,
+                    Organization = organization,
+                    CreatedAt = DateTime.UtcNow,
+                };
+                await _users.AddAsync(owner);
+                return owner;
+            });
 
             // Enviar email de verificación (verificación soft: no bloquea el login).
             await SendVerificationEmailAsync(user);
@@ -156,17 +165,17 @@ namespace Zezame.Api.Services {
         // No revela si el email existe.
         public async Task ForgotPasswordAsync(string email) {
             var user = await _users.GetByEmailAsync(email.ToLower());
-            if (user is null) return;
+            // Una cuenta desactivada no puede recuperar el acceso por esta vía.
+            if (user is null || !user.IsActive) return;
 
             var raw = await IssueUserTokenAsync(user, UserTokenPurpose.PasswordReset, ResetTtl);
-            await _email.SendAsync(user.Email, "Restablece tu contraseña",
-                $"Para restablecer tu contraseña entra aquí (caduca en 2 horas):\n" +
-                $"{FrontendUrl}/reset-password?token={raw}");
+            await TrySendAsync(EmailTemplates.PasswordReset(user.Email, user.FullName,
+                $"{FrontendUrl}/reset-password?token={Uri.EscapeDataString(raw)}", ResetTtl));
         }
 
         public async Task ResetPasswordAsync(string rawToken, string newPassword) {
             var token = await _userTokens.GetByHashAsync(UserTokenPurpose.PasswordReset, HashToken(rawToken));
-            if (token is null || !token.IsValid)
+            if (token is null || !token.IsValid || !token.User.IsActive)
                 throw new InvalidOperationException("Token de restablecimiento no válido o caducado");
 
             token.User.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
@@ -181,10 +190,22 @@ namespace Zezame.Api.Services {
 
         private async Task SendVerificationEmailAsync(User user) {
             var raw = await IssueUserTokenAsync(user, UserTokenPurpose.EmailVerification, VerificationTtl);
-            await _email.SendAsync(user.Email, "Verifica tu email",
-                $"Confirma tu cuenta entrando aquí (caduca en 48 horas):\n" +
-                $"{FrontendUrl}/verify-email?token={raw}");
+            await TrySendAsync(EmailTemplates.EmailVerification(user.Email, user.FullName,
+                $"{FrontendUrl}/verify-email?token={Uri.EscapeDataString(raw)}", VerificationTtl));
         }
+
+        // El email es best-effort: un fallo del proveedor no debe romper el registro ni
+        // revelar nada en forgot-password. Se registra sin el cuerpo (contiene el token).
+        private async Task TrySendAsync(OutgoingEmail message) {
+            try {
+                await _email.SendAsync(message);
+            } catch (Exception ex) {
+                _logger.LogError(ex, "No se pudo enviar el email '{Subject}'", message.Subject);
+            }
+        }
+
+        // Usado al cambiar el email desde el perfil.
+        public Task SendVerificationEmailForAsync(User user) => SendVerificationEmailAsync(user);
 
         // Invalida los tokens pendientes del mismo propósito y emite uno nuevo.
         // Devuelve el token en claro (solo se guarda su hash).
@@ -215,7 +236,13 @@ namespace Zezame.Api.Services {
         }
 
         public async Task<TokenDto> IssueTokensAsync(User user) {
-            var (accessToken, expires) = CreateAccessToken(user);
+            // El nombre de la organización viaja en el JWT (solo para mostrar). Se
+            // resuelve aquí si la navegación no está cargada; null para Platform Admin.
+            var orgName = user.Organization?.Name;
+            if (orgName is null && user.OrganizationId is Guid orgId)
+                orgName = (await _orgs.GetByIdAsync(orgId))?.Name;
+
+            var (accessToken, expires) = CreateAccessToken(user, orgName ?? string.Empty);
 
             var rawRefresh = GenerateRefreshTokenRaw();
             await _refreshTokens.AddAsync(new RefreshToken {
@@ -229,7 +256,7 @@ namespace Zezame.Api.Services {
             return new TokenDto(accessToken, expires, rawRefresh, userDto);
         }
 
-        private (string token, DateTime expires) CreateAccessToken(User user) {
+        private (string token, DateTime expires) CreateAccessToken(User user, string organizationName) {
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_cfg["Jwt:Key"]!));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
@@ -240,7 +267,7 @@ namespace Zezame.Api.Services {
                 new Claim(ClaimTypes.Role, user.Role.ToString()),
                 new Claim("role", ((int)user.Role).ToString()),
                 new Claim("org_id", user.OrganizationId?.ToString() ?? string.Empty),
-                new Claim("org_name", user.Organization!.Name ?? string.Empty),
+                new Claim("org_name", organizationName),
                 new Claim("is_platform_admin", user.IsPlatformAdmin ? "true" : "false")
             };
 

@@ -1,0 +1,363 @@
+<div class="space-y-8">
+  <!-- Cabecera -->
+  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-display font-bold text-foreground flex items-center gap-3">
+        <lucide-icon [img]="icons.Users" class="w-8 h-8 text-coral"></lucide-icon>
+        Equipo
+      </h1>
+      <p class="text-muted-foreground mt-1">Personas de tu organización, roles e invitaciones 👥</p>
+    </div>
+    @if (canAdminister()) {
+      <button
+        (click)="inviteOpen.set(true)"
+        [disabled]="loading()"
+        class="flex items-center gap-2 bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity disabled:opacity-60"
+      >
+        <lucide-icon [img]="icons.UserPlus" class="w-4 h-4"></lucide-icon>
+        Invitar persona
+      </button>
+    }
+  </div>
+
+  <!-- Aviso de la última acción -->
+  @if (banner(); as b) {
+    <div
+      role="status"
+      class="flex items-start justify-between gap-4 rounded-xl px-4 py-3 text-sm"
+      [class]="
+        b.kind === 'success'
+          ? 'bg-lime/15 text-green-800 dark:text-green-300'
+          : b.kind === 'warning'
+            ? 'bg-yellow/20 text-yellow-800 dark:text-yellow-200'
+            : 'bg-coral/10 text-coral'
+      "
+    >
+      <span>{{ b.text }}</span>
+      <button class="font-medium opacity-70 hover:opacity-100" (click)="banner.set(null)" aria-label="Cerrar aviso">✕</button>
+    </div>
+  }
+
+  @if (loading()) {
+    <!-- Esqueleto de carga -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="h-24 rounded-xl bg-muted/60 animate-pulse"></div>
+      }
+    </div>
+    <div class="space-y-3">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="h-16 rounded-xl bg-muted/50 animate-pulse"></div>
+      }
+    </div>
+  } @else if (loadError()) {
+    <div class="bg-card border border-border rounded-2xl p-10 text-center space-y-4">
+      <div class="text-5xl">😕</div>
+      <p class="text-muted-foreground">{{ loadError() }}</p>
+      <button
+        (click)="load()"
+        class="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-border font-medium hover:bg-muted"
+      >
+        <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4"></lucide-icon>
+        Reintentar
+      </button>
+    </div>
+  } @else {
+    <!-- Resumen y plazas -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-4 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-coral/10"><span class="text-2xl">👥</span></div>
+        <div>
+          <p class="text-2xl font-display font-bold">{{ seats()?.activeUsers ?? 0 }}</p>
+          <p class="text-sm text-muted-foreground">Usuarios activos</p>
+        </div>
+      </div>
+      <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-4 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-yellow/10"><span class="text-2xl">✉️</span></div>
+        <div>
+          <p class="text-2xl font-display font-bold">{{ seats()?.pendingInvitations ?? 0 }}</p>
+          <p class="text-sm text-muted-foreground">Invitaciones pendientes</p>
+        </div>
+      </div>
+      <div class="sm:col-span-2 bg-card/80 backdrop-blur-sm border border-border rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <p class="font-medium">Plazas</p>
+          <p class="text-sm text-muted-foreground">
+            <span class="font-semibold text-foreground">{{ seats()?.available ?? 0 }}</span> libres de
+            {{ seats()?.limit ?? 0 }}
+          </p>
+        </div>
+        <div
+          class="h-2.5 rounded-full bg-muted overflow-hidden"
+          role="progressbar"
+          [attr.aria-valuenow]="seatPercent()"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-label="Plazas ocupadas"
+        >
+          <div
+            class="h-full rounded-full transition-all"
+            [class]="seatPercent() >= 100 ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+            [style.width.%]="seatPercent()"
+          ></div>
+        </div>
+        <p class="text-xs text-muted-foreground">
+          Cada usuario activo y cada invitación pendiente ocupa una plaza.
+        </p>
+      </div>
+    </div>
+
+    <!-- Pestañas y búsqueda -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="flex items-center gap-1 bg-muted rounded-lg p-1" role="tablist">
+        <button
+          role="tab"
+          [attr.aria-selected]="tab() === 'members'"
+          (click)="tab.set('members')"
+          class="px-4 py-2 rounded-md text-sm font-medium transition-colors"
+          [class]="tab() === 'members' ? 'bg-card shadow-sm text-coral' : 'text-muted-foreground hover:text-foreground'"
+        >
+          Miembros ({{ members().length }})
+        </button>
+        @if (canAdminister()) {
+          <button
+            role="tab"
+            [attr.aria-selected]="tab() === 'invitations'"
+            (click)="tab.set('invitations')"
+            class="px-4 py-2 rounded-md text-sm font-medium transition-colors"
+            [class]="tab() === 'invitations' ? 'bg-card shadow-sm text-coral' : 'text-muted-foreground hover:text-foreground'"
+          >
+            Invitaciones ({{ invitationCounts().all }})
+          </button>
+        }
+      </div>
+      <div class="relative">
+        <lucide-icon
+          [img]="icons.Search"
+          class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"
+        ></lucide-icon>
+        <input
+          type="search"
+          aria-label="Buscar por nombre o email"
+          placeholder="Buscar por nombre o email…"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+          class="pl-10 w-64 rounded-xl border border-border/50 bg-card/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
+        />
+      </div>
+    </div>
+
+    @if (tab() === 'members') {
+      <!-- Miembros -->
+      @if (filteredMembers().length === 0) {
+        <div class="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground">
+          Ninguna persona coincide con la búsqueda.
+        </div>
+      } @else {
+        <div class="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border/60">
+          @for (m of filteredMembers(); track m.id) {
+            <div
+              class="flex flex-col md:flex-row md:items-center gap-4 p-4 transition-colors hover:bg-muted/30"
+              [class.opacity-60]="!m.isActive"
+            >
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div
+                  class="w-11 h-11 shrink-0 rounded-full bg-gradient-to-br from-coral to-yellow text-white font-semibold flex items-center justify-center"
+                  aria-hidden="true"
+                >
+                  {{ initials(m.fullName) }}
+                </div>
+                <div class="min-w-0">
+                  <p class="font-medium truncate flex items-center gap-2">
+                    {{ m.fullName }}
+                    @if (m.isCurrentUser) {
+                      <span class="text-xs text-muted-foreground">(tú)</span>
+                    }
+                    @if (m.role === 'Owner') {
+                      <lucide-icon [img]="icons.Crown" class="w-4 h-4 text-yellow" aria-label="Propietario"></lucide-icon>
+                    }
+                  </p>
+                  <p class="text-sm text-muted-foreground truncate">{{ m.email }}</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3 md:justify-end">
+                @if (!m.isActive) {
+                  <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground">Desactivado</span>
+                } @else if (!m.emailConfirmed) {
+                  <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-yellow/20 text-yellow-700">Email sin verificar</span>
+                }
+
+                @if (canManage(m) && m.isActive) {
+                  <select
+                    [attr.aria-label]="'Rol de ' + m.fullName"
+                    [value]="m.role"
+                    [disabled]="busyId() === m.id"
+                    (change)="changeRole(m, $any($event.target).value)"
+                    class="h-9 rounded-lg border border-border bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
+                  >
+                    @for (r of assignableRoles(); track r) {
+                      <option [value]="r" [selected]="r === m.role">{{ roleInfo[r].label }}</option>
+                    }
+                  </select>
+                } @else {
+                  <span class="text-xs font-medium px-2.5 py-1 rounded-full" [class]="roleInfo[m.role].badge">
+                    {{ roleInfo[m.role].label }}
+                  </span>
+                }
+
+                @if (canManage(m)) {
+                  @if (m.isActive) {
+                    <button
+                      (click)="askDeactivate(m)"
+                      [disabled]="busyId() === m.id"
+                      class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+                    >
+                      <lucide-icon [img]="icons.Ban" class="w-4 h-4"></lucide-icon>
+                      Desactivar
+                    </button>
+                  } @else {
+                    <button
+                      (click)="reactivate(m)"
+                      [disabled]="busyId() === m.id"
+                      class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-coral hover:bg-coral/10 transition-colors"
+                    >
+                      <lucide-icon [img]="icons.RotateCcw" class="w-4 h-4"></lucide-icon>
+                      Reactivar
+                    </button>
+                  }
+                }
+
+                @if (isOwner() && !m.isCurrentUser && m.isActive) {
+                  <button
+                    (click)="askTransfer(m)"
+                    class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                    title="Transferir la propiedad"
+                  >
+                    <lucide-icon [img]="icons.Crown" class="w-4 h-4"></lucide-icon>
+                    <span class="hidden xl:inline">Hacer propietario</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    } @else {
+      <!-- Invitaciones -->
+      <div class="flex flex-wrap items-center gap-2">
+        @for (f of invitationFilters; track f.key) {
+          <button
+            (click)="invitationFilter.set(f.key)"
+            class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border"
+            [class]="
+              invitationFilter() === f.key
+                ? 'bg-coral text-white border-coral'
+                : 'bg-card text-foreground border-border hover:bg-muted'
+            "
+          >
+            {{ f.label }} <span class="opacity-70">{{ invitationCounts()[f.key] }}</span>
+          </button>
+        }
+      </div>
+
+      @if (invitations().length === 0) {
+        <div class="bg-card border border-border rounded-2xl p-10 text-center space-y-4">
+          <div class="text-5xl">✉️</div>
+          <div>
+            <p class="font-medium">Todavía no has invitado a nadie</p>
+            <p class="text-sm text-muted-foreground">Invita a tu equipo para empezar a registrar tiempo juntos.</p>
+          </div>
+          <button
+            (click)="inviteOpen.set(true)"
+            class="inline-flex items-center gap-2 bg-gradient-to-r from-coral to-yellow text-white px-4 py-2 rounded-xl font-semibold"
+          >
+            <lucide-icon [img]="icons.UserPlus" class="w-4 h-4"></lucide-icon>
+            Invitar persona
+          </button>
+        </div>
+      } @else if (filteredInvitations().length === 0) {
+        <div class="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground">
+          No hay invitaciones con este filtro.
+        </div>
+      } @else {
+        <div class="relative bg-card border border-border rounded-2xl overflow-x-auto">
+          <table class="w-full min-w-[640px] text-sm">
+            <thead class="bg-muted/50 text-muted-foreground">
+              <tr>
+                <th scope="col" class="text-left font-medium p-3">Email</th>
+                <th scope="col" class="text-left font-medium p-3">Rol</th>
+                <th scope="col" class="text-left font-medium p-3">Estado</th>
+                <th scope="col" class="text-left font-medium p-3 hidden xl:table-cell">Invitada por</th>
+                <th scope="col" class="text-left font-medium p-3">Caduca</th>
+                <th scope="col" class="text-right font-medium p-3"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of filteredInvitations(); track i.id) {
+                <tr class="border-t border-border/60 hover:bg-muted/30">
+                  <td class="p-3 font-medium"><span class="block max-w-[16rem] truncate" [title]="i.email">{{ i.email }}</span></td>
+                  <td class="p-3">{{ roleInfo[i.role].label }}</td>
+                  <td class="p-3">
+                    <span class="text-xs font-medium px-2 py-0.5 rounded-full" [class]="statusInfo[i.status].badge">
+                      {{ statusInfo[i.status].label }}
+                    </span>
+                  </td>
+                  <td class="p-3 text-muted-foreground whitespace-nowrap hidden xl:table-cell">{{ i.invitedByName ?? '—' }}</td>
+                  <td class="p-3 text-muted-foreground whitespace-nowrap">
+                    @if (i.status === 'Accepted') {
+                      Aceptada {{ i.acceptedAt | date: 'dd/MM/yy' }}
+                    } @else if (i.status === 'Revoked') {
+                      —
+                    } @else {
+                      {{ i.expiresAt | date: 'dd/MM/yy HH:mm' }}
+                    }
+                  </td>
+                  <td class="p-3 text-right whitespace-nowrap">
+                    @if ((i.status === 'Pending' || i.status === 'Expired') && canManageInvitation(i)) {
+                      <button
+                        (click)="resend(i)"
+                        [title]="i.status === 'Expired' ? 'Renovar invitación' : 'Reenviar invitación'"
+                        [disabled]="busyId() === i.id"
+                        class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-coral font-medium hover:bg-coral/10 disabled:opacity-60"
+                      >
+                        <lucide-icon [img]="icons.Mail" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+                        <span class="hidden xl:inline">{{ busyId() === i.id ? 'Enviando…' : i.status === 'Expired' ? 'Renovar' : 'Reenviar' }}</span>
+                        <span class="sr-only xl:hidden">{{ i.status === 'Expired' ? 'Renovar' : 'Reenviar' }} invitación a {{ i.email }}</span>
+                      </button>
+                      <button
+                        (click)="askRevoke(i)"
+                        class="inline-flex items-center h-8 px-2.5 rounded-lg text-muted-foreground font-medium hover:text-coral hover:bg-coral/10"
+                      >
+                        Revocar
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</div>
+
+<app-invite-dialog
+  [open]="inviteOpen()"
+  [roles]="assignableRoles()"
+  [seats]="seats()"
+  (closed)="inviteOpen.set(false)"
+  (invited)="onInvited($event)"
+/>
+
+<app-confirm-dialog
+  [open]="confirm() !== null"
+  [title]="confirm()?.title ?? ''"
+  [message]="confirm()?.message ?? ''"
+  [confirmLabel]="confirm()?.confirmLabel ?? 'Confirmar'"
+  [tone]="confirm()?.tone ?? 'danger'"
+  [busy]="confirmBusy()"
+  (confirmed)="runConfirm()"
+  (cancelled)="confirm.set(null)"
+/>

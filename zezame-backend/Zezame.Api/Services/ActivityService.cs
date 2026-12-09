@@ -1,4 +1,4 @@
-﻿using Zezame.Api.Exceptions;
+using Zezame.Api.Exceptions;
 using Zezame.Api.Models.DTOs;
 using Zezame.Api.Services.Interfaces;
 using Zezame.Domain.Entities;
@@ -11,11 +11,15 @@ namespace Zezame.Api.Services {
         private readonly IAuthorizationService _auth;
         private readonly NotificationService _notifications;
 
+        private readonly IUserRepository _users;
+
         public ActivityService(
             IActivityRepository activities,
             IProjectRepository projects,
             IAuthorizationService auth,
-            NotificationService notifications) {
+            NotificationService notifications,
+            IUserRepository users) {
+            _users = users;
             _activities = activities;
             _projects = projects;
             _auth = auth;
@@ -28,6 +32,13 @@ namespace Zezame.Api.Services {
 
             var project = await _projects.GetByIdAsync(dto.ProjectId)
                 ?? throw new NotFoundException("Proyecto no encontrado");
+
+            // La persona asignada debe ser de la misma organización que el proyecto.
+            if (dto.AssignedToId.HasValue) {
+                var assignee = await _users.GetInOrganizationAsync(project.OrganizationId, dto.AssignedToId.Value);
+                if (assignee is null || !assignee.IsActive)
+                    throw new NotFoundException("Usuario asignado no encontrado");
+            }
 
             var activity = new Activity {
                 Name = dto.Name,

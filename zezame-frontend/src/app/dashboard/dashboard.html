@@ -32,7 +32,7 @@
       class="lg:hidden fixed inset-0 z-40 bg-background/95 backdrop-blur-xl pt-16 animate-fade-in"
     >
       <nav class="p-4 space-y-2">
-        @for (item of navItems; track item.path) {
+        @for (item of visibleNavItems(); track item.path) {
           <button
             (click)="navigate(item.path)"
             class="w-full flex items-center gap-3 px-4 py-4 rounded-xl transition-all duration-300"
@@ -87,8 +87,7 @@
 
     <!-- Nav items -->
     <nav class="space-y-2 flex-1">
-      @for (item of navItems; track item.path) {
-        @if (item.canSee) {
+      @for (item of visibleNavItems(); track item.path) {
           <button
             (click)="navigate(item.path)"
             class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group"
@@ -114,7 +113,6 @@
               </span>
             }
           </button>
-        }
       }
     </nav>
 

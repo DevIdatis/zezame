@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Zezame.Domain.Base;
 using Zezame.Domain.Entities;
@@ -188,6 +188,8 @@ namespace Zezame.Infrastructure.Persistence {
             // IsActive por defecto true: las filas existentes quedan activas al migrar.
             modelBuilder.Entity<User>().Property(u => u.IsActive).HasDefaultValue(true);
             modelBuilder.Entity<Organization>().Property(o => o.IsActive).HasDefaultValue(true);
+            // Organizaciones existentes reciben el límite de plazas por defecto (5).
+            modelBuilder.Entity<Organization>().Property(o => o.SeatLimit).HasDefaultValue(5);
 
             // EmailConfirmed por defecto true: los usuarios existentes se consideran
             // verificados; los nuevos registros insertan false explícitamente.
@@ -222,7 +224,7 @@ namespace Zezame.Infrastructure.Persistence {
             modelBuilder.Entity<Invitation>()
                 .HasIndex(i => i.TokenHash).IsUnique();
             modelBuilder.Entity<Invitation>()
-                .HasIndex(i => i.OrganizationId);
+                .HasIndex(i => new { i.OrganizationId, i.Email, i.Status });
 
             // Relación Notification - User
             modelBuilder.Entity<Notification>()

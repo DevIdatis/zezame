@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   UserPlus,
+  Users,
   Building,
   LucideIconData,
 } from 'lucide-angular';
@@ -22,6 +23,7 @@ import { AuthService } from '../core/services/auth.service';
 import { User } from '../core/models';
 import { AuthorizationService } from 'services/authorization.service';
 import { NotificationBell } from './components/notification-bell/notification-bell';
+import { OrganizationRole } from '../core/enum/organization-role.enum';
 
 interface NavItem {
   icon: LucideIconData;
@@ -65,6 +67,7 @@ export class Dashboard {
     Menu,
     X,
     UserPlus,
+    Users,
     Building,
   };
 
@@ -76,6 +79,7 @@ export class Dashboard {
 
   readonly isOwner = computed(() => this.authorization.isOwner());
   readonly isAdmin = computed(() => this.authorization.isAdmin());
+  readonly canSeeTeam = computed(() => this.authorization.hasMinimumRole(OrganizationRole.Manager));
 
   constructor() {
     this.auth.currentUser$.pipe(takeUntilDestroyed()).subscribe((u) => this.currentUser.set(u));
@@ -104,19 +108,22 @@ export class Dashboard {
 
   readonly firstName = computed(() => this.user().name.split(' ')[0]);
 
-  readonly navItems: NavItem[] = [
+  // Computado: se recalcula si cambia el rol del usuario (p. ej. tras renovar el token).
+  readonly navItems = computed<NavItem[]>(() => [
     { icon: this.icons.Clock, label: 'Timer', path: '/dashboard', canSee: true },
     { icon: this.icons.Target, label: 'Proyectos', path: '/dashboard/projects', canSee: true },
     { icon: this.icons.Calendar, label: 'Calendario', path: '/dashboard/calendar', canSee: true },
     { icon: this.icons.TrendingUp, label: 'Reportes', path: '/dashboard/reports', canSee: true },
     {
-      icon: this.icons.UserPlus,
-      label: 'Invitaciones',
-      path: '/dashboard/invitations',
-      canSee: this.isOwner() || this.isAdmin(),
+      icon: this.icons.Users,
+      label: 'Equipo',
+      path: '/dashboard/team',
+      canSee: this.canSeeTeam(),
     },
     { icon: this.icons.Settings, label: 'Ajustes', path: '/dashboard/settings', canSee: true },
-  ];
+  ]);
+
+  readonly visibleNavItems = computed(() => this.navItems().filter((i) => i.canSee));
 
   isActive(path: string): boolean {
     const currentUrl = this.router.url;

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR;
 using Zezame.Api.Exceptions;
 using Zezame.Api.Hubs;
 using Zezame.Api.Services.Interfaces;
@@ -30,22 +30,26 @@ namespace Zezame.Api.Services {
                 ?? throw new InvalidOperationException("El usuario no pertenece a ninguna organización");
         }
 
+        // Solo se puede imputar tiempo a proyectos/actividades accesibles por el usuario
+        // (y por tanto de su organización): impide asociar entradas a recursos ajenos (IDOR).
+        private async Task EnsureCanLogTimeAsync(Guid userId, Guid? projectId, Guid? activityId) {
+            if (projectId.HasValue)
+                await _auth.EnsureCanAccessProjectAsync(userId, projectId.Value);
+
+            if (activityId.HasValue) {
+                var activity = await _activities.GetByIdAsync(activityId.Value)
+                    ?? throw new NotFoundException("Actividad no encontrada");
+                await _auth.EnsureCanAccessProjectAsync(userId, activity.ProjectId);
+                if (projectId.HasValue && projectId.Value != activity.ProjectId)
+                    throw new InvalidOperationException("La actividad no pertenece al proyecto indicado.");
+            }
+        }
+
         public async Task<EntryVm> StartAsync(Guid userId, StartEntryDto dto) {
             if (await _repo.GetRunningAsync(userId) != null)
                 throw new InvalidOperationException("Ya hay una entrada activa");
 
-            // Solo se puede imputar tiempo a proyectos/actividades accesibles por el
-            // usuario; impide asociar la entrada a recursos ajenos (IDOR).
-            if (dto.ProjectId.HasValue)
-                await _auth.EnsureCanAccessProjectAsync(userId, dto.ProjectId.Value);
-
-            if (dto.ActivityId.HasValue) {
-                var activity = await _activities.GetByIdAsync(dto.ActivityId.Value)
-                    ?? throw new NotFoundException("Actividad no encontrada");
-                await _auth.EnsureCanAccessProjectAsync(userId, activity.ProjectId);
-                if (dto.ProjectId.HasValue && dto.ProjectId.Value != activity.ProjectId)
-                    throw new InvalidOperationException("La actividad no pertenece al proyecto indicado.");
-            }
+            await EnsureCanLogTimeAsync(userId, dto.ProjectId, dto.ActivityId);
 
             var now = DateTime.UtcNow;
             var entry = new TimeEntry {
@@ -74,6 +78,8 @@ namespace Zezame.Api.Services {
             var end = DateTime.SpecifyKind(dto.EndTime, DateTimeKind.Utc);
             if (end <= start)
                 throw new InvalidOperationException("La hora de fin debe ser posterior al inicio");
+
+            await EnsureCanLogTimeAsync(userId, dto.ProjectId, dto.ActivityId);
 
             var now = DateTime.UtcNow;
             var entry = new TimeEntry {
@@ -114,7 +120,7 @@ namespace Zezame.Api.Services {
 
         public async Task<EntryVm> PauseAsync(Guid userId) {
             // 1. Cerrar entrada de trabajo activa
-            var workEntry = await _repo.GetRunningAsync(userId, EntryType.Work) ?? throw new Exception("No hay trabajo activo para pausar");
+            var workEntry = await _repo.GetRunningAsync(userId, EntryType.Work) ?? throw new ConflictException("No hay trabajo activo para pausar");
             workEntry.EndTime = DateTime.UtcNow;
             workEntry.DurationMin = (int)(workEntry.EndTime.Value - workEntry.StartTime).TotalMinutes;
             await _repo.UpdateAsync(workEntry);
@@ -137,7 +143,7 @@ namespace Zezame.Api.Services {
         public async Task<EntryVm> ResumeAsync(Guid userId) {
             // 1. Cerrar pausa activa
             var breakEntry = await _repo.GetRunningAsync(userId, EntryType.Break);
-            if (breakEntry == null) throw new Exception("No hay pausa activa");
+            if (breakEntry == null) throw new ConflictException("No hay pausa activa");
 
             breakEntry.EndTime = DateTime.UtcNow;
             breakEntry.DurationMin = (int)(breakEntry.EndTime.Value - breakEntry.StartTime).TotalMinutes;

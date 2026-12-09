@@ -59,42 +59,38 @@ flowchart LR
 
 ## Modelo de datos
 
-Cinco entidades. Todas comparten `Id`, fechas de creación/actualización y borrado lógico (`IsDeleted`).
+Todas las entidades comparten `Id`, fechas de creación/actualización y borrado lógico (`IsDeleted`).
 
 | Entidad | Descripción |
 |---|---|
-| **User** | Usuario: email, contraseña (hash BCrypt), nombre, `Role` (User/Coordinator/Admin), zona horaria e idioma. |
-| **Project** | Proyecto: nombre, descripción, color, emoji, `Status` (Active/Paused/Completed), fecha límite y un dueño. |
-| **ProjectMember** | Une un `User` con un `Project` — así un proyecto tiene equipo. |
-| **Activity** | Tarea dentro de un proyecto: nombre, emoji, `Status`, estimación y asignación. |
-| **TimeEntry** | El fichaje: inicio, fin, duración, `Type` (**Work** o **Break**) y referencias opcionales a proyecto y actividad. |
-
----
-
-## Módulos de la aplicación
-
-| Módulo | Qué hace |
-|---|---|
-| **Timer** (inicio) | Cronómetro con play / pausa / reanudar / stop, meta diaria, proyectos activos y diálogo para asociar la sesión a un proyecto y actividad. |
-| **Proyectos** | Rejilla o lista con horas, progreso, miembros y estado. Filtros y búsqueda. |
-| **Calendario** | Mapa de calor mensual por horas trabajadas, detalle del día y resumen semanal. |
-| **Reportes** | Horas totales, productividad, gráfico semanal, tarta por proyecto, ranking de equipo y actividad diaria. |
-| **Ajustes** | Perfil, notificaciones, apariencia (claro/oscuro/sistema), seguridad (cambio de contraseña) y facturación. |
-| **Landing + Acceso** | Página pública de presentación y modal de inicio de sesión / registro. |
+| **Organization** | Tenant del SaaS: nombre, `IsActive`, `SeatLimit` (plazas). |
+| **User** | Email, contraseña (hash BCrypt), nombre, `Role` (Owner/Admin/Manager/Employee), `IsActive`, `EmailConfirmed`, organización. |
+| **Invitation** | Invitación a una organización con un rol: hash del token, caducidad y estado (Pending/Accepted/Revoked; Expired se deriva de la fecha). |
+| **Project** / **ProjectMember** | Proyecto de la organización y su equipo. |
+| **Activity** | Tarea dentro de un proyecto. |
+| **TimeEntry** | El fichaje: inicio, fin, duración, `Type` (**Work** o **Break**), proyecto y actividad opcionales. |
+| **RefreshToken** / **UserToken** | Sesiones revocables y tokens de verificación de email y reset de contraseña (solo se guarda su hash). |
+| **Notification** | Avisos dentro de la aplicación. |
 
 ---
 
 ## Roles y seguridad
 
-Autenticación con **JWT** (token de 24 h). El registro público siempre crea un usuario básico; los
-roles elevados los concede un administrador. Contraseñas con **BCrypt** y claves sensibles en
-`user-secrets`, fuera del repositorio.
+El registro público crea una **organización** y convierte a quien se registra en su **Owner**. El resto
+de personas entra por **invitación** desde la página *Equipo*.
 
 | Rol | Puede |
 |---|---|
-| `User` | Fichar su tiempo, ver sus proyectos, calendario y reportes propios. |
-| `Coordinator` | Además: crear y gestionar proyectos, crear actividades, añadir miembros y ver el ranking del equipo. |
-| `Admin` | Control total sobre cualquier proyecto y recurso. |
+| `Employee` | Fichar su tiempo, ver sus proyectos, su calendario y sus reportes. |
+| `Manager` | Además: crear y gestionar proyectos y actividades, ver el equipo y el ranking. |
+| `Admin` | Además: invitar personas y gestionar a Managers y Employees, y todos los proyectos. |
+| `Owner` | Además: gestionar Admins y transferir la propiedad. |
+
+- Access token JWT de 15 min con refresh token rotatorio de 7 días. El rol, el estado y la organización
+  se leen de la base de datos **en cada petición**: desactivar a alguien o cambiar su rol surte efecto al instante.
+- Aislamiento multi-tenant con *query filters* de EF Core y validación de pertenencia en cada escritura.
+- Detalle completo en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Estado de las fases en
+  [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ---
 
@@ -126,6 +122,20 @@ dotnet ef database update -p Zezame.Infrastructure -s Zezame.Api
 dotnet run --project Zezame.Api --launch-profile https
 ```
 
+Sin `RESEND_APITOKEN`, los emails (verificación, reset, invitaciones) no se envían: se escriben en el
+log de la API con su enlace (`Email:Provider=Log`). Para enviar de verdad, define `RESEND_APITOKEN`
+(o `Email:Provider=Resend`).
+
+### Tests del backend
+
+Tests de integración con PostgreSQL **desechable** (Testcontainers). Necesitan Docker en marcha y
+nunca tocan la base de desarrollo.
+
+```bash
+cd zezame-backend
+dotnet test
+```
+
 > Swagger queda disponible en `https://localhost:7107/swagger` en desarrollo.
 
 ### 3. Frontend (Angular)
@@ -147,6 +157,8 @@ zezame-backend/            # API .NET (Clean Architecture)
   Zezame.Domain/           # entidades y contratos (interfaces)
   Zezame.Infrastructure/   # EF Core, repositorios, migraciones
   Zezame.Api/              # controladores, servicios, SignalR, JWT
+  Zezame.Migrator/         # aplica migraciones (Docker)
+  Zezame.Tests/            # tests de integración (Testcontainers)
 zezame-frontend/           # SPA Angular 20
   src/app/core/            # servicios, guard, interceptor, modelos
   src/app/auth/            # login / registro
@@ -160,4 +172,6 @@ docs/                      # documentación y plan de migración
 ## Documentación
 
 - **Documentación visual (página):** `docs/zezame-overview.html`
+- **Roadmap SaaS y estado de las fases:** [`docs/ROADMAP.md`](docs/ROADMAP.md)
+- **Arquitectura y decisiones:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Plan de migración React → Angular:** [`docs/PLAN-MIGRACION-PLANTILLA.md`](docs/PLAN-MIGRACION-PLANTILLA.md)

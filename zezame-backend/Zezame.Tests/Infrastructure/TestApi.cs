@@ -1,0 +1,102 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Zezame.Domain.Entities;
+
+namespace Zezame.Tests.Infrastructure {
+    public sealed record Session(HttpClient Client, Guid UserId, Guid OrganizationId, string Email, string AccessToken, string RefreshToken);
+
+    /// <summary>Atajos de alto nivel sobre la API para escribir escenarios legibles.</summary>
+    public sealed partial class TestApi(ZezameApiFactory factory) {
+        public const string Password = "Passw0rd!x";
+        public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+        public ZezameApiFactory Factory => factory;
+
+        public HttpClient Anonymous() => factory.CreateClient();
+
+        public static string UniqueEmail(string prefix = "u") => $"{prefix}-{Guid.NewGuid():N}@test.local";
+
+        public async Task<Session> RegisterOwnerAsync(int? seatLimit = null) {
+            var email = UniqueEmail("owner");
+            var res = await Anonymous().PostAsJsonAsync("/api/auth/register", new {
+                email, password = Password, fullName = "Olivia Owner", organizationName = "Org " + Guid.NewGuid().ToString("N")[..6]
+            });
+            await EnsureOk(res);
+            var session = await ToSessionAsync(res, email);
+            if (seatLimit is int limit)
+                await factory.WithDbAsync(db => db.Organizations.Where(o => o.Id == session.OrganizationId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.SeatLimit, limit)));
+            return session;
+        }
+
+        /// <summary>Invita y acepta: devuelve la sesión del nuevo miembro con ese rol.</summary>
+        public async Task<Session> AddMemberAsync(Session inviter, string role) {
+            var email = UniqueEmail(role.ToLowerInvariant());
+            await EnsureOk(await inviter.Client.PostAsJsonAsync("/api/invitations", new { email, role }));
+            var res = await Anonymous().PostAsJsonAsync("/api/auth/accept-invitation",
+                new { token = LastInvitationToken(email), fullName = $"{role} Person", password = Password });
+            await EnsureOk(res);
+            return await ToSessionAsync(res, email);
+        }
+
+        public async Task<Session> LoginAsync(string email, string password = Password) {
+            var res = await Anonymous().PostAsJsonAsync("/api/auth/login", new { email, password });
+            await EnsureOk(res);
+            return await ToSessionAsync(res, email);
+        }
+
+        public string LastInvitationToken(string email) {
+            var mail = factory.Emails.To(email).LastOrDefault()
+                ?? throw new InvalidOperationException($"No hay email para {email}");
+            var match = TokenRegex().Match(mail.TextBody);
+            if (!match.Success) throw new InvalidOperationException("El email no contiene enlace con token");
+            return Uri.UnescapeDataString(match.Groups[1].Value);
+        }
+
+        public Task<HttpResponseMessage> AcceptAsync(string token, string? fullName = "Nueva Persona", string password = Password)
+            => Anonymous().PostAsJsonAsync("/api/auth/accept-invitation", new { token, fullName, password });
+
+        public async Task<Session> ToSessionAsync(HttpResponseMessage res, string email) {
+            var body = await res.Content.ReadFromJsonAsync<JsonElement>(Json);
+            var token = body.GetProperty("token").GetString()!;
+            var refresh = body.GetProperty("refreshToken").GetString()!;
+            var claims = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token).Claims.ToList();
+            var client = factory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return new Session(client,
+                Guid.Parse(claims.First(c => c.Type == "sub").Value),
+                Guid.Parse(claims.First(c => c.Type == "org_id").Value),
+                email, token, refresh);
+        }
+
+        public static async Task EnsureOk(HttpResponseMessage res) {
+            if (!res.IsSuccessStatusCode)
+                throw new Xunit.Sdk.XunitException(
+                    $"{(int)res.StatusCode} {res.RequestMessage?.Method} {res.RequestMessage?.RequestUri}: {await res.Content.ReadAsStringAsync()}");
+        }
+
+        public static async Task<string> MessageOf(HttpResponseMessage res)
+            => (await res.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("message").GetString() ?? "";
+
+        public static async Task<JsonElement> Body(HttpResponseMessage res)
+            => await res.Content.ReadFromJsonAsync<JsonElement>(Json);
+
+        public static void AssertStatus(HttpStatusCode expected, HttpResponseMessage res)
+            => Assert.True(res.StatusCode == expected,
+                $"Esperado {(int)expected}, obtenido {(int)res.StatusCode}: {res.Content.ReadAsStringAsync().Result}");
+
+        public async Task<Invitation> GetInvitationAsync(string email) {
+            Invitation? inv = null;
+            await factory.WithDbAsync(async db => inv = await db.Invitations.AsNoTracking()
+                .Where(i => i.Email == email).OrderByDescending(i => i.CreatedAt).FirstAsync());
+            return inv!;
+        }
+
+        [GeneratedRegex(@"token=([A-Za-z0-9_\-%]+)")]
+        private static partial Regex TokenRegex();
+    }
+}

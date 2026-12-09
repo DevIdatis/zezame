@@ -1,24 +1,76 @@
-﻿using Zezame.Domain.Interfaces;
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Zezame.Domain.Interfaces;
+using Zezame.Infrastructure.Persistence;
 
 namespace Zezame.Api.Multitenancy {
     /// <summary>
-    /// Resuelve la organización de la petición a partir de los claims del JWT y la
-    /// deja en ITenantContext. Debe ejecutarse DESPUÉS de la autenticación.
+    /// Valida la sesión y resuelve la organización (tenant) de cada petición
+    /// autenticada. Se ejecuta DESPUÉS de la autenticación y ANTES de la autorización.
+    ///
+    /// El JWT solo identifica al usuario (sub). Rol, organización y estado se leen de
+    /// la base de datos en cada petición (una consulta por clave primaria), de forma que:
+    /// - desactivar un usuario o suspender su organización corta el acceso al instante;
+    /// - un cambio de rol se aplica en la siguiente petición (las policies usan el rol real);
+    /// - manipular claims del token no sirve de nada aunque se conociera la clave.
     /// </summary>
     public class TenantResolutionMiddleware(RequestDelegate next) {
-        private readonly RequestDelegate _next = next;
+        private const string RoleNumericClaim = "role";
 
-        public async Task InvokeAsync(HttpContext context, ITenantContext tenant) {
-            var user = context.User;
-            if (user?.Identity?.IsAuthenticated == true) {
-                var orgId = Guid.TryParse(user.FindFirst("org_id")?.Value, out var g)
-                    ? g
-                    : (Guid?)null;
-                var isPlatformAdmin = user.FindFirst("is_platform_admin")?.Value == "true";
-                tenant.SetTenant(orgId, isPlatformAdmin);
+        public async Task InvokeAsync(HttpContext context, ITenantContext tenant, ZezameDbContext db) {
+            var principal = context.User;
+            if (principal.Identity?.IsAuthenticated != true || principal.Identity is not ClaimsIdentity identity) {
+                await next(context);
+                return;
             }
 
-            await _next(context);
+            if (!Guid.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId)) {
+                await RejectAsync(context, "Sesión no válida.");
+                return;
+            }
+
+            var state = await db.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new {
+                    u.IsActive,
+                    u.Role,
+                    u.OrganizationId,
+                    u.IsPlatformAdmin,
+                    OrganizationActive = u.Organization != null && u.Organization.IsActive && !u.Organization.IsDeleted
+                })
+                .FirstOrDefaultAsync(context.RequestAborted);
+
+            if (state is null || !state.IsActive) {
+                await RejectAsync(context, "La cuenta está desactivada o no existe.");
+                return;
+            }
+            if (state.OrganizationId is not null && !state.OrganizationActive) {
+                await RejectAsync(context, "La organización está desactivada.");
+                return;
+            }
+
+            // Sustituye los claims de rol del token por el rol vigente.
+            foreach (var claim in identity.FindAll(c => c.Type is ClaimTypes.Role or RoleNumericClaim).ToList())
+                identity.RemoveClaim(claim);
+            if (state.OrganizationId is not null) {
+                identity.AddClaim(new Claim(ClaimTypes.Role, state.Role.ToString()));
+                identity.AddClaim(new Claim(RoleNumericClaim, ((int)state.Role).ToString()));
+            }
+
+            tenant.SetTenant(state.OrganizationId, state.IsPlatformAdmin);
+            await next(context);
+        }
+
+        private static async Task RejectAsync(HttpContext context, string message) {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(JsonSerializer.Serialize(new {
+                statusCode = 401,
+                message,
+                traceId = context.TraceIdentifier
+            }));
         }
     }
 }

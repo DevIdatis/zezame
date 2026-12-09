@@ -1,3 +1,4 @@
+import { testProviders } from '../../../../../../testing/test-providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { BreakDownDialog } from './break-down-dialog';
@@ -9,6 +10,7 @@ describe('BreakDownDialog', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [BreakDownDialog],
+      providers: [...testProviders],
     }).compileComponents();
 
     fixture = TestBed.createComponent(BreakDownDialog);

@@ -25,17 +25,43 @@ var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException(
         "Falta la configuración 'Jwt:Key'. Defínela en user-secrets o en una variable de entorno.");
 
-var resendKey = builder.Configuration["RESEND_APITOKEN"]
-    ?? throw new InvalidOperationException(
-        "Falta la configuración 'RESEND_APITOKEN'. Defínela en user-secrets o en una variable de entorno.");
+if (jwtKey.Length < 32)
+    throw new InvalidOperationException("'Jwt:Key' debe tener al menos 32 caracteres.");
+
+// Email: "Resend" envía de verdad; "Log" solo escribe en el log (desarrollo/tests).
+// Si no se indica proveedor, se usa Resend cuando hay API key y Log en otro caso.
+var emailOptions = builder.Configuration.GetSection(EmailOptions.Section).Get<EmailOptions>() ?? new EmailOptions();
+var resendKey = builder.Configuration["RESEND_APITOKEN"];
+if (builder.Configuration[$"{EmailOptions.Section}:Provider"] is null)
+    emailOptions.Provider = string.IsNullOrWhiteSpace(resendKey) ? "Log" : "Resend";
+if (builder.Environment.IsProduction() && !emailOptions.Provider.Equals("Resend", StringComparison.OrdinalIgnoreCase))
+    throw new InvalidOperationException(
+        "En Production el proveedor de email debe ser Resend (Email:Provider) con RESEND_APITOKEN configurado.");
 
 builder.Services.AddCors(o => o.AddPolicy("CorsPolicy", p => p
-    .WithOrigins(frontendUrl) // Origen espec�fico, no wildcard
+    .WithOrigins(frontendUrl) // Origen específico, no wildcard
     .AllowAnyMethod()
     .AllowAnyHeader()
     .AllowCredentials()));
 
 builder.Services.AddControllers();
+
+// Errores de validación (FluentValidation / model binding) con el mismo formato que
+// GlobalExceptionMiddleware ({ statusCode, message, traceId }) más el detalle por campo.
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o => {
+    o.InvalidModelStateResponseFactory = ctx => {
+        var errors = ctx.ModelState
+            .Where(kv => kv.Value?.Errors.Count > 0)
+            .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
+        var first = errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Datos no válidos.";
+        return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new {
+            statusCode = 400,
+            message = first,
+            errors,
+            traceId = ctx.HttpContext.TraceIdentifier
+        });
+    };
+});
 
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
@@ -48,7 +74,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         opts.TokenValidationParameters = new TokenValidationParameters {
             ValidateIssuer = true,
             ValidateAudience = true,
-            ValidateLifetime = false,
+            // Los access tokens caducan (Jwt:AccessTokenMinutes); el cliente los renueva
+            // con el refresh token rotatorio.
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
@@ -94,6 +123,9 @@ builder.Services.AddAuthorization(options => {
     // Admins y Owners: administración de la organización.
     options.AddPolicy("RequireAdmin", policy =>
         policy.RequireRole("Admin", "Owner"));
+    // Solo el propietario (p. ej. transferir la propiedad).
+    options.AddPolicy("RequireOwner", policy =>
+        policy.RequireRole("Owner"));
 });
 
 // Rate limiting: limita los intentos en endpoints de autenticación por IP
@@ -104,7 +136,7 @@ builder.Services.AddRateLimiter(options => {
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             factory: _ => new FixedWindowRateLimiterOptions {
-                PermitLimit = 10,
+                PermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPermitLimit", 10),
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
@@ -112,12 +144,21 @@ builder.Services.AddRateLimiter(options => {
 
 builder.Services.AddSignalR();
 
-builder.Services.AddOptions();
-builder.Services.AddHttpClient<ResendClient>();
-builder.Services.Configure<ResendClientOptions>(o => {
-    o.ApiToken = resendKey;
+builder.Services.Configure<EmailOptions>(o => {
+    o.Provider = emailOptions.Provider;
+    o.From = emailOptions.From;
 });
-builder.Services.AddTransient<IResend, ResendClient>();
+if (emailOptions.Provider.Equals("Resend", StringComparison.OrdinalIgnoreCase)) {
+    if (string.IsNullOrWhiteSpace(resendKey))
+        throw new InvalidOperationException("Email:Provider=Resend requiere RESEND_APITOKEN.");
+    builder.Services.AddOptions();
+    builder.Services.AddHttpClient<ResendClient>();
+    builder.Services.Configure<ResendClientOptions>(o => o.ApiToken = resendKey);
+    builder.Services.AddTransient<IResend, ResendClient>();
+    builder.Services.AddScoped<IEmailSender, ResendEmailSender>();
+} else {
+    builder.Services.AddScoped<IEmailSender, LogEmailSender>();
+}
 
 // Repositorios
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -130,19 +171,19 @@ builder.Services.AddScoped<IUserTokenRepository, UserTokenRepository>();
 builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Contexto de tenant (organización de la petición), consumido por el query filter de EF.
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 
-// Envío de email: implementación de desarrollo (registra en log). En producción,
-// sustituir por un IEmailSender real (SMTP/proveedor) sin tocar la lógica.
-builder.Services.AddScoped<IEmailSender, LoggingEmailSender>();
 
 // Servicios
 builder.Services.AddScoped<IAuthorizationService, AuthorizationService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ITokenIssuer>(sp => sp.GetRequiredService<AuthService>());
 builder.Services.AddScoped<InvitationService>();
+builder.Services.AddScoped<SeatService>();
+builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ActivityService>();
 builder.Services.AddScoped<TimeService>();
@@ -169,10 +210,10 @@ app.UseHttpsRedirection();
 app.UseCors("CorsPolicy");
 
 app.UseAuthentication();
-app.UseAuthorization();
-
-// Resolución de tenant: tras autenticar, fija la organización de la petición.
+// Valida la sesión contra la BD (usuario/organización activos, rol vigente) y fija el
+// tenant. Va ANTES de UseAuthorization para que las policies usen el rol real.
 app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseAuthorization();
 
 app.UseRateLimiter();
 
@@ -180,3 +221,6 @@ app.MapHub<TimeHub>("/timeHub");
 app.MapControllers();
 
 app.Run();
+
+// Visible para WebApplicationFactory en los tests de integración.
+public partial class Program { }

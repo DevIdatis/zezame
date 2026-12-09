@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
+import { minRoleGuard } from './core/role.guard';
+import { OrganizationRole } from './core/enum/organization-role.enum';
 import { Main } from './main/main';
 import { NotFound } from './shared/not-found/not-found';
 
@@ -46,10 +48,12 @@ export const routes: Routes = [
         loadComponent: () => import('./dashboard/pages/reports/reports').then((m) => m.Reports),
       },
       {
-        path: 'invitations',
-        loadComponent: () =>
-          import('./dashboard/pages/invitations/invitations').then((m) => m.Invitations),
+        path: 'team',
+        canActivate: [minRoleGuard(OrganizationRole.Manager)],
+        loadComponent: () => import('./dashboard/pages/team/team').then((m) => m.Team),
       },
+      // Ruta antigua: el panel de invitaciones vive ahora dentro de Equipo.
+      { path: 'invitations', redirectTo: 'team', pathMatch: 'full' },
       {
         path: 'settings',
         loadComponent: () => import('./dashboard/pages/settings/settings').then((m) => m.Settings),

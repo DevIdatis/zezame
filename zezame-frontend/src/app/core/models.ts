@@ -34,18 +34,67 @@ export interface UserOrgDto {
   avatar?: string;
 }
 
+export type AssignableRole = 'Employee' | 'Manager' | 'Admin';
+export type MemberRole = AssignableRole | 'Owner';
+export type InvitationStatus = 'Pending' | 'Accepted' | 'Revoked' | 'Expired';
+
 export interface Invitation {
   id: string;
   email: string;
-  role: string; // 'Employee' | 'Manager' | 'Admin'
-  status: string; // 'Pending' | 'Accepted' | 'Revoked'
+  role: AssignableRole;
+  status: InvitationStatus; // Expired lo calcula el backend a partir de la fecha
   expiresAt: string;
   createdAt: string;
+  invitedByName: string | null;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+  lastSentAt: string | null;
+}
+
+/** Crear/reenviar: la invitación se guarda aunque el email no se haya podido enviar. */
+export interface InvitationSendResult {
+  invitation: Invitation;
+  emailSent: boolean;
+}
+
+/** Lo que ve la persona invitada antes de aceptar. */
+export interface InvitationPreview {
+  organizationName: string;
+  email: string;
+  role: AssignableRole;
+  status: InvitationStatus;
+  expiresAt: string;
+}
+
+export interface Member {
+  id: string;
+  email: string;
+  fullName: string;
+  role: MemberRole;
+  isActive: boolean;
+  emailConfirmed: boolean;
+  createdAt: string;
+  isCurrentUser: boolean;
+}
+
+export interface SeatUsage {
+  limit: number;
+  activeUsers: number;
+  pendingInvitations: number;
+  available: number;
+}
+
+/** Formato de error de la API: { statusCode, message, traceId, errors? }. */
+export interface ApiError {
+  statusCode: number;
+  message: string;
+  traceId?: string;
+  errors?: Record<string, string[]>;
 }
 
 export interface CreateInvitationRequest {
   email: string;
-  role: string;
+  role: AssignableRole;
 }
 
 export interface TimeEntry {

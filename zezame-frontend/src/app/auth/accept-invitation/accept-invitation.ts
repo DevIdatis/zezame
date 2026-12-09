@@ -1,44 +1,90 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
+import { InvitationService } from '../../core/services/invitation.service';
+import { InvitationPreview } from '../../core/models';
+import { apiErrorMessage } from '../../core/api-error';
+import { ROLE_INFO } from '../../dashboard/pages/team/team-labels';
+
+type ViewState = 'loading' | 'missing' | 'invalid' | 'ready';
+
+// Misma política que el backend (PasswordRules): 8+ caracteres, mayúscula, minúscula y número.
+const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 @Component({
   selector: 'app-accept-invitation',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe],
   templateUrl: './accept-invitation.html',
 })
-export class AcceptInvitation {
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
-  private fb = inject(FormBuilder);
-  private auth = inject(AuthService);
+export class AcceptInvitation implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+  private readonly auth = inject(AuthService);
+  private readonly invitations = inject(InvitationService);
 
   readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
-  error = signal('');
-  submitting = signal(false);
+  readonly roleInfo = ROLE_INFO;
 
-  form = this.fb.group({
-    fullName: ['', [Validators.required]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+  readonly state = signal<ViewState>('loading');
+  readonly preview = signal<InvitationPreview | null>(null);
+  readonly invalidMessage = signal('');
+  readonly error = signal('');
+  readonly submitting = signal(false);
+
+  /** Mensaje para invitaciones no aceptables según su estado. */
+  readonly blockedReason = computed(() => {
+    switch (this.preview()?.status) {
+      case 'Accepted':
+        return 'Esta invitación ya se ha utilizado. Si ya tienes cuenta, inicia sesión.';
+      case 'Revoked':
+        return 'Esta invitación ha sido revocada. Contacta con quien te invitó.';
+      case 'Expired':
+        return 'Esta invitación ha caducado. Pide que te la reenvíen.';
+      default:
+        return '';
+    }
   });
 
+  readonly form = this.fb.nonNullable.group({
+    fullName: ['', [Validators.required, Validators.maxLength(120)]],
+    password: ['', [Validators.required, Validators.pattern(PASSWORD_PATTERN)]],
+  });
+
+  ngOnInit(): void {
+    if (!this.token) {
+      this.state.set('missing');
+      return;
+    }
+    this.invitations.preview(this.token).subscribe({
+      next: (p) => {
+        this.preview.set(p);
+        this.state.set('ready');
+      },
+      error: (e) => {
+        this.invalidMessage.set(apiErrorMessage(e, 'La invitación no existe o el enlace no es válido.'));
+        this.state.set('invalid');
+      },
+    });
+  }
+
   submit(): void {
-    if (this.form.invalid || !this.token) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
     this.submitting.set(true);
     this.error.set('');
+    const { fullName, password } = this.form.getRawValue();
 
-    this.auth
-      .acceptInvitation(this.token, this.form.value.fullName!, this.form.value.password!)
-      .subscribe({
-        next: () => this.router.navigate(['/dashboard']),
-        error: (e) => {
-          this.error.set(
-            e?.error?.message ??
-              'No se pudo aceptar la invitación. El enlace puede haber caducado o la contraseña no cumple los requisitos.',
-          );
-          this.submitting.set(false);
-        },
-      });
+    this.auth.acceptInvitation(this.token, fullName.trim(), password).subscribe({
+      next: () => this.router.navigate(['/dashboard']),
+      error: (e) => {
+        this.error.set(apiErrorMessage(e, 'No se pudo aceptar la invitación. Inténtalo de nuevo.'));
+        this.submitting.set(false);
+      },
+    });
   }
 }

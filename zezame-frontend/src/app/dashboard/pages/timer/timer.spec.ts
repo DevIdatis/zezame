@@ -1,3 +1,4 @@
+import { testProviders } from '../../../../testing/test-providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Timer } from './timer';
@@ -9,6 +10,7 @@ describe('Timer', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Timer],
+      providers: [...testProviders],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Timer);

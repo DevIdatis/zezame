@@ -1,0 +1,53 @@
+@if (open()) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+    (click)="cancel()"
+    (keydown.escape)="cancel()"
+  >
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      [attr.aria-label]="title()"
+      class="relative w-full max-w-md bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden"
+      (click)="$event.stopPropagation()"
+    >
+      <div
+        class="absolute inset-x-0 top-0 h-1.5"
+        [class]="tone() === 'danger' ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+      ></div>
+      <div class="p-7">
+        <div class="flex items-start gap-4">
+          <div
+            class="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center"
+            [class]="tone() === 'danger' ? 'bg-coral/10 text-coral' : 'bg-yellow/20 text-yellow-700'"
+          >
+            <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5"></lucide-icon>
+          </div>
+          <div class="space-y-1">
+            <h2 class="text-lg font-display font-semibold">{{ title() }}</h2>
+            <p class="text-sm text-muted-foreground">{{ message() }}</p>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            (click)="cancel()"
+            [disabled]="busy()"
+            class="h-10 px-4 rounded-xl border border-border font-medium hover:bg-muted transition-colors disabled:opacity-60"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="confirmed.emit()"
+            [disabled]="busy()"
+            class="h-10 px-4 rounded-xl font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+            [class]="tone() === 'danger' ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+          >
+            {{ busy() ? 'Procesando…' : confirmLabel() }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

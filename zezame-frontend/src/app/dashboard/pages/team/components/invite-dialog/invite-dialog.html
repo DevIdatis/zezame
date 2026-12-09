@@ -1,0 +1,100 @@
+@if (open()) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+    (click)="close()"
+    (keydown.escape)="close()"
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="invite-title"
+      class="relative w-full max-w-lg bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] scroll-area"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-coral to-yellow"></div>
+      <button
+        type="button"
+        aria-label="Cerrar"
+        class="absolute top-4 right-4 z-10 text-muted-foreground hover:text-foreground transition-colors"
+        (click)="close()"
+      >
+        <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
+      </button>
+
+      <form class="p-7" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="flex items-center gap-3 mb-5">
+          <div
+            class="w-11 h-11 rounded-2xl bg-gradient-to-br from-coral to-yellow flex items-center justify-center shadow-lg shadow-coral/30"
+          >
+            <lucide-icon [img]="icons.UserPlus" class="w-5 h-5 text-white"></lucide-icon>
+          </div>
+          <div>
+            <h2 id="invite-title" class="text-xl font-display font-semibold">Invitar a una persona</h2>
+            <p class="text-sm text-muted-foreground">Recibirá un enlace por email válido 7 días</p>
+          </div>
+        </div>
+
+        @if (noSeats()) {
+          <p class="mb-4 text-sm text-coral bg-coral/10 rounded-xl px-4 py-3">
+            No quedan plazas libres ({{ seats()?.limit }} en total). Revoca una invitación pendiente o
+            desactiva a un usuario para poder invitar.
+          </p>
+        }
+
+        <div class="space-y-5">
+          <div class="space-y-1.5">
+            <label for="invite-email" class="text-sm font-medium">Email <span class="text-coral">*</span></label>
+            <input
+              id="invite-email"
+              type="email"
+              autocomplete="off"
+              formControlName="email"
+              placeholder="persona@empresa.com"
+              class="h-11 w-full rounded-xl border-2 border-border/60 bg-background/50 px-3 focus:outline-none focus:border-coral"
+            />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <span class="text-xs text-coral">Introduce un email válido.</span>
+            }
+          </div>
+
+          <fieldset class="space-y-2">
+            <legend class="text-sm font-medium mb-1">Rol</legend>
+            @for (r of roles(); track r) {
+              <label
+                class="flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors"
+                [class]="form.controls.role.value === r ? 'border-coral bg-coral/5' : 'border-border/60 hover:bg-muted/50'"
+              >
+                <input type="radio" formControlName="role" [value]="r" class="mt-1 accent-[hsl(var(--coral))]" />
+                <span>
+                  <span class="block font-medium">{{ roleInfo[r].label }}</span>
+                  <span class="block text-xs text-muted-foreground">{{ roleInfo[r].description }}</span>
+                </span>
+              </label>
+            }
+          </fieldset>
+
+          @if (error()) {
+            <p role="alert" class="text-sm text-coral bg-coral/10 rounded-xl px-4 py-2">{{ error() }}</p>
+          }
+
+          <div class="flex justify-end gap-3 pt-1">
+            <button
+              type="button"
+              (click)="close()"
+              class="h-11 px-4 rounded-xl border border-border font-medium hover:bg-muted transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              [disabled]="saving() || noSeats()"
+              class="h-11 px-5 rounded-xl bg-gradient-to-r from-coral to-yellow text-white font-semibold shadow-lg hover:opacity-90 transition-opacity disabled:opacity-60"
+            >
+              {{ saving() ? 'Enviando…' : 'Enviar invitación' }}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+}

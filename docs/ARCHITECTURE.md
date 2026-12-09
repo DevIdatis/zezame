@@ -1,0 +1,87 @@
+# Arquitectura y decisiones técnicas
+
+## Capas (backend)
+
+| Proyecto | Responsabilidad |
+|---|---|
+| `Zezame.Domain` | Entidades e interfaces (repositorios, `ITenantContext`, `IUnitOfWork`). Sin dependencias. |
+| `Zezame.Infrastructure` | EF Core + Npgsql, `ZezameDbContext`, repositorios, `UnitOfWork`, migraciones. |
+| `Zezame.Api` | Controladores, servicios de aplicación, middleware, validación (FluentValidation), email, SignalR. |
+| `Zezame.Migrator` | Aplica las migraciones (servicio de corta duración en Docker). |
+| `Zezame.Tests` | Tests de integración: API real + PostgreSQL desechable (Testcontainers). |
+
+Los errores de negocio se lanzan como excepciones tipadas (`NotFoundException` → 404,
+`ForbiddenException` → 403, `ConflictException` → 409, `UnauthorizedException` → 401,
+`InvalidOperationException` → 400). `GlobalExceptionMiddleware` las traduce a
+`{ statusCode, message, traceId }`. Los errores de validación usan el mismo formato y añaden `errors`
+por campo.
+
+## Autenticación y sesión
+
+- **Access token JWT** de 15 min (`Jwt:AccessTokenMinutes`), validando la caducidad con un margen de 30 s.
+  El JWT solo **identifica** al usuario (`sub`). Los claims de rol y organización que lleva sirven
+  únicamente para la interfaz.
+- **Refresh token** opaco de 7 días. Solo se guarda su hash. Rota en cada uso y, si se reutiliza un token
+  ya revocado, se revocan todas las sesiones del usuario.
+- **`TenantResolutionMiddleware`** (después de la autenticación y **antes** de la autorización) lee de la BD,
+  por clave primaria, el usuario de cada petición autenticada:
+  - si el usuario no existe o está desactivado, o su organización está desactivada → **401**;
+  - sustituye los claims de rol por el **rol vigente**, así que las policies `RequireManager`,
+    `RequireAdmin` y `RequireOwner` usan siempre el dato real;
+  - fija `ITenantContext.CurrentOrganizationId` con la organización real.
+
+  > **Decisión (2026-12-09):** antes el tenant y el rol salían del JWT y el token no caducaba nunca
+  > (`ValidateLifetime=false`). Ahora una desactivación o un cambio de rol se aplican en la siguiente
+  > petición. Coste: una consulta por clave primaria en cada petición autenticada, asumible.
+
+## Multi-tenancy
+
+- `Project`, `Activity` y `TimeEntry` tienen *query filter* por `OrganizationId == tenant`, que
+  **bloquea por defecto**: sin tenant no devuelven nada.
+- `User`, `Invitation`, `Notification`, `RefreshToken` y `UserToken` solo tienen filtro de borrado lógico,
+  porque se consultan antes de autenticar (login, aceptar invitación, reset). Su aislamiento lo aplican
+  los servicios con métodos explícitos como `GetInOrganizationAsync(orgId, id)`.
+- Las escrituras validan que todo identificador recibido pertenezca a la organización
+  (`AuthorizationService.EnsureCanAccessProjectAsync` siempre carga el proyecto filtrado por tenant,
+  también para Admin y Owner). Un recurso de otra organización responde 404 y no se confirma su existencia.
+
+## Roles de organización
+
+`Employee (0) < Manager (1) < Admin (2) < Owner (3)`. Las reglas están en `Security/RolePolicy.cs`:
+
+- Solo Admin y Owner administran personas, y solo sobre roles **estrictamente inferiores** al suyo.
+- El rol Owner nunca se asigna por cambio de rol ni por invitación, solo con
+  `POST /api/members/transfer-ownership`: el Owner pasa a Admin y el destinatario a Owner.
+- Nadie se modifica a sí mismo desde la gestión de miembros, y el Owner no puede ser modificado ni desactivado.
+- Angular replica estas reglas (`AuthorizationService.canManageRole`) **solo para decidir qué se muestra**.
+
+## Plazas (límite de usuarios)
+
+- `Organization.SeatLimit`: hasta la Fase 7 vale `Saas:DefaultSeatLimit` (5) al registrarse.
+- **Ocupan plaza** los usuarios activos y las invitaciones pendientes y vigentes, que la reservan.
+  Las invitaciones caducadas o revocadas no ocupan plaza.
+- Invitar, renovar una invitación caducada o reactivar un usuario exige `activos + pendientes < límite`.
+- Aceptar consume la plaza que la propia invitación reservaba, así que solo exige `activos < límite`.
+  Esto cubre el caso de que el límite se haya reducido después de invitar.
+- **Concurrencia:** estas operaciones se ejecutan en `IUnitOfWork.ExecuteInTransactionAsync` tras
+  `IOrganizationRepository.LockAsync(orgId)` (`SELECT … FOR UPDATE` sobre la organización). Las peticiones
+  simultáneas de la misma organización se serializan. Lo verifican los tests
+  `Concurrent_invitations_cannot_both_take_the_last_seat` y
+  `Concurrent_acceptances_of_the_same_token_create_a_single_user`.
+
+## Email
+
+- `IEmailSender.SendAsync(OutgoingEmail)` tiene dos implementaciones:
+  - `ResendEmailSender`: producción.
+  - `LogEmailSender`: desarrollo y tests. Escribe el texto en el log y **no se permite en Production**.
+- Proveedor: `Email:Provider` (`Resend` | `Log`). Si no se indica, se usa Resend cuando existe
+  `RESEND_APITOKEN` y Log en otro caso.
+- Las plantillas (`Email/EmailTemplates.cs`) escapan todo valor dinámico con `HtmlEncode`.
+- El envío es best-effort: un fallo se registra (sin el cuerpo, que lleva el token) y no rompe la
+  operación. En invitaciones la API devuelve `emailSent`.
+
+## Modelo de organización única (decisión D1)
+
+Cada usuario pertenece a **una** organización (`User.OrganizationId`). Un email que ya tiene cuenta no
+puede ser invitado a otra. Pasar a pertenencia múltiple (tabla de membresías N:M, selector de
+organización y JWT por organización) queda como evolución futura, si el negocio lo requiere.

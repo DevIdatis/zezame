@@ -1,8 +1,7 @@
-﻿using Zezame.Api.Exceptions;
+using Zezame.Api.Exceptions;
 using Zezame.Api.Services.Interfaces;
 using Zezame.Domain.Entities;
 using Zezame.Domain.Interfaces;
-using static Zezame.Domain.Entities.User;
 
 namespace Zezame.Api.Services {
     public class AuthorizationService : IAuthorizationService {
@@ -26,13 +25,14 @@ namespace Zezame.Api.Services {
             var user = await _users.GetByIdAsync(userId);
             if (user == null) throw new UnauthorizedException();
 
-            // Admin y Owner pueden leer cualquier proyecto de la organización.
-            if (user.Role is OrganizationRole.Admin or OrganizationRole.Owner) return;
+            // El repositorio aplica el filtro de tenant: un proyecto de otra organización
+            // no se encuentra. Se comprueba SIEMPRE, también para Admin/Owner. 404 en
+            // todos los casos sin acceso: no se confirma la existencia de proyectos ajenos.
+            var project = await _projects.GetByIdAsync(projectId)
+                ?? throw new NotFoundException("Proyecto no encontrado");
 
-            var project = await _projects.GetByIdAsync(projectId);
-            // Si no existe, o el usuario no es propietario ni miembro, respondemos 404:
-            // no confirmamos la existencia de proyectos ajenos (evita IDOR/enumeración).
-            if (project == null) throw new NotFoundException("Proyecto no encontrado");
+            // Admin y Owner pueden leer cualquier proyecto de SU organización.
+            if (user.Role is OrganizationRole.Admin or OrganizationRole.Owner) return;
             if (project.OwnerId == userId) return;
             if (await _projects.IsMemberAsync(projectId, userId)) return;
 
@@ -43,12 +43,14 @@ namespace Zezame.Api.Services {
             var user = await _users.GetByIdAsync(userId);
             if (user == null) throw new UnauthorizedException();
 
-            // Admin y Owner de la organización pueden gestionar cualquier proyecto.
+            var project = await _projects.GetByIdAsync(projectId)
+                ?? throw new NotFoundException("Proyecto no encontrado");
+
+            // Admin y Owner de la organización pueden gestionar cualquier proyecto de ella.
             if (user.Role is OrganizationRole.Admin or OrganizationRole.Owner) return;
 
             // El propietario puede gestionar su proyecto.
-            var project = await _projects.GetByIdAsync(projectId);
-            if (project?.OwnerId == userId) return;
+            if (project.OwnerId == userId) return;
 
             // Un Manager puede gestionar si es miembro del proyecto.
             if (user.Role == OrganizationRole.Manager && await _projects.IsMemberAsync(projectId, userId))

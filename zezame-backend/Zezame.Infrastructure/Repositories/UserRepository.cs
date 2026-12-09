@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Zezame.Domain.Entities;
 using Zezame.Domain.Interfaces;
 using Zezame.Infrastructure.Persistence;
@@ -21,13 +21,20 @@ namespace Zezame.Infrastructure.Repositories {
         public async Task<IEnumerable<User>> GetAllByOrganization(Guid orgId)
             => await _dbSet
                 .AsNoTracking()
-                .Include(x => x.Organization)
-                .Include(u => u.OwnedProjects)
-                .Include(u => u.ProjectMemberships)
-                    .ThenInclude(pm => pm.Project)
-                .Where(x => x.OrganizationId == orgId && !x.IsDeleted).ToListAsync();
+                .Where(x => x.OrganizationId == orgId && !x.IsDeleted)
+                .OrderBy(x => x.FullName)
+                .ToListAsync();
 
-        public async Task<IEnumerable<User>> GetByRoleAsync(OrganizationRole role)
-            => await _dbSet.Where(u => u.Role == role && !u.IsDeleted).ToListAsync();
+        public Task<User?> GetInOrganizationAsync(Guid organizationId, Guid userId)
+            => _dbSet.AsNoTracking()
+                     .FirstOrDefaultAsync(u => u.Id == userId && u.OrganizationId == organizationId);
+
+        public Task<int> CountActiveByOrganizationAsync(Guid organizationId)
+            => _dbSet.CountAsync(u => u.OrganizationId == organizationId && u.IsActive);
+
+        public Task<int> CountOwnersAsync(Guid organizationId)
+            => _dbSet.CountAsync(u => u.OrganizationId == organizationId
+                                      && u.IsActive
+                                      && u.Role == OrganizationRole.Owner);
     }
 }

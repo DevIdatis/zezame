@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Zezame.Api.Models.DTOs;
@@ -59,6 +59,12 @@ namespace Zezame.Api.Controllers {
             await _auth.ResetPasswordAsync(dto.Token, dto.NewPassword);
             return NoContent();
         }
+
+        // Anónimo: datos de la invitación para la pantalla de aceptación. El token va en
+        // el cuerpo (no en la URL) para que no quede en logs de acceso.
+        [HttpPost("invitation-preview")]
+        public async Task<ActionResult<InvitationPreviewDto>> InvitationPreview(InvitationTokenRequest dto)
+            => Ok(await _invitations.PreviewAsync(dto.Token));
 
         // Anónimo: la persona invitada crea su cuenta en la organización y queda logueada.
         [HttpPost("accept-invitation")]

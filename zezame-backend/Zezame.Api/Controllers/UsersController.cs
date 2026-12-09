@@ -10,8 +10,12 @@ namespace Zezame.Api.Controllers {
     [Route("api/[controller]")]
     public class UsersController : ControllerBase {
         private readonly IUserRepository _users;
+        private readonly Services.AuthService _auth;
 
-        public UsersController(IUserRepository users) => _users = users;
+        public UsersController(IUserRepository users, Services.AuthService auth) {
+            _users = users;
+            _auth = auth;
+        }
 
         [HttpGet("me")]
         public async Task<ActionResult<ProfileDto>> GetMe() {
@@ -25,12 +29,17 @@ namespace Zezame.Api.Controllers {
             var user = await _users.GetByIdAsync(UserGuid())
                 ?? throw new NotFoundException("Usuario no encontrado");
 
+            var emailChanged = false;
             if (!string.IsNullOrWhiteSpace(dto.Email) &&
-                !dto.Email.Equals(user.Email, StringComparison.OrdinalIgnoreCase)) {
-                var existing = await _users.GetByEmailAsync(dto.Email);
+                !dto.Email.Trim().Equals(user.Email, StringComparison.OrdinalIgnoreCase)) {
+                var newEmail = dto.Email.Trim().ToLowerInvariant();
+                var existing = await _users.GetByEmailAsync(newEmail);
                 if (existing != null && existing.Id != user.Id)
-                    throw new InvalidOperationException("El email ya está en uso");
-                user.Email = dto.Email.ToLower();
+                    throw new ConflictException("El email ya está en uso");
+                // El nuevo email debe verificarse de nuevo.
+                user.Email = newEmail;
+                user.EmailConfirmed = false;
+                emailChanged = true;
             }
 
             if (!string.IsNullOrWhiteSpace(dto.FullName)) user.FullName = dto.FullName;
@@ -38,6 +47,8 @@ namespace Zezame.Api.Controllers {
             if (dto.Language != null) user.Language = dto.Language;
 
             await _users.UpdateAsync(user);
+            if (emailChanged)
+                await _auth.SendVerificationEmailForAsync(user);
             return Ok(ToDto(user));
         }
 

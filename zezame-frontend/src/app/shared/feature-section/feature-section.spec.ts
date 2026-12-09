@@ -1,3 +1,4 @@
+import { testProviders } from '../../../testing/test-providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { FeatureSection } from './feature-section';
@@ -9,6 +10,7 @@ describe('FeatureSection', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FeatureSection],
+      providers: [...testProviders],
     }).compileComponents();
 
     fixture = TestBed.createComponent(FeatureSection);
