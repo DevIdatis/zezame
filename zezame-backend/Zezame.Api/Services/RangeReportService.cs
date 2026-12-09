@@ -1,4 +1,5 @@
 using Zezame.Api.Models.DTOs;
+using Zezame.Domain;
 using Zezame.Domain.Entities;
 using Zezame.Domain.Interfaces;
 
@@ -8,7 +9,7 @@ namespace Zezame.Api.Services {
     /// indicada: así una entrada de las 00:30 en Madrid cuenta en su día y no en el anterior.
     /// Cada entrada se asigna al día local de su inicio.
     /// </summary>
-    public class RangeReportService(ITimeEntryRepository entries, TimeAccessService access, RequestTimeZone zone) {
+    public class RangeReportService(ITimeEntryRepository entries, TimeAccessService access, RequestTimeZone zone, WorkWeekService workWeek) {
         public const int MaxDays = 366;
 
         public async Task<IReadOnlyList<ReportPersonDto>> PeopleAsync(Guid viewerId)
@@ -23,6 +24,7 @@ namespace Zezame.Api.Services {
 
             var (_, target) = await access.EnsureCanViewAsync(viewerId, userId ?? viewerId);
             var tz = await zone.ResolveAsync(viewerId, timeZone);
+            var week = await workWeek.EffectiveAsync(target);
 
             var startUtc = TimeZones.LocalMidnightToUtc(from, tz);
             var endUtc = TimeZones.LocalMidnightToUtc(to.AddDays(1), tz);
@@ -45,7 +47,8 @@ namespace Zezame.Api.Services {
                         Minutes(w.Select(s => s.Seconds)),
                         Minutes(g.Where(s => s.Entry.Type == EntryType.Break).Select(s => s.Seconds)),
                         w.Count > 0 ? w.Min(s => s.StartUtc) : null,
-                        w.Count > 0 ? w.Max(s => s.EndUtc) : null);
+                        w.Count > 0 ? w.Max(s => s.EndUtc) : null,
+                        WorkWeek.MinutesOn(week, g.Key));
                 })
                 .ToList();
 
@@ -70,11 +73,18 @@ namespace Zezame.Api.Services {
                 Durations.ToMinutes(Durations.Seconds(e)), e.Type.ToString(),
                 e.ProjectId, e.Project?.Name, e.ActivityId, e.Activity?.Name, e.Description)).ToList();
 
+            // Objetivo hasta hoy (o hasta el final del rango si ya pasó): no se cuenta como
+            // déficit lo que todavía no ha llegado.
+            var today = TimeZones.LocalDay(DateTime.UtcNow, tz);
+            DateOnly? targetUntil = to <= today ? to : today >= from ? today : null;
+            var targetMinutes = targetUntil is { } until ? WorkWeek.MinutesBetween(week, from, until) : 0;
+
             return new RangeReportDto(
                 target.Id, target.FullName, from, to, tz.Id,
                 workMinutes, breakMinutes, daysWorked,
                 daysWorked > 0 ? (int)Math.Round((double)workMinutes / daysWorked, MidpointRounding.AwayFromZero) : 0,
-                days, projects, entryDtos);
+                days, projects, entryDtos,
+                targetMinutes, workMinutes - targetMinutes, targetUntil, week.Sum());
         }
     }
 }

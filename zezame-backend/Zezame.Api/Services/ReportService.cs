@@ -15,9 +15,10 @@ namespace Zezame.Api.Services {
         private readonly IUserRepository _users;
         private readonly IProjectRepository _projects;
         private readonly RequestTimeZone _zone;
+        private readonly WorkWeekService _workWeek;
 
-        public ReportService(ITimeEntryRepository entries, IUserRepository users, IProjectRepository projects, RequestTimeZone zone)
-            => (_entries, _users, _projects, _zone) = (entries, users, projects, zone);
+        public ReportService(ITimeEntryRepository entries, IUserRepository users, IProjectRepository projects, RequestTimeZone zone, WorkWeekService workWeek)
+            => (_entries, _users, _projects, _zone, _workWeek) = (entries, users, projects, zone, workWeek);
 
         private record Month(DateOnly First, DateOnly NextFirst, DateTime FromUtc, DateTime ToUtc);
 
@@ -117,12 +118,14 @@ namespace Zezame.Api.Services {
 
         // ===== Horas por semana del mes (barras) =====
         // Semanas de calendario (lunes a domingo) recortadas al mes: «1–7 dic», «8–14 dic»...
+        // El objetivo de cada barra es la jornada de la persona en los días de esa semana dentro del mes.
         public async Task<IEnumerable<WeeklyPointDto>> GetWeeklyAsync(Guid userId, int year, int month) {
             var tz = await _zone.ResolveAsync(userId);
             var m = MonthOf(year, month, tz);
             var entries = await _entries.GetOverlappingAsync(userId, m.FromUtc, m.ToUtc);
             var days = ByDay(entries.Where(e => e.Type == EntryType.Work), tz, m.FromUtc, m.ToUtc);
             var monthName = Spanish.MonthShort(month);
+            var week = await _workWeek.EffectiveAsync(userId);
 
             var result = new List<WeeklyPointDto>();
             var weekStart = m.First;
@@ -135,7 +138,8 @@ namespace Zezame.Api.Services {
                 var sec = 0.0;
                 for (var d = weekStart; d <= weekEnd; d = d.AddDays(1)) sec += days.GetValueOrDefault(d).Work;
                 var label = weekStart == weekEnd ? $"{weekStart.Day} {monthName}" : $"{weekStart.Day}–{weekEnd.Day} {monthName}";
-                result.Add(new WeeklyPointDto(label, Durations.ToHours(sec), 40));
+                var target = Zezame.Domain.WorkWeek.MinutesBetween(week, weekStart, weekEnd);
+                result.Add(new WeeklyPointDto(label, Durations.ToHours(sec), Math.Round(target / 60.0, 2)));
                 weekStart = weekEnd.AddDays(1);
             }
             return result;

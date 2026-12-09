@@ -33,6 +33,8 @@ namespace Zezame.Domain.Entities {
         public DateTime? LockoutEndsAt { get; set; }
         public string? Timezone { get; set; }
         public string? Language { get; set; }
+        // Jornada propia (lunes..domingo, minutos). Null = hereda la de la organización.
+        public int[]? WorkWeekMinutes { get; set; }
         // Organización a la que pertenece (null solo para Platform Admin).
         public Guid? OrganizationId { get; set; }
         public Organization? Organization { get; set; }

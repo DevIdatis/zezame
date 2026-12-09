@@ -19,6 +19,7 @@ import {
   Mail,
   Lock,
   Smartphone,
+  Briefcase,
   LucideIconData,
 } from 'lucide-angular';
 import { UserService } from 'services/user.service';
@@ -26,8 +27,10 @@ import { AuthService } from 'services/auth.service';
 import { ThemeService, Theme } from 'services/theme.service';
 import { ErrorModalService } from 'services/error-modal.service';
 import { AuthorizationService } from 'services/authorization.service';
+import { WorkWeekService } from '../../../core/services/work-week.service';
+import { WorkWeekEditor } from '../../../shared/work-week-editor/work-week-editor';
 
-type TabId = 'profile' | 'notifications' | 'appearance' | 'security' | 'billing';
+type TabId = 'profile' | 'workweek' | 'notifications' | 'appearance' | 'security' | 'billing';
 
 interface Tab {
   id: TabId;
@@ -45,7 +48,7 @@ interface NotificationPrefs {
 
 @Component({
   selector: 'app-settings',
-  imports: [LucideAngularModule, RouterLink],
+  imports: [LucideAngularModule, RouterLink, WorkWeekEditor],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -56,10 +59,12 @@ export class Settings implements OnInit {
   private themeService = inject(ThemeService);
   private errorModal = inject(ErrorModalService);
   private platformId = inject(PLATFORM_ID);
+  private workWeekService = inject(WorkWeekService);
   private isBrowser = isPlatformBrowser(this.platformId);
 
   icons = {
     SettingsIcon,
+    Briefcase,
     User,
     Bell,
     Palette,
@@ -81,6 +86,7 @@ export class Settings implements OnInit {
   readonly isAdmin = computed(() => this.authorization.isAdmin());
   readonly tabs: Tab[] = [
     { id: 'profile', label: 'Perfil', icon: User, canSee: true },
+    { id: 'workweek', label: 'Jornada', icon: Briefcase, canSee: true },
     { id: 'notifications', label: 'Notificaciones', icon: Bell, canSee: true },
     { id: 'appearance', label: 'Apariencia', icon: Palette, canSee: true },
     { id: 'security', label: 'Seguridad', icon: Shield, canSee: true },
@@ -197,6 +203,51 @@ export class Settings implements OnInit {
 
   setTab(id: TabId): void {
     this.activeTab.set(id);
+    if (id === 'workweek' && !this.myWorkWeek()) this.loadWorkWeek();
+  }
+
+  // ===== Jornada (BL-17) =====
+  /** La jornada que se me aplica (propia o de la organización). */
+  readonly myWorkWeek = signal<number[] | null>(null);
+  readonly myWorkWeekCustom = signal(false);
+  /** Jornada de la organización (editable por Owner/Admin). */
+  readonly orgWorkWeek = signal<number[]>([480, 480, 480, 480, 480, 0, 0]);
+  readonly savingWorkWeek = signal(false);
+  readonly workWeekSaved = signal(false);
+
+  private loadWorkWeek(): void {
+    this.workWeekService.mine().subscribe({
+      next: (w) => {
+        this.myWorkWeek.set(w.days);
+        this.myWorkWeekCustom.set(w.custom);
+        this.orgWorkWeek.set(w.organizationDays);
+      },
+      error: () => this.myWorkWeek.set(null),
+    });
+  }
+
+  setOrgWorkWeek(days: number[]): void {
+    this.orgWorkWeek.set(days);
+    this.workWeekSaved.set(false);
+  }
+
+  saveOrgWorkWeek(): void {
+    this.savingWorkWeek.set(true);
+    this.workWeekService.setOrganization(this.orgWorkWeek()).subscribe({
+      next: (w) => {
+        this.orgWorkWeek.set(w.days);
+        if (!this.myWorkWeekCustom()) this.myWorkWeek.set(w.days);
+        this.savingWorkWeek.set(false);
+        this.workWeekSaved.set(true);
+      },
+      error: (e) => {
+        this.savingWorkWeek.set(false);
+        this.errorModal.open({
+          title: 'No se pudo guardar la jornada',
+          message: e.error?.message ?? 'Inténtalo de nuevo',
+        });
+      },
+    });
   }
 
   // ===== Perfil =====

@@ -419,6 +419,8 @@ export interface RangeDay {
   breakMinutes: number;
   firstStart: string | null;
   lastEnd: string | null;
+  /** Jornada prevista ese día (minutos). */
+  targetMinutes: number;
 }
 
 export interface RangeProject {
@@ -454,4 +456,25 @@ export interface RangeReport {
   days: RangeDay[];
   projects: RangeProject[];
   entries: RangeEntry[];
+  /** Objetivo según la jornada, contado hasta `targetUntil` (hoy si el rango llega al futuro). */
+  targetMinutes: number;
+  /** Trabajado − objetivo: positivo = horas extra, negativo = déficit. */
+  balanceMinutes: number;
+  targetUntil: string | null;
+  weeklyTargetMinutes: number;
+}
+
+/** Jornada: minutos previstos de lunes (0) a domingo (6). */
+export interface WorkWeek {
+  userId: string;
+  days: number[];
+  /** true = jornada propia; false = hereda la de la organización. */
+  custom: boolean;
+  organizationDays: number[];
+  weeklyMinutes: number;
+}
+
+export interface OrganizationWorkWeek {
+  days: number[];
+  weeklyMinutes: number;
 }

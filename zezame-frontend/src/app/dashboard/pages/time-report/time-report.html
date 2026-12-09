@@ -82,7 +82,31 @@
         <input type="date" [value]="to()" (change)="setCustom('to', $any($event.target).value)"
           class="h-10 rounded-lg border border-border bg-background px-3 text-sm" />
       </label>
-      @if (report(); as r) {
+      @if (target(); as t) {
+    <div
+      class="flex flex-wrap items-center gap-x-6 gap-y-2 bg-card/80 backdrop-blur-sm border border-border rounded-xl px-5 py-4"
+      [class.opacity-60]="loading()"
+      data-testid="target-summary"
+    >
+      <p class="text-sm text-muted-foreground">
+        {{ t.label }}: <span class="font-semibold text-foreground">{{ t.value }}</span>
+      </p>
+      <p class="text-sm text-muted-foreground">
+        Diferencia:
+        <span
+          class="font-bold"
+          [class.text-emerald-700]="t.tone === 'positive'"
+          [class.text-coral]="t.tone === 'negative'"
+          [class.text-foreground]="t.tone === 'neutral'"
+          >{{ t.balance }}</span
+        >
+        ({{ t.balanceWord }})
+      </p>
+      <p class="text-xs text-muted-foreground ml-auto">Jornada semanal: {{ t.weekly }}</p>
+    </div>
+  }
+
+  @if (report(); as r) {
         <p class="text-sm text-muted-foreground ml-auto">
           {{ r.fullName }} · {{ r.from | date: 'dd/MM/yyyy' }} – {{ r.to | date: 'dd/MM/yyyy' }} · {{ r.timeZone }}
         </p>
@@ -121,7 +145,8 @@
                   <th class="px-3 py-2 font-medium">Entrada</th>
                   <th class="px-3 py-2 font-medium">Salida</th>
                   <th class="px-3 py-2 font-medium text-right">Trabajo</th>
-                  <th class="px-5 py-2 font-medium text-right">Pausas</th>
+                  <th class="px-3 py-2 font-medium text-right">Pausas</th>
+                  <th class="px-5 py-2 font-medium text-right">Objetivo</th>
                 </tr>
               </thead>
               <tbody>
@@ -131,7 +156,8 @@
                     <td class="px-3 py-2">{{ d.firstStart ? (d.firstStart | date: 'HH:mm') : '—' }}</td>
                     <td class="px-3 py-2">{{ d.lastEnd ? (d.lastEnd | date: 'HH:mm') : '—' }}</td>
                     <td class="px-3 py-2 text-right font-semibold">{{ hm(d.workMinutes) }}</td>
-                    <td class="px-5 py-2 text-right text-muted-foreground">{{ hm(d.breakMinutes) }}</td>
+                    <td class="px-3 py-2 text-right text-muted-foreground">{{ hm(d.breakMinutes) }}</td>
+                    <td class="px-5 py-2 text-right text-muted-foreground">{{ hm(d.targetMinutes) }}</td>
                   </tr>
                 }
               </tbody>
@@ -139,7 +165,8 @@
                 <tr>
                   <td class="px-5 py-2" colspan="3">Total</td>
                   <td class="px-3 py-2 text-right">{{ hm(r.workMinutes) }}</td>
-                  <td class="px-5 py-2 text-right text-muted-foreground">{{ hm(r.breakMinutes) }}</td>
+                  <td class="px-3 py-2 text-right text-muted-foreground">{{ hm(r.breakMinutes) }}</td>
+                  <td class="px-5 py-2"></td>
                 </tr>
               </tfoot>
             </table>

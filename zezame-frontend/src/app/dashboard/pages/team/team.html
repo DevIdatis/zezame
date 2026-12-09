@@ -251,6 +251,18 @@
                   }
                 }
 
+                @if (canAdminister() && m.isActive) {
+                  <button
+                    (click)="openWorkWeek(m)"
+                    class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                    [attr.aria-label]="'Jornada de ' + m.fullName"
+                    title="Jornada (horas previstas)"
+                  >
+                    <lucide-icon [img]="icons.Briefcase" class="w-4 h-4"></lucide-icon>
+                    <span class="hidden xl:inline">Jornada</span>
+                  </button>
+                }
+
                 @if (isOwner() && !m.isCurrentUser && m.isActive) {
                   <button
                     (click)="askTransfer(m)"
@@ -384,3 +396,65 @@
   (confirmed)="runConfirm()"
   (cancelled)="confirm.set(null)"
 />
+
+@if (workWeekFor(); as m) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" (click)="workWeekFor.set(null)">
+    <div
+      class="w-full max-w-3xl bg-card border border-border rounded-2xl shadow-xl p-6 space-y-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="work-week-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div>
+        <h2 id="work-week-title" class="text-xl font-display font-semibold">Jornada de {{ m.fullName }}</h2>
+        <p class="text-sm text-muted-foreground">
+          Horas previstas cada día: se usan en su meta diaria, en el objetivo semanal y en los informes.
+        </p>
+      </div>
+
+      <div class="space-y-2" role="radiogroup" aria-label="Tipo de jornada">
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="radio" name="ww-kind" [checked]="!workWeekCustom()" (change)="setWorkWeekCustom(false)" />
+          La de la organización ({{ orgWeeklyLabel() }} h a la semana)
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="radio" name="ww-kind" [checked]="workWeekCustom()" (change)="setWorkWeekCustom(true)" />
+          Jornada propia (media jornada, turnos…)
+        </label>
+      </div>
+
+      @if (workWeekDays().length === 7) {
+        <app-work-week-editor
+          [days]="workWeekDays()"
+          (daysChange)="workWeekDays.set($event)"
+          [disabled]="!workWeekCustom() || workWeekBusy()"
+        />
+      } @else if (workWeekBusy()) {
+        <p class="text-sm text-muted-foreground">Cargando…</p>
+      }
+
+      @if (workWeekError(); as err) {
+        <p class="text-sm text-coral" role="alert">{{ err }}</p>
+      }
+
+      <div class="flex justify-end gap-2">
+        <button
+          type="button"
+          (click)="workWeekFor.set(null)"
+          class="h-10 px-4 rounded-lg border border-border hover:bg-muted text-sm font-medium"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="saveWorkWeek()"
+          [disabled]="workWeekBusy() || workWeekDays().length !== 7"
+          class="h-10 px-4 rounded-lg bg-gradient-to-r from-coral to-yellow text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+        >
+          {{ workWeekBusy() ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

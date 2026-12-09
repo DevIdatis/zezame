@@ -251,7 +251,11 @@
     class="p-6 rounded-2xl bg-gradient-to-r from-cyan/20 via-yellow/40 to-white/50 border border-border text-center"
   >
     <p class="text-lg font-medium text-foreground">
-      🎯 Meta del día: <span class="text-coral font-bold">{{ goalHours }} horas</span> - Llevas
+      @if (goalSeconds() === 0) {
+        🌴 Hoy no tienes jornada prevista - Llevas
+      } @else {
+        🎯 Meta del día: <span class="text-coral font-bold">{{ goalLabel() }}</span> - Llevas
+      }
       <span class="text-lime font-bold">{{ workedTodayLabel() }}</span>
     </p>
     <div class="w-full max-w-md mx-auto mt-4 h-3 bg-muted rounded-full overflow-hidden">
@@ -260,7 +264,9 @@
         [style.width.%]="goalProgress()"
       ></div>
     </div>
-    @if (goalRemainingLabel(); as remaining) {
+    @if (goalSeconds() === null || goalSeconds() === 0) {
+      <p class="text-sm text-muted-foreground mt-2">Tu jornada la define tu organización en Ajustes y Equipo.</p>
+    } @else if (goalRemainingLabel(); as remaining) {
       <p class="text-sm text-muted-foreground mt-2">
         ¡Solo te faltan {{ remaining }} para alcanzar tu meta! 🚀
       </p>

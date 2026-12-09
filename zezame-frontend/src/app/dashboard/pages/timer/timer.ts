@@ -23,6 +23,7 @@ import { ProjectService } from 'services/project.service';
 import { distinctUntilChanged, Subject, takeUntil } from 'rxjs';
 import { EntryType, Project, TimeEntry } from '../../../core/models';
 import { formatSecondsHm } from '../../../core/time-format';
+import { WorkWeekService, weekdayIndex } from '../../../core/services/work-week.service';
 import { BreakdownPeriod, BreakDownDialog } from './components/break-down-dialog/break-down-dialog';
 import {
   AssignActivityDialog,
@@ -58,6 +59,7 @@ export class Timer implements OnInit, OnDestroy {
   private time = inject(TimeService);
   protected auth = inject(AuthService);
   private projectService = inject(ProjectService);
+  private workWeek = inject(WorkWeekService);
 
   private destroy$ = new Subject<void>();
   private intervalId: number | null = null;
@@ -107,15 +109,18 @@ export class Timer implements OnInit, OnDestroy {
     this.projects().map((p) => ({ id: p.id, name: p.name, color: p.color })),
   );
 
-  // Meta del día
-  readonly goalHours = 6;
+  // Meta del día: la jornada prevista para hoy (de la persona o de su organización).
+  // null mientras carga; 0 = hoy no hay jornada prevista.
+  readonly goalSeconds = signal<number | null>(null);
+  readonly goalLabel = computed(() => this.formatHm(this.goalSeconds() ?? 0));
   readonly goalProgress = computed(() => {
-    const pct = (this.workElapsed() / (this.goalHours * 3600)) * 100;
-    return Math.min(100, Math.round(pct));
+    const goal = this.goalSeconds();
+    if (!goal) return this.workElapsed() > 0 ? 100 : 0;
+    return Math.min(100, Math.round((this.workElapsed() / goal) * 100));
   });
   readonly workedTodayLabel = computed(() => this.formatHm(this.workElapsed()));
   readonly goalRemainingLabel = computed(() => {
-    const remaining = this.goalHours * 3600 - this.workElapsed();
+    const remaining = (this.goalSeconds() ?? 0) - this.workElapsed();
     return remaining > 0 ? this.formatHm(remaining) : null;
   });
 
@@ -169,6 +174,14 @@ export class Timer implements OnInit, OnDestroy {
     this.subscribeToTimer();
     this.loadToday();
     this.loadProjects();
+    this.loadGoal();
+  }
+
+  private loadGoal(): void {
+    this.workWeek.mine().subscribe({
+      next: (w) => this.goalSeconds.set((w.days[weekdayIndex(new Date())] ?? 0) * 60),
+      error: () => this.goalSeconds.set(0),
+    });
   }
 
   private loadProjects(): void {

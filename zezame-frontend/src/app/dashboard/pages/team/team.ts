@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Crown,
   Search,
+  Briefcase,
 } from 'lucide-angular';
 import { MemberService } from 'services/member.service';
 import { InvitationService } from 'services/invitation.service';
@@ -28,6 +29,8 @@ import {
 import { apiErrorMessage } from '../../../core/api-error';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { InviteDialog } from './components/invite-dialog/invite-dialog';
+import { WorkWeekService } from '../../../core/services/work-week.service';
+import { WorkWeekEditor, minutesLabel } from '../../../shared/work-week-editor/work-week-editor';
 import { INVITATION_STATUS_INFO, ROLE_INFO } from './team-labels';
 
 type Tab = 'members' | 'invitations';
@@ -50,7 +53,7 @@ interface PendingConfirm {
  */
 @Component({
   selector: 'app-team',
-  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog],
+  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor],
   templateUrl: './team.html',
 })
 export class Team implements OnInit {
@@ -58,8 +61,9 @@ export class Team implements OnInit {
   private readonly invitations$ = inject(InvitationService);
   private readonly authorization = inject(AuthorizationService);
   private readonly auth = inject(AuthService);
+  private readonly workWeeks = inject(WorkWeekService);
 
-  readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search };
+  readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search, Briefcase };
   readonly roleInfo = ROLE_INFO;
   readonly statusInfo = INVITATION_STATUS_INFO;
 
@@ -154,6 +158,64 @@ export class Team implements OnInit {
   }
 
   // ---------- Permisos de UI (la API es la autoridad) ----------
+
+  // ===== Jornada de una persona (BL-17): Owner/Admin =====
+  readonly workWeekFor = signal<Member | null>(null);
+  /** true = jornada propia; false = hereda la de la organización. */
+  readonly workWeekCustom = signal(false);
+  readonly workWeekDays = signal<number[]>([]);
+  readonly workWeekOrgDays = signal<number[]>([]);
+  readonly workWeekBusy = signal(false);
+  readonly workWeekError = signal<string | null>(null);
+  readonly orgWeeklyLabel = computed(() => minutesLabel(this.workWeekOrgDays().reduce((s, m) => s + m, 0)));
+
+  openWorkWeek(m: Member): void {
+    this.workWeekFor.set(m);
+    this.workWeekError.set(null);
+    this.workWeekDays.set([]);
+    this.workWeekBusy.set(true);
+    this.workWeeks.forUser(m.id).subscribe({
+      next: (w) => {
+        this.workWeekCustom.set(w.custom);
+        this.workWeekDays.set(w.days);
+        this.workWeekOrgDays.set(w.organizationDays);
+        this.workWeekBusy.set(false);
+      },
+      error: (e) => {
+        this.workWeekError.set(apiErrorMessage(e, 'No se pudo cargar la jornada.'));
+        this.workWeekBusy.set(false);
+      },
+    });
+  }
+
+  setWorkWeekCustom(custom: boolean): void {
+    this.workWeekCustom.set(custom);
+    // Al pasar a jornada propia se parte de la de la organización.
+    if (custom && this.workWeekDays().length === 0) this.workWeekDays.set([...this.workWeekOrgDays()]);
+    if (!custom) this.workWeekDays.set([...this.workWeekOrgDays()]);
+  }
+
+  saveWorkWeek(): void {
+    const m = this.workWeekFor();
+    if (!m) return;
+    this.workWeekBusy.set(true);
+    this.workWeeks.setForUser(m.id, this.workWeekCustom() ? this.workWeekDays() : null).subscribe({
+      next: (w) => {
+        this.workWeekBusy.set(false);
+        this.workWeekFor.set(null);
+        this.banner.set({
+          kind: 'success',
+          text: w.custom
+            ? `Jornada de ${m.fullName}: ${minutesLabel(w.weeklyMinutes)} h a la semana.`
+            : `${m.fullName} sigue la jornada de la organización (${minutesLabel(w.weeklyMinutes)} h a la semana).`,
+        });
+      },
+      error: (e) => {
+        this.workWeekError.set(apiErrorMessage(e, 'No se pudo guardar la jornada.'));
+        this.workWeekBusy.set(false);
+      },
+    });
+  }
 
   canManage(m: Member): boolean {
     return !m.isCurrentUser && m.role !== 'Owner' && this.authorization.canManageRole(m.role);

@@ -16,6 +16,11 @@ namespace Zezame.Infrastructure.Configurations {
                   .HasMaxLength(150)
                   .IsRequired();
 
+            // Las organizaciones existentes reciben 8 h de lunes a viernes.
+            entity.Property(e => e.WorkWeekMinutes)
+                  .HasDefaultValueSql("ARRAY[480,480,480,480,480,0,0]")
+                  .IsRequired();
+
             entity.Property(e => e.CreatedAt)
                   .HasDefaultValueSql("NOW()");
         }

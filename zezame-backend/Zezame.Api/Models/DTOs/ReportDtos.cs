@@ -36,7 +36,8 @@ namespace Zezame.Api.Models.DTOs {
 
     public record ProjectBreakdownDto(string Name, double Hours, int Percentage);
 
-    public record WeeklyPointDto(string Week, double Hours, int Target);
+    /// <summary>Horas de la semana y objetivo según la jornada de la persona (días de la semana dentro del mes).</summary>
+    public record WeeklyPointDto(string Week, double Hours, double Target);
 
     public record TeamMemberDto(string Name, string Avatar, double Hours, double BreakHours);
 }
@@ -45,7 +46,8 @@ namespace Zezame.Api.Models.DTOs {
     // ===== Informe por persona y rango de fechas (BL-12). Duraciones en minutos enteros. =====
     public record ReportPersonDto(Guid Id, string FullName, string Email, string Role, bool IsActive);
 
-    public record RangeDayDto(DateOnly Date, int WorkMinutes, int BreakMinutes, DateTime? FirstStart, DateTime? LastEnd);
+    /// <summary>TargetMinutes: jornada prevista ese día según la jornada de la persona.</summary>
+    public record RangeDayDto(DateOnly Date, int WorkMinutes, int BreakMinutes, DateTime? FirstStart, DateTime? LastEnd, int TargetMinutes = 0);
 
     public record RangeProjectDto(string Name, int Minutes, int Percentage);
 
@@ -75,6 +77,13 @@ namespace Zezame.Api.Models.DTOs {
         int AvgDailyMinutes,
         IReadOnlyList<RangeDayDto> Days,
         IReadOnlyList<RangeProjectDto> Projects,
-        IReadOnlyList<RangeEntryDto> Entries
+        IReadOnlyList<RangeEntryDto> Entries,
+        // Objetivo según la jornada (BL-17), contado hasta TargetUntil: el final del rango o
+        // hoy si el rango llega al futuro. Balance = trabajado − objetivo (horas extra si > 0).
+        // TargetUntil es null si el rango empieza en el futuro (todavía no hay objetivo).
+        int TargetMinutes = 0,
+        int BalanceMinutes = 0,
+        DateOnly? TargetUntil = null,
+        int WeeklyTargetMinutes = 0
     );
 }

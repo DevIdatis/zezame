@@ -111,6 +111,9 @@ namespace Zezame.Tests {
             Assert.Contains("Firma de la persona trabajadora", text);
             Assert.Contains("Firma y sello de la empresa", text);
             Assert.Contains("Página 1 de 1", text);
+            // BL-17: noviembre de 2026 tiene 21 días laborables × 8 h = 168 h de objetivo.
+            Assert.Contains("Objetivo según jornada: 168:00", text);
+            Assert.Contains("Diferencia: -153:15 (déficit)", text);
         }
 
         [Fact]

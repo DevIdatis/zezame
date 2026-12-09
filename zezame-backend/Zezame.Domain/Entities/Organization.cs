@@ -10,6 +10,9 @@ namespace Zezame.Domain.Entities {
         // Una organización desactivada/suspendida bloquea el acceso de sus usuarios.
         public bool IsActive { get; set; } = true;
 
+        // Jornada semanal de la organización en minutos por día (lunes..domingo). Ver WorkWeek.
+        public int[] WorkWeekMinutes { get; set; } = WorkWeek.Default;
+
         // Plan contratado (1:1). El límite de plazas sale de aquí (ver SubscriptionService).
         public Subscription? Subscription { get; set; }
 

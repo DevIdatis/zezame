@@ -247,6 +247,13 @@ namespace Zezame.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updatedat");
 
+                    b.Property<int[]>("WorkWeekMinutes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("workweekminutes")
+                        .HasDefaultValueSql("ARRAY[480,480,480,480,480,0,0]");
+
                     b.HasKey("Id");
 
                     b.ToTable("organizations", (string)null);
@@ -895,6 +902,10 @@ namespace Zezame.Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updatedat");
+
+                    b.Property<int[]>("WorkWeekMinutes")
+                        .HasColumnType("integer[]")
+                        .HasColumnName("workweekminutes");
 
                     b.HasKey("Id");
 

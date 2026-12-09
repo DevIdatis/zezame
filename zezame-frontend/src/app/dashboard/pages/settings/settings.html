@@ -282,6 +282,57 @@
         </div>
       }
 
+      <!-- Jornada (objetivos de horas) -->
+      @if (activeTab() === 'workweek') {
+        <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-6 space-y-4">
+          <div>
+            <h2 class="text-xl font-display font-semibold">Mi jornada</h2>
+            <p class="text-sm text-muted-foreground">
+              Horas previstas cada día. Se usan en la meta del día, en el objetivo semanal y en los informes
+              (horas extra o déficit).
+              @if (myWorkWeekCustom()) {
+                Tienes una jornada propia asignada por tu organización.
+              } @else {
+                Es la jornada general de tu organización.
+              }
+            </p>
+          </div>
+          @if (myWorkWeek(); as mine) {
+            <app-work-week-editor [days]="mine" [disabled]="true" />
+          } @else {
+            <p class="text-sm text-muted-foreground">Cargando…</p>
+          }
+        </div>
+
+        @if (isOwner() || isAdmin()) {
+          <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-6 space-y-4">
+            <div>
+              <h2 class="text-xl font-display font-semibold">Jornada de la organización</h2>
+              <p class="text-sm text-muted-foreground">
+                Se aplica a todas las personas que no tienen una jornada propia. Para una media jornada o un turno
+                distinto, asígnala a la persona desde Equipo.
+              </p>
+            </div>
+            <app-work-week-editor [days]="orgWorkWeek()" (daysChange)="setOrgWorkWeek($event)" />
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                (click)="saveOrgWorkWeek()"
+                [disabled]="savingWorkWeek()"
+                class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
+              >
+                {{ savingWorkWeek() ? 'Guardando…' : 'Guardar jornada' }}
+              </button>
+              @if (workWeekSaved()) {
+                <span class="text-sm text-emerald-700 flex items-center gap-1">
+                  <lucide-icon [img]="icons.Check" class="w-4 h-4"></lucide-icon> Guardada
+                </span>
+              }
+            </div>
+          </div>
+        }
+      }
+
       <!-- Facturación: la información real vive en /dashboard/billing -->
       @if (activeTab() === 'billing' && (isOwner() || isAdmin())) {
         <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">

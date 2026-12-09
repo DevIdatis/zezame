@@ -108,6 +108,28 @@ export class TimeReport implements OnInit {
     ];
   });
 
+  /** Objetivo según la jornada y diferencia (horas extra / déficit). */
+  readonly target = computed(() => {
+    const r = this.report();
+    if (!r) return null;
+    const until = r.targetUntil;
+    const label =
+      until === null
+        ? 'Objetivo (el periodo aún no ha empezado)'
+        : until < r.to
+          ? `Objetivo hasta el ${until.slice(8, 10)}/${until.slice(5, 7)}`
+          : 'Objetivo según jornada';
+    const b = r.balanceMinutes;
+    return {
+      label,
+      value: this.hm(r.targetMinutes),
+      balance: b > 0 ? `+${this.hm(b)}` : b < 0 ? `-${this.hm(-b)}` : this.hm(0),
+      balanceWord: b > 0 ? 'horas extra' : b < 0 ? 'déficit' : 'en objetivo',
+      tone: b > 0 ? 'positive' : b < 0 ? 'negative' : 'neutral',
+      weekly: this.hm(r.weeklyTargetMinutes),
+    };
+  });
+
   ngOnInit(): void {
     this.reports.getPeople().subscribe({
       next: (list) => this.people.set(list),
@@ -215,9 +237,14 @@ export class TimeReport implements OnInit {
       `Pausas;${this.hm(r.breakMinutes)}`,
       `Días trabajados;${r.daysWorked}`,
       `Media por día trabajado;${this.hm(r.avgDailyMinutes)}`,
+      `${this.target()?.label};${this.hm(r.targetMinutes)}`,
+      `Diferencia con el objetivo;${this.target()?.balance};${this.target()?.balanceWord}`,
       '',
-      'Fecha;Entrada;Salida;Trabajo;Pausas',
-      ...r.days.map((d) => `${d.date};${time(d.firstStart)};${time(d.lastEnd)};${this.hm(d.workMinutes)};${this.hm(d.breakMinutes)}`),
+      'Fecha;Entrada;Salida;Trabajo;Pausas;Objetivo',
+      ...r.days.map(
+        (d) =>
+          `${d.date};${time(d.firstStart)};${time(d.lastEnd)};${this.hm(d.workMinutes)};${this.hm(d.breakMinutes)};${this.hm(d.targetMinutes)}`,
+      ),
       '',
       'Proyecto;Horas;Porcentaje',
       ...r.projects.map((p) => `${cell(p.name)};${this.hm(p.minutes)};${p.percentage}%`),

@@ -30,6 +30,11 @@ namespace Zezame.Api.Services.Export {
             summary.Row(XlsxCell.Str("Pausas (no cuentan)", XlsxStyle.Bold), XlsxCell.Minutes(r.BreakMinutes));
             summary.Row(XlsxCell.Str("Días trabajados", XlsxStyle.Bold), XlsxCell.Num(r.DaysWorked));
             summary.Row(XlsxCell.Str("Media por día trabajado", XlsxStyle.Bold), XlsxCell.Minutes(r.AvgDailyMinutes));
+            summary.Row(XlsxCell.Str(TargetLabel(r), XlsxStyle.Bold), XlsxCell.Minutes(r.TargetMinutes));
+            // Texto con signo: Excel no muestra duraciones negativas («#####»).
+            summary.Row(XlsxCell.Str("Diferencia con el objetivo", XlsxStyle.Bold), XlsxCell.Str(Signed(r.BalanceMinutes)),
+                XlsxCell.Str(BalanceWord(r.BalanceMinutes)));
+            summary.Row(XlsxCell.Str("Jornada semanal", XlsxStyle.Bold), XlsxCell.Minutes(r.WeeklyTargetMinutes));
             summary.Row();
             summary.Row(XlsxCell.Str("Proyecto", XlsxStyle.Bold), XlsxCell.Str("Horas", XlsxStyle.Bold), XlsxCell.Str("%", XlsxStyle.Bold));
             foreach (var p in r.Projects)
@@ -37,16 +42,16 @@ namespace Zezame.Api.Services.Export {
 
             // ----- Por día -----
             var days = new XlsxSheet("Por día") { FreezeBelowRow = 1 };
-            days.ColumnWidths.AddRange([12, 12, 10, 10, 12, 12]);
+            days.ColumnWidths.AddRange([12, 12, 10, 10, 12, 12, 12]);
             days.Row(
                 XlsxCell.Str("Fecha", XlsxStyle.Bold), XlsxCell.Str("Día", XlsxStyle.Bold),
                 XlsxCell.Str("Entrada", XlsxStyle.Bold), XlsxCell.Str("Salida", XlsxStyle.Bold),
-                XlsxCell.Str("Trabajo", XlsxStyle.Bold), XlsxCell.Str("Pausas", XlsxStyle.Bold));
+                XlsxCell.Str("Trabajo", XlsxStyle.Bold), XlsxCell.Str("Pausas", XlsxStyle.Bold), XlsxCell.Str("Objetivo", XlsxStyle.Bold));
             foreach (var d in r.Days)
                 days.Row(
                     XlsxCell.Day(d.Date), XlsxCell.Str(Es.DateTimeFormat.GetDayName(d.Date.DayOfWeek)),
                     ClockOrEmpty(d.FirstStart), ClockOrEmpty(d.LastEnd),
-                    XlsxCell.Minutes(d.WorkMinutes), XlsxCell.Minutes(d.BreakMinutes));
+                    XlsxCell.Minutes(d.WorkMinutes), XlsxCell.Minutes(d.BreakMinutes), XlsxCell.Minutes(d.TargetMinutes));
             days.Row(
                 XlsxCell.Str("Total", XlsxStyle.Bold), XlsxCell.Empty, XlsxCell.Empty, XlsxCell.Empty,
                 XlsxCell.Minutes(r.WorkMinutes, bold: true), XlsxCell.Minutes(r.BreakMinutes, bold: true));
@@ -66,6 +71,20 @@ namespace Zezame.Api.Services.Export {
 
             return XlsxWriter.Write([summary, days, entries]);
         }
+
+        /// <summary>Duración con signo: «+2:30», «-15:30», «0:00».</summary>
+        public static string Signed(int minutes) {
+            var abs = Math.Abs(minutes);
+            var hm = $"{abs / 60}:{abs % 60:00}";
+            return minutes > 0 ? "+" + hm : minutes < 0 ? "-" + hm : hm;
+        }
+
+        public static string BalanceWord(int minutes) => minutes > 0 ? "horas extra" : minutes < 0 ? "déficit" : "en objetivo";
+
+        /// <summary>«Objetivo según jornada» o «… (hasta el 09/12/2026)» si el rango llega al futuro.</summary>
+        public static string TargetLabel(RangeReportDto r) => r.TargetUntil is { } until && until < r.To
+            ? $"Objetivo (hasta el {until:dd/MM/yyyy})"
+            : r.TargetUntil is null ? "Objetivo (periodo futuro)" : "Objetivo según jornada";
 
         /// <summary>«zezame-horas-lucia-penalver-2026-12-01_2026-12-31.xlsx» (solo ASCII).</summary>
         public static string FileName(RangeReportDto r) {

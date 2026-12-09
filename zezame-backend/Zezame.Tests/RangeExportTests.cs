@@ -58,6 +58,13 @@ namespace Zezame.Tests {
             Assert.Equal(((int)XlsxStyle.BoldDuration).ToString(), (string?)total.Attribute("s"));
             Assert.Contains("[h]:mm", files["xl/styles.xml"].ToString());
 
+            // BL-17: objetivo (21 días laborables × 8 h) y diferencia como texto con signo.
+            var summaryTexts = summary.Descendants(S + "t").Select(t => t.Value).ToList();
+            Assert.Contains("Objetivo según jornada", summaryTexts);
+            Assert.Equal(7.0, double.Parse(Cell(summary, "B12").Element(S + "v")!.Value, System.Globalization.CultureInfo.InvariantCulture), 9);
+            Assert.Contains("-153:15", summaryTexts);
+            Assert.Contains("déficit", summaryTexts);
+
             // Por día: 2 días + cabecera + total.
             var days = files["xl/worksheets/sheet2.xml"];
             Assert.Equal(4, days.Descendants(S + "row").Count());
