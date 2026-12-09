@@ -18,6 +18,8 @@ namespace Zezame.Infrastructure.Persistence {
         public DbSet<UserToken> UserTokens => Set<UserToken>();
         public DbSet<Invitation> Invitations => Set<Invitation>();
         public DbSet<Notification> Notifications => Set<Notification>();
+        public DbSet<Plan> Plans => Set<Plan>();
+        public DbSet<Subscription> Subscriptions => Set<Subscription>();
 
         public ZezameDbContext(DbContextOptions<ZezameDbContext> options, ITenantContext tenant)
             : base(options) {
@@ -61,6 +63,9 @@ namespace Zezame.Infrastructure.Persistence {
             // filtro de tenant. El aislamiento por organización se aplica en el servicio.
             modelBuilder.Entity<Invitation>().HasQueryFilter(e => !e.IsDeleted);
             modelBuilder.Entity<Notification>().HasQueryFilter(e => !e.IsDeleted);
+            // Catálogo global y suscripción (se lee por OrganizationId explícito).
+            modelBuilder.Entity<Plan>().HasQueryFilter(e => !e.IsDeleted);
+            modelBuilder.Entity<Subscription>().HasQueryFilter(e => !e.IsDeleted);
 
             // Aislamiento multi-tenant (fail-closed): sin organización resuelta,
             // CurrentOrganizationId es null y estas consultas no devuelven nada.
@@ -188,8 +193,6 @@ namespace Zezame.Infrastructure.Persistence {
             // IsActive por defecto true: las filas existentes quedan activas al migrar.
             modelBuilder.Entity<User>().Property(u => u.IsActive).HasDefaultValue(true);
             modelBuilder.Entity<Organization>().Property(o => o.IsActive).HasDefaultValue(true);
-            // Organizaciones existentes reciben el límite de plazas por defecto (5).
-            modelBuilder.Entity<Organization>().Property(o => o.SeatLimit).HasDefaultValue(5);
 
             // EmailConfirmed por defecto true: los usuarios existentes se consideran
             // verificados; los nuevos registros insertan false explícitamente.
@@ -235,6 +238,59 @@ namespace Zezame.Infrastructure.Persistence {
 
             modelBuilder.Entity<Notification>()
                 .HasIndex(n => new { n.UserId, n.IsRead });
+
+            ConfigureBilling(modelBuilder);
+        }
+
+        // ===== Planes y suscripciones (Fase 7) =====
+        private static void ConfigureBilling(ModelBuilder modelBuilder) {
+            var plan = modelBuilder.Entity<Plan>();
+            plan.Property(p => p.Code).HasMaxLength(30).IsRequired();
+            plan.HasIndex(p => p.Code).IsUnique();
+            plan.Property(p => p.Name).HasMaxLength(60).IsRequired();
+            plan.Property(p => p.Description).HasMaxLength(300).IsRequired();
+            plan.Property(p => p.MonthlyPrice).HasPrecision(10, 2);
+            plan.Property(p => p.YearlyPrice).HasPrecision(10, 2);
+            plan.Property(p => p.Currency).HasMaxLength(3).IsRequired();
+            plan.Property(p => p.ExternalMonthlyPriceId).HasMaxLength(100);
+            plan.Property(p => p.ExternalYearlyPriceId).HasMaxLength(100);
+            plan.Ignore(p => p.IsFree);
+
+            // Catálogo inicial. Precios provisionales (decisión de negocio, editables en BD).
+            var seededAt = new DateTime(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc);
+            plan.HasData(
+                new Plan {
+                    Id = PlanIds.Free, Code = Plan.FreeCode, Name = "Gratis",
+                    Description = "Para equipos pequeños que empiezan a medir su tiempo.",
+                    IsPerSeat = false, MaxSeats = 5, MonthlyPrice = 0m, YearlyPrice = 0m,
+                    SortOrder = 0, CreatedAt = seededAt
+                },
+                new Plan {
+                    Id = PlanIds.Pro, Code = Plan.ProCode, Name = "Pro",
+                    Description = "Paga solo por las plazas que necesitas.",
+                    IsPerSeat = true, MaxSeats = 100, MonthlyPrice = 6m, YearlyPrice = 60m,
+                    SortOrder = 1, CreatedAt = seededAt
+                },
+                new Plan {
+                    Id = PlanIds.Business, Code = Plan.BusinessCode, Name = "Business",
+                    Description = "Usuarios ilimitados con tarifa fija.",
+                    IsPerSeat = false, MaxSeats = null, MonthlyPrice = 149m, YearlyPrice = 1490m,
+                    SortOrder = 2, CreatedAt = seededAt
+                });
+
+            var sub = modelBuilder.Entity<Subscription>();
+            sub.HasOne(s => s.Organization)
+                .WithOne(o => o.Subscription)
+                .HasForeignKey<Subscription>(s => s.OrganizationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            sub.HasIndex(s => s.OrganizationId).IsUnique();
+            sub.HasOne(s => s.Plan)
+                .WithMany()
+                .HasForeignKey(s => s.PlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+            sub.Property(s => s.ExternalCustomerId).HasMaxLength(100);
+            sub.Property(s => s.ExternalSubscriptionId).HasMaxLength(100);
+            sub.HasIndex(s => s.ExternalSubscriptionId);
         }
 
         public override int SaveChanges() {

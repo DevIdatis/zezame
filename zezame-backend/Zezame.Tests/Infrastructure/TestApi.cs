@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Zezame.Domain.Entities;
 
 namespace Zezame.Tests.Infrastructure {
@@ -28,9 +29,20 @@ namespace Zezame.Tests.Infrastructure {
             await EnsureOk(res);
             var session = await ToSessionAsync(res, email);
             if (seatLimit is int limit)
-                await factory.WithDbAsync(db => db.Organizations.Where(o => o.Id == session.OrganizationId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.SeatLimit, limit)));
+                await SetSeatsAsync(session.OrganizationId, limit);
             return session;
+        }
+
+        /// <summary>Fija las plazas de la suscripción directamente en BD (asignación manual).</summary>
+        public Task SetSeatsAsync(Guid organizationId, int seats)
+            => factory.WithDbAsync(db => db.Subscriptions.Where(x => x.OrganizationId == organizationId)
+                .ExecuteUpdateAsync(x => x.SetProperty(v => v.Seats, seats)));
+
+        /// <summary>Cambia de plan con el servicio de dominio (lo que harán los webhooks de pago).</summary>
+        public async Task ChangePlanAsync(Guid organizationId, Zezame.Api.Services.ChangePlanCommand cmd) {
+            using var scope = factory.Services.CreateScope();
+            var service = scope.ServiceProvider.GetRequiredService<Zezame.Api.Services.SubscriptionService>();
+            await service.ChangePlanAsync(organizationId, cmd);
         }
 
         /// <summary>Invita y acepta: devuelve la sesión del nuevo miembro con ese rol.</summary>

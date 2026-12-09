@@ -63,7 +63,8 @@ Todas las entidades comparten `Id`, fechas de creación/actualización y borrado
 
 | Entidad | Descripción |
 |---|---|
-| **Organization** | Tenant del SaaS: nombre, `IsActive`, `SeatLimit` (plazas). |
+| **Organization** | Tenant del SaaS: nombre, `IsActive`. |
+| **Plan** / **Subscription** | Catálogo de planes (Gratis, Pro, Business) y suscripción de cada organización, de la que sale el límite de plazas. |
 | **User** | Email, contraseña (hash BCrypt), nombre, `Role` (Owner/Admin/Manager/Employee), `IsActive`, `EmailConfirmed`, organización. |
 | **Invitation** | Invitación a una organización con un rol: hash del token, caducidad y estado (Pending/Accepted/Revoked; Expired se deriva de la fecha). |
 | **Project** / **ProjectMember** | Proyecto de la organización y su equipo. |

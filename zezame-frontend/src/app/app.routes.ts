@@ -52,6 +52,11 @@ export const routes: Routes = [
         canActivate: [minRoleGuard(OrganizationRole.Manager)],
         loadComponent: () => import('./dashboard/pages/team/team').then((m) => m.Team),
       },
+      {
+        path: 'billing',
+        canActivate: [minRoleGuard(OrganizationRole.Admin)],
+        loadComponent: () => import('./dashboard/pages/billing/billing').then((m) => m.Billing),
+      },
       // Ruta antigua: el panel de invitaciones vive ahora dentro de Equipo.
       { path: 'invitations', redirectTo: 'team', pathMatch: 'full' },
       {

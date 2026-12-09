@@ -21,6 +21,7 @@ namespace Zezame.Api.Services {
         IConfiguration cfg,
         NotificationService notifications,
         IUnitOfWork unitOfWork,
+        SubscriptionService subscriptions,
         ILogger<AuthService> logger) : ITokenIssuer {
 
         private readonly IUserRepository _users = users;
@@ -39,7 +40,6 @@ namespace Zezame.Api.Services {
         private int AccessMinutes => int.TryParse(_cfg["Jwt:AccessTokenMinutes"], out var m) ? m : 15;
         private int RefreshDays => int.TryParse(_cfg["Jwt:RefreshTokenDays"], out var d) ? d : 7;
         private string FrontendUrl => (_cfg["FrontendUrl"] ?? "http://localhost:4200").TrimEnd('/');
-        private int DefaultSeatLimit => int.TryParse(_cfg["Saas:DefaultSeatLimit"], out var n) && n > 0 ? n : 5;
 
         public async Task<TokenDto> RegisterAsync(RegisterDto dto) {
             var email = dto.Email.Trim().ToLowerInvariant();
@@ -49,14 +49,15 @@ namespace Zezame.Api.Services {
 
             // El registro público crea una organización nueva y convierte al
             // registrante en su Owner. El resto de usuarios entra por invitación.
-            // Organización y usuario se crean juntos o no se crea ninguno.
+            // Organización, suscripción y usuario se crean juntos o no se crea ninguno.
             var user = await _unitOfWork.ExecuteInTransactionAsync(async () => {
                 var organization = new Organization {
                     Name = dto.OrganizationName.Trim(),
-                    SeatLimit = DefaultSeatLimit,
                     CreatedAt = DateTime.UtcNow
                 };
                 await _orgs.AddAsync(organization);
+                // Toda organización nace en el plan gratuito.
+                await subscriptions.StartFreeAsync(organization.Id);
 
                 var owner = new User {
                     Email = email,

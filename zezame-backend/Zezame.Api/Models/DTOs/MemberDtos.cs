@@ -13,5 +13,11 @@ namespace Zezame.Api.Models.DTOs {
     public record ChangeRoleDto(string Role);
     public record TransferOwnershipDto(Guid NewOwnerId);
 
-    public record SeatUsageDto(int Limit, int ActiveUsers, int PendingInvitations, int Available);
+    /// <summary>
+    /// Uso de plazas. Limit/Available null = ilimitadas. OverLimit: hay más usuarios
+    /// activos que plazas (p. ej. tras bajar de plan); no se puede invitar ni reactivar.
+    /// </summary>
+    public record SeatUsageDto(
+        int? Limit, int ActiveUsers, int PendingInvitations, int? Available,
+        bool OverLimit, string PlanCode, string PlanName);
 }

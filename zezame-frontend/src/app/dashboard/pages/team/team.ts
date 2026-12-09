@@ -1,5 +1,6 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 import {
   LucideAngularModule,
@@ -49,7 +50,7 @@ interface PendingConfirm {
  */
 @Component({
   selector: 'app-team',
-  imports: [LucideAngularModule, DatePipe, ConfirmDialog, InviteDialog],
+  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog],
   templateUrl: './team.html',
 })
 export class Team implements OnInit {
@@ -115,7 +116,7 @@ export class Team implements OnInit {
 
   readonly seatPercent = computed(() => {
     const s = this.seats();
-    if (!s || s.limit <= 0) return 0;
+    if (!s || s.limit === null || s.limit <= 0) return 0;
     return Math.min(100, Math.round(((s.activeUsers + s.pendingInvitations) / s.limit) * 100));
   });
 

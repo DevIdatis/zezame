@@ -243,12 +243,6 @@ namespace Zezame.Infrastructure.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name");
 
-                    b.Property<int>("SeatLimit")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(5)
-                        .HasColumnName("seatlimit");
-
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updatedat");
@@ -256,6 +250,142 @@ namespace Zezame.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("organizations", (string)null);
+                });
+
+            modelBuilder.Entity("Zezame.Domain.Entities.Plan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("createdat");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("ExternalMonthlyPriceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("externalmonthlypriceid");
+
+                    b.Property<string>("ExternalYearlyPriceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("externalyearlypriceid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("isactive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("isdeleted");
+
+                    b.Property<bool>("IsPerSeat")
+                        .HasColumnType("boolean")
+                        .HasColumnName("isperseat");
+
+                    b.Property<int?>("MaxSeats")
+                        .HasColumnType("integer")
+                        .HasColumnName("maxseats");
+
+                    b.Property<decimal>("MonthlyPrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("monthlyprice");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sortorder");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updatedat");
+
+                    b.Property<decimal>("YearlyPrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("yearlyprice");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("plans");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("0b7f1a2c-0000-4000-8000-000000000001"),
+                            Code = "free",
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Currency = "EUR",
+                            Description = "Para equipos pequeños que empiezan a medir su tiempo.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            IsPerSeat = false,
+                            MaxSeats = 5,
+                            MonthlyPrice = 0m,
+                            Name = "Gratis",
+                            SortOrder = 0,
+                            YearlyPrice = 0m
+                        },
+                        new
+                        {
+                            Id = new Guid("0b7f1a2c-0000-4000-8000-000000000002"),
+                            Code = "pro",
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Currency = "EUR",
+                            Description = "Paga solo por las plazas que necesitas.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            IsPerSeat = true,
+                            MaxSeats = 100,
+                            MonthlyPrice = 6m,
+                            Name = "Pro",
+                            SortOrder = 1,
+                            YearlyPrice = 60m
+                        },
+                        new
+                        {
+                            Id = new Guid("0b7f1a2c-0000-4000-8000-000000000003"),
+                            Code = "business",
+                            CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Currency = "EUR",
+                            Description = "Usuarios ilimitados con tarifa fija.",
+                            IsActive = true,
+                            IsDeleted = false,
+                            IsPerSeat = false,
+                            MonthlyPrice = 149m,
+                            Name = "Business",
+                            SortOrder = 2,
+                            YearlyPrice = 1490m
+                        });
                 });
 
             modelBuilder.Entity("Zezame.Domain.Entities.Project", b =>
@@ -410,6 +540,87 @@ namespace Zezame.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("refreshtokens");
+                });
+
+            modelBuilder.Entity("Zezame.Domain.Entities.Subscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BillingPeriod")
+                        .HasColumnType("integer")
+                        .HasColumnName("billingperiod");
+
+                    b.Property<bool>("CancelAtPeriodEnd")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cancelatperiodend");
+
+                    b.Property<DateTime?>("CanceledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("canceledat");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("createdat");
+
+                    b.Property<DateTime?>("CurrentPeriodEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("currentperiodend");
+
+                    b.Property<DateTime>("CurrentPeriodStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("currentperiodstart");
+
+                    b.Property<string>("ExternalCustomerId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("externalcustomerid");
+
+                    b.Property<string>("ExternalSubscriptionId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("externalsubscriptionid");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("isdeleted");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organizationid");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("planid");
+
+                    b.Property<int?>("Seats")
+                        .HasColumnType("integer")
+                        .HasColumnName("seats");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("TrialEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("trialendsat");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updatedat");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternalSubscriptionId");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique();
+
+                    b.HasIndex("PlanId");
+
+                    b.ToTable("subscriptions");
                 });
 
             modelBuilder.Entity("Zezame.Domain.Entities.TimeEntry", b =>
@@ -722,6 +933,25 @@ namespace Zezame.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Zezame.Domain.Entities.Subscription", b =>
+                {
+                    b.HasOne("Zezame.Domain.Entities.Organization", "Organization")
+                        .WithOne("Subscription")
+                        .HasForeignKey("Zezame.Domain.Entities.Subscription", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Zezame.Domain.Entities.Plan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("Plan");
+                });
+
             modelBuilder.Entity("Zezame.Domain.Entities.TimeEntry", b =>
                 {
                     b.HasOne("Zezame.Domain.Entities.Activity", "Activity")
@@ -782,6 +1012,8 @@ namespace Zezame.Infrastructure.Migrations
             modelBuilder.Entity("Zezame.Domain.Entities.Organization", b =>
                 {
                     b.Navigation("Projects");
+
+                    b.Navigation("Subscription");
 
                     b.Navigation("Users");
                 });

@@ -16,6 +16,7 @@ import {
   X,
   UserPlus,
   Users,
+  CreditCard,
   Building,
   LucideIconData,
 } from 'lucide-angular';
@@ -68,6 +69,7 @@ export class Dashboard {
     X,
     UserPlus,
     Users,
+    CreditCard,
     Building,
   };
 
@@ -80,6 +82,7 @@ export class Dashboard {
   readonly isOwner = computed(() => this.authorization.isOwner());
   readonly isAdmin = computed(() => this.authorization.isAdmin());
   readonly canSeeTeam = computed(() => this.authorization.hasMinimumRole(OrganizationRole.Manager));
+  readonly canSeeBilling = computed(() => this.authorization.hasMinimumRole(OrganizationRole.Admin));
 
   constructor() {
     this.auth.currentUser$.pipe(takeUntilDestroyed()).subscribe((u) => this.currentUser.set(u));
@@ -119,6 +122,12 @@ export class Dashboard {
       label: 'Equipo',
       path: '/dashboard/team',
       canSee: this.canSeeTeam(),
+    },
+    {
+      icon: this.icons.CreditCard,
+      label: 'Facturación',
+      path: '/dashboard/billing',
+      canSee: this.canSeeBilling(),
     },
     { icon: this.icons.Settings, label: 'Ajustes', path: '/dashboard/settings', canSee: true },
   ]);

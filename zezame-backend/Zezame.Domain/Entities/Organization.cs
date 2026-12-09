@@ -10,10 +10,8 @@ namespace Zezame.Domain.Entities {
         // Una organización desactivada/suspendida bloquea el acceso de sus usuarios.
         public bool IsActive { get; set; } = true;
 
-        // Plazas (usuarios activos + invitaciones pendientes vigentes) que admite la
-        // organización. Hasta que existan planes (Fase 7) se fija al registrarse con
-        // el valor por defecto configurado (Saas:DefaultSeatLimit).
-        public int SeatLimit { get; set; } = 5;
+        // Plan contratado (1:1). El límite de plazas sale de aquí (ver SubscriptionService).
+        public Subscription? Subscription { get; set; }
 
         // Relaciones
         public ICollection<User> Users { get; set; } = new List<User>();

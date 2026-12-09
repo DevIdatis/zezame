@@ -1,0 +1,189 @@
+<div class="space-y-6">
+  <div class="flex items-center gap-3">
+    <lucide-icon [img]="icons.CreditCard" class="w-7 h-7 text-coral" aria-hidden="true"></lucide-icon>
+    <div>
+      <h1 class="text-2xl lg:text-3xl font-display font-bold">Facturación</h1>
+      <p class="text-muted-foreground">Tu plan, tus plazas y las opciones para crecer</p>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="space-y-4 animate-pulse" aria-busy="true" aria-label="Cargando facturación">
+      <div class="h-40 rounded-2xl bg-muted"></div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="h-72 rounded-2xl bg-muted"></div>
+        <div class="h-72 rounded-2xl bg-muted"></div>
+        <div class="h-72 rounded-2xl bg-muted"></div>
+      </div>
+    </div>
+  } @else if (error()) {
+    <div class="bg-card border border-border rounded-2xl p-8 text-center space-y-4" role="alert">
+      <p class="text-muted-foreground">{{ error() }}</p>
+      <button
+        type="button"
+        (click)="load()"
+        class="inline-flex items-center gap-2 h-10 px-4 rounded-xl border-2 border-border font-semibold hover:border-coral"
+      >
+        <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4"></lucide-icon>
+        Reintentar
+      </button>
+    </div>
+  } @else if (subscription(); as sub) {
+    @if (fallbackToFree()) {
+      <div class="flex gap-3 rounded-xl bg-yellow/15 border border-yellow/40 px-4 py-3 text-sm" role="status">
+        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-amber-600"></lucide-icon>
+        <p>
+          Tu suscripción al plan <strong>{{ sub.plan.name }}</strong> está
+          <strong>{{ statusInfo[sub.status].label.toLowerCase() }}</strong>. Mientras tanto se aplican las condiciones del
+          plan {{ sub.effectivePlan.name }}.
+        </p>
+      </div>
+    }
+    @if (sub.usage.overLimit) {
+      <div class="flex gap-3 rounded-xl bg-coral/10 border border-coral/30 px-4 py-3 text-sm" role="status">
+        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-coral"></lucide-icon>
+        <p>
+          Tienes {{ sub.usage.activeUsers }} usuarios activos y tu plan incluye {{ sub.usage.limit }} plazas. Nadie pierde
+          el acceso, pero no podrás invitar ni reactivar usuarios hasta ampliar el plan o desactivar a alguien.
+        </p>
+      </div>
+    }
+
+    <!-- Plan actual -->
+    <section
+      class="bg-card/80 backdrop-blur-sm border border-border rounded-2xl p-6 grid gap-6 md:grid-cols-2"
+      aria-labelledby="current-plan"
+    >
+      <div class="space-y-2">
+        <p class="text-sm text-muted-foreground">Plan actual</p>
+        <div class="flex items-center gap-3 flex-wrap">
+          <h2 id="current-plan" class="text-2xl font-display font-bold">{{ sub.plan.name }}</h2>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full" [class]="statusInfo[sub.status].classes">
+            {{ statusInfo[sub.status].label }}
+          </span>
+        </div>
+        <p class="text-sm text-muted-foreground">{{ sub.plan.description }}</p>
+        @if (!sub.plan.isFree) {
+          <p class="text-sm">
+            Facturación {{ sub.billingPeriod === 'Monthly' ? 'mensual' : 'anual' }}
+            @if (sub.currentPeriodEnd) {
+              · {{ sub.cancelAtPeriodEnd ? 'Termina' : 'Se renueva' }} el
+              {{ sub.currentPeriodEnd | date: 'dd/MM/yyyy' }}
+            }
+          </p>
+        }
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <p class="font-medium">Plazas</p>
+          <p class="text-sm text-muted-foreground">
+            @if (sub.usage.limit === null) {
+              <span class="font-semibold text-foreground">Ilimitadas</span>
+            } @else {
+              <span class="font-semibold text-foreground">{{ sub.usage.activeUsers + sub.usage.pendingInvitations }}</span>
+              de {{ sub.usage.limit }} ocupadas
+            }
+          </p>
+        </div>
+        @if (sub.usage.limit !== null) {
+          <div
+            class="h-2.5 rounded-full bg-muted overflow-hidden"
+            role="progressbar"
+            [attr.aria-valuenow]="seatPercent()"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Plazas ocupadas"
+          >
+            <div
+              class="h-full rounded-full transition-all"
+              [class]="seatPercent() >= 100 ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+              [style.width.%]="seatPercent()"
+            ></div>
+          </div>
+        }
+        <p class="text-xs text-muted-foreground">
+          {{ sub.usage.activeUsers }} usuarios activos · {{ sub.usage.pendingInvitations }} invitaciones pendientes
+        </p>
+        <a
+          routerLink="/dashboard/team"
+          class="inline-flex items-center gap-2 text-sm font-semibold text-coral hover:underline"
+        >
+          <lucide-icon [img]="icons.Users" class="w-4 h-4"></lucide-icon>
+          Gestionar personas
+        </a>
+      </div>
+    </section>
+
+    <!-- Planes -->
+    <section class="space-y-4" aria-labelledby="plans-title">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 id="plans-title" class="text-xl font-display font-semibold">Planes</h2>
+        <div class="flex items-center gap-1 bg-muted rounded-lg p-1" role="group" aria-label="Periodo de facturación">
+          @for (p of ['Monthly', 'Yearly']; track p) {
+            <button
+              type="button"
+              (click)="period.set($any(p))"
+              [attr.aria-pressed]="period() === p"
+              class="px-4 py-1.5 rounded-md text-sm font-medium transition-colors"
+              [class]="period() === p ? 'bg-card shadow text-coral' : 'text-muted-foreground hover:text-foreground'"
+            >
+              {{ p === 'Monthly' ? 'Mensual' : 'Anual' }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        @for (plan of plans(); track plan.code) {
+          <article
+            class="relative flex flex-col bg-card/80 backdrop-blur-sm border rounded-2xl p-6"
+            [class]="isCurrent(plan) ? 'border-coral shadow-lg shadow-coral/10' : 'border-border'"
+          >
+            @if (isCurrent(plan)) {
+              <span
+                class="absolute -top-3 left-6 text-xs font-semibold px-3 py-1 rounded-full bg-gradient-to-r from-coral to-yellow text-white"
+                >Plan actual</span
+              >
+            }
+            <h3 class="text-lg font-display font-semibold">{{ plan.name }}</h3>
+            <p class="text-sm text-muted-foreground min-h-[2.5rem]">{{ plan.description }}</p>
+            <p class="mt-4">
+              <span class="text-3xl font-display font-bold">{{ price(plan) }}</span>
+              <span class="text-sm text-muted-foreground"> {{ priceSuffix(plan) }}</span>
+            </p>
+            <p class="mt-1 text-xs min-h-[2rem] text-emerald-700">
+              @if (period() === 'Yearly' && yearlySaving(plan) > 0) {
+                Ahorras un {{ yearlySaving(plan) }}% frente al pago mensual
+              }
+            </p>
+            <p class="mt-2 text-sm font-medium">{{ seatsLabel(plan) }}</p>
+            <ul class="mt-3 space-y-2 text-sm flex-1">
+              @for (f of features[plan.code]; track f) {
+                <li class="flex gap-2">
+                  <lucide-icon [img]="icons.Check" class="w-4 h-4 mt-0.5 shrink-0 text-coral"></lucide-icon>
+                  {{ f }}
+                </li>
+              }
+            </ul>
+            <button
+              type="button"
+              disabled
+              class="mt-6 h-11 rounded-xl font-semibold border-2 border-border text-muted-foreground cursor-not-allowed"
+            >
+              {{ isCurrent(plan) ? 'Tu plan' : 'Disponible próximamente' }}
+            </button>
+          </article>
+        }
+      </div>
+
+      <p class="text-xs text-muted-foreground">
+        Precios sin impuestos. La contratación y el cambio de plan con pago online se activarán con la integración de
+        pagos.
+        @if (!sub.canManageBilling) {
+          Solo el propietario de la organización podrá cambiar el plan.
+        }
+      </p>
+    </section>
+  }
+</div>

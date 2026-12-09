@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -14,13 +14,6 @@ namespace Zezame.Infrastructure.Migrations
             migrationBuilder.DropIndex(
                 name: "IX_invitations_organizationid",
                 table: "invitations");
-
-            migrationBuilder.AddColumn<int>(
-                name: "seatlimit",
-                table: "organizations",
-                type: "integer",
-                nullable: false,
-                defaultValue: 5);
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "lastsentat",
@@ -46,10 +39,6 @@ namespace Zezame.Infrastructure.Migrations
             migrationBuilder.DropIndex(
                 name: "IX_invitations_organizationid_email_status",
                 table: "invitations");
-
-            migrationBuilder.DropColumn(
-                name: "seatlimit",
-                table: "organizations");
 
             migrationBuilder.DropColumn(
                 name: "lastsentat",

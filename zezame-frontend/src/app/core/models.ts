@@ -77,11 +77,49 @@ export interface Member {
   isCurrentUser: boolean;
 }
 
+/** Uso de plazas. limit/available null = ilimitadas. */
 export interface SeatUsage {
-  limit: number;
+  limit: number | null;
   activeUsers: number;
   pendingInvitations: number;
-  available: number;
+  available: number | null;
+  /** Más usuarios activos que plazas (tras bajar de plan): no se puede invitar ni reactivar. */
+  overLimit: boolean;
+  planCode: string;
+  planName: string;
+}
+
+export type PlanCode = 'free' | 'pro' | 'business';
+export type BillingPeriod = 'Monthly' | 'Yearly';
+export type SubscriptionStatus = 'Trialing' | 'Active' | 'PastDue' | 'Canceled' | 'Incomplete';
+
+export interface Plan {
+  code: PlanCode;
+  name: string;
+  description: string;
+  isPerSeat: boolean;
+  /** Plazas del plan o máximo contratable si es por plaza; null = ilimitadas. */
+  maxSeats: number | null;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  currency: string;
+  isFree: boolean;
+}
+
+export interface Subscription {
+  /** Plan contratado. */
+  plan: Plan;
+  /** Plan que se aplica ahora (el gratuito si la suscripción no está en vigor). */
+  effectivePlan: Plan;
+  status: SubscriptionStatus;
+  billingPeriod: BillingPeriod;
+  seats: number | null;
+  currentPeriodStart: string;
+  currentPeriodEnd: string | null;
+  trialEndsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  usage: SeatUsage;
+  canManageBilling: boolean;
 }
 
 /** Formato de error de la API: { statusCode, message, traceId, errors? }. */

@@ -80,30 +80,53 @@
         </div>
       </div>
       <div class="sm:col-span-2 bg-card/80 backdrop-blur-sm border border-border rounded-xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <p class="font-medium">Plazas</p>
+        <div class="flex items-center justify-between gap-2">
+          <p class="font-medium">
+            Plazas
+            @if (seats(); as s) {
+              <span class="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-coral/10 text-coral">Plan {{ s.planName }}</span>
+            }
+          </p>
           <p class="text-sm text-muted-foreground">
-            <span class="font-semibold text-foreground">{{ seats()?.available ?? 0 }}</span> libres de
-            {{ seats()?.limit ?? 0 }}
+            @if (seats()?.limit === null) {
+              <span class="font-semibold text-foreground">Ilimitadas</span>
+            } @else {
+              <span class="font-semibold text-foreground">{{ seats()?.available ?? 0 }}</span> libres de
+              {{ seats()?.limit ?? 0 }}
+            }
           </p>
         </div>
-        <div
-          class="h-2.5 rounded-full bg-muted overflow-hidden"
-          role="progressbar"
-          [attr.aria-valuenow]="seatPercent()"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-label="Plazas ocupadas"
-        >
+        @if (seats()?.limit !== null) {
           <div
-            class="h-full rounded-full transition-all"
-            [class]="seatPercent() >= 100 ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
-            [style.width.%]="seatPercent()"
-          ></div>
-        </div>
-        <p class="text-xs text-muted-foreground">
-          Cada usuario activo y cada invitación pendiente ocupa una plaza.
-        </p>
+            class="h-2.5 rounded-full bg-muted overflow-hidden"
+            role="progressbar"
+            [attr.aria-valuenow]="seatPercent()"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Plazas ocupadas"
+          >
+            <div
+              class="h-full rounded-full transition-all"
+              [class]="seatPercent() >= 100 ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+              [style.width.%]="seatPercent()"
+            ></div>
+          </div>
+        }
+        @if (seats()?.overLimit) {
+          <p class="text-xs text-coral" role="status">
+            Hay más usuarios activos que plazas en tu plan. Nadie pierde el acceso, pero no podrás invitar ni
+            reactivar usuarios hasta mejorar el plan o desactivar a alguien.
+          </p>
+        } @else {
+          <p class="text-xs text-muted-foreground">
+            Cada usuario activo y cada invitación pendiente ocupa una plaza.
+          </p>
+        }
+        @if (canAdminister() && seats()?.limit !== null && seatPercent() >= 80) {
+          <a routerLink="/dashboard/billing" class="inline-block text-xs font-semibold text-coral hover:underline">
+            Ver planes y ampliar plazas →
+          </a>
+        }
       </div>
     </div>
 

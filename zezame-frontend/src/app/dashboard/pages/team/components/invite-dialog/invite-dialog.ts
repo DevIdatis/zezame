@@ -27,7 +27,10 @@ export class InviteDialog {
 
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly noSeats = computed(() => (this.seats()?.available ?? 1) <= 0);
+  readonly noSeats = computed(() => {
+    const available = this.seats()?.available;
+    return available !== null && available !== undefined && available <= 0;
+  });
 
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email, Validators.maxLength(120)]],

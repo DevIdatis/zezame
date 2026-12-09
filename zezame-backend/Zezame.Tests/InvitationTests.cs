@@ -278,8 +278,7 @@ namespace Zezame.Tests {
             var email = UniqueEmail();
             await EnsureOk(await owner.Client.PostAsJsonAsync("/api/invitations", new { email, role = "Employee" }));
             // El límite se reduce después de invitar (p. ej. cambio de plan).
-            await factory.WithDbAsync(db => db.Organizations.Where(o => o.Id == owner.OrganizationId)
-                .ExecuteUpdateAsync(s => s.SetProperty(o => o.SeatLimit, 1)));
+            await _api.SetSeatsAsync(owner.OrganizationId, 1);
 
             AssertStatus(HttpStatusCode.Conflict, await _api.AcceptAsync(_api.LastInvitationToken(email)));
         }

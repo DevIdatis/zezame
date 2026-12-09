@@ -57,7 +57,10 @@ por campo.
 
 ## Plazas (límite de usuarios)
 
-- `Organization.SeatLimit`: hasta la Fase 7 vale `Saas:DefaultSeatLimit` (5) al registrarse.
+- El límite sale del **plan en vigor** (`SubscriptionService.GetEntitlementAsync`):
+  `Subscription.Seats` (plazas contratadas o asignadas) o, si es null, `Plan.MaxSeats` (null = ilimitadas).
+  Si la suscripción no está en vigor (`Canceled`, `Incomplete`) o no existe, se aplica el plan gratuito.
+  `PastDue` mantiene el plan durante el periodo de gracia del proveedor.
 - **Ocupan plaza** los usuarios activos y las invitaciones pendientes y vigentes, que la reservan.
   Las invitaciones caducadas o revocadas no ocupan plaza.
 - Invitar, renovar una invitación caducada o reactivar un usuario exige `activos + pendientes < límite`.
@@ -68,6 +71,16 @@ por campo.
   simultáneas de la misma organización se serializan. Lo verifican los tests
   `Concurrent_invitations_cannot_both_take_the_last_seat` y
   `Concurrent_acceptances_of_the_same_token_create_a_single_user`.
+
+## Planes y suscripciones
+
+- `Plan` es el catálogo global, sin tenant. `Subscription` es 1:1 con `Organization`, con índice único por organización.
+- Los derechos se calculan siempre en el backend a partir de la suscripción. Angular solo los muestra.
+- `ChangePlanAsync` bloquea la organización igual que las operaciones de plazas, así que un cambio de plan y una
+  invitación simultáneos se serializan.
+- Bajar de plan nunca desactiva usuarios (decisión 2026-12-09): solo bloquea crecer mientras `overLimit`.
+- Los cambios de plan llegarán solo por el proveedor de pagos (Fase 8) o por la administración de plataforma
+  (Fase 9). No existe un endpoint público para cambiar de plan sin pagar.
 
 ## Email
 

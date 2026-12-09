@@ -7,18 +7,21 @@ namespace Zezame.Api.Services {
     /// Control de plazas de una organización.
     ///
     /// Decisión (ver docs/ARCHITECTURE.md §Plazas): una plaza la ocupa cada usuario
-    /// activo y cada invitación pendiente y vigente (reserva). Las operaciones que
-    /// consumen plazas se ejecutan en transacción tras bloquear la fila de la
-    /// organización, de modo que dos peticiones simultáneas no pueden quedarse con la
-    /// última plaza.
+    /// activo y cada invitación pendiente y vigente (reserva). El límite sale del plan
+    /// en vigor (SubscriptionService). Las operaciones que consumen plazas se ejecutan
+    /// en transacción tras bloquear la fila de la organización, de modo que dos
+    /// peticiones simultáneas no pueden quedarse con la última plaza.
     /// </summary>
-    public class SeatService(IUserRepository users, IInvitationRepository invitations, IOrganizationRepository orgs) {
+    public class SeatService(IUserRepository users, IInvitationRepository invitations, SubscriptionService subscriptions) {
         public async Task<SeatUsageDto> GetUsageAsync(Guid organizationId) {
-            var org = await orgs.GetByIdAsync(organizationId)
-                ?? throw new NotFoundException("Organización no encontrada");
+            var entitlement = await subscriptions.GetEntitlementAsync(organizationId);
+            var limit = entitlement.SeatLimit;
             var active = await users.CountActiveByOrganizationAsync(organizationId);
             var pending = await invitations.CountUsablePendingAsync(organizationId, DateTime.UtcNow);
-            return new SeatUsageDto(org.SeatLimit, active, pending, Math.Max(0, org.SeatLimit - active - pending));
+            int? available = limit is int l ? Math.Max(0, l - active - pending) : null;
+            return new SeatUsageDto(limit, active, pending, available,
+                OverLimit: limit is int max && active > max,
+                entitlement.Plan.Code, entitlement.Plan.Name);
         }
 
         /// <summary>
@@ -27,10 +30,15 @@ namespace Zezame.Api.Services {
         /// </summary>
         public async Task EnsureFreeSeatAsync(Guid organizationId) {
             var usage = await GetUsageAsync(organizationId);
-            if (usage.Available <= 0)
+            if (usage.Available is not int available || available > 0) return;
+
+            if (usage.OverLimit)
                 throw new ConflictException(
-                    $"Has alcanzado el límite de {usage.Limit} plazas de tu organización " +
-                    "(usuarios activos más invitaciones pendientes). Revoca una invitación o desactiva un usuario.");
+                    $"Tu organización tiene {usage.ActiveUsers} usuarios activos y el plan {usage.PlanName} " +
+                    $"incluye {usage.Limit} plazas. Mejora el plan o desactiva usuarios para continuar.");
+            throw new ConflictException(
+                $"Has alcanzado el límite de {usage.Limit} plazas del plan {usage.PlanName} " +
+                "(usuarios activos más invitaciones pendientes). Revoca una invitación, desactiva un usuario o mejora el plan.");
         }
 
         /// <summary>
@@ -40,7 +48,7 @@ namespace Zezame.Api.Services {
         /// </summary>
         public async Task EnsureSeatForAcceptanceAsync(Guid organizationId) {
             var usage = await GetUsageAsync(organizationId);
-            if (usage.ActiveUsers >= usage.Limit)
+            if (usage.Limit is int limit && usage.ActiveUsers >= limit)
                 throw new ConflictException(
                     "La organización ha alcanzado su límite de usuarios. Pide a un administrador que libere una plaza.");
         }

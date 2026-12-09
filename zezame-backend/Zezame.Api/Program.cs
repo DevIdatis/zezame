@@ -171,6 +171,8 @@ builder.Services.AddScoped<IUserTokenRepository, UserTokenRepository>();
 builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+builder.Services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+builder.Services.AddScoped<IPlanRepository, PlanRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Contexto de tenant (organización de la petición), consumido por el query filter de EF.
@@ -182,6 +184,7 @@ builder.Services.AddScoped<IAuthorizationService, AuthorizationService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ITokenIssuer>(sp => sp.GetRequiredService<AuthService>());
 builder.Services.AddScoped<InvitationService>();
+builder.Services.AddScoped<SubscriptionService>();
 builder.Services.AddScoped<SeatService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
