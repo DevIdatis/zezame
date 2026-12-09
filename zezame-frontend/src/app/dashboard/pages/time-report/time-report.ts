@@ -93,7 +93,8 @@ export class TimeReport implements OnInit {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly showEntries = signal(false);
-  readonly exporting = signal(false);
+  /** Formato que se está generando ahora mismo (uno a la vez). */
+  readonly exporting = signal<'xlsx' | 'pdf' | null>(null);
 
   readonly canChoosePerson = computed(() => this.people().length > 1);
 
@@ -157,19 +158,22 @@ export class TimeReport implements OnInit {
     });
   }
 
-  /** Excel generado por la API: duraciones en [h]:mm que se pueden sumar, fechas y horas reales. */
-  exportXlsx(): void {
+  /**
+   * Descarga generada por la API: Excel (duraciones [h]:mm sumables, fechas y horas reales)
+   * o PDF (registro de jornada con detalle diario, totales y espacio de firma).
+   */
+  exportFile(format: 'xlsx' | 'pdf'): void {
     const r = this.report();
     if (!r || this.exporting()) return;
-    this.exporting.set(true);
-    this.reports.exportRangeXlsx(this.from(), this.to(), this.userId()).subscribe({
+    this.exporting.set(format);
+    this.reports.exportRange(format, this.from(), this.to(), this.userId()).subscribe({
       next: (blob) => {
-        this.download(blob, `${this.fileBase(r)}.xlsx`);
-        this.exporting.set(false);
+        this.download(blob, `${this.fileBase(r)}.${format}`);
+        this.exporting.set(null);
       },
       error: (e) => {
-        this.error.set(apiErrorMessage(e, 'No se pudo generar el Excel.'));
-        this.exporting.set(false);
+        this.error.set(apiErrorMessage(e, format === 'pdf' ? 'No se pudo generar el PDF.' : 'No se pudo generar el Excel.'));
+        this.exporting.set(null);
       },
     });
   }

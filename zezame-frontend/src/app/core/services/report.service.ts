@@ -50,9 +50,9 @@ export class ReportService {
     return this.http.get<TeamMember[]>(`${this.api}/reports/team`, { params });
   }
 
-  /** El informe por rango como libro de Excel (.xlsx). */
-  exportRangeXlsx(from: string, to: string, userId?: string | null): Observable<Blob> {
-    let params = new HttpParams().set('from', from).set('to', to);
+  /** El informe por rango como libro de Excel (.xlsx) o como registro de jornada en PDF. */
+  exportRange(format: 'xlsx' | 'pdf', from: string, to: string, userId?: string | null): Observable<Blob> {
+    let params = new HttpParams().set('from', from).set('to', to).set('format', format);
     if (userId) params = params.set('userId', userId);
     return this.http.get(`${this.api}/reports/range/export`, { params, responseType: 'blob' });
   }

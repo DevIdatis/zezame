@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Zezame.Api.Models.DTOs;
 using Zezame.Api.Services;
 using Zezame.Api.Services.Export;
+using Zezame.Domain.Interfaces;
 
 namespace Zezame.Api.Controllers {
     [Authorize]
@@ -26,12 +27,23 @@ namespace Zezame.Api.Controllers {
             [FromQuery] string from, [FromQuery] string to, [FromQuery] Guid? userId, [FromQuery] string? tz)
             => Ok(await _range.GetAsync(UserGuid(), userId, ParseDate(from), ParseDate(to), tz));
 
-        // GET /api/reports/range/export?from=&to=[&userId=][&tz=] — el mismo informe en Excel (.xlsx)
+        // GET /api/reports/range/export?from=&to=[&userId=][&tz=][&format=xlsx|pdf]
+        // El mismo informe (mismos permisos y zona horaria) en Excel o en PDF (registro de jornada).
         [HttpGet("range/export")]
         public async Task<IActionResult> RangeExport(
-            [FromQuery] string from, [FromQuery] string to, [FromQuery] Guid? userId, [FromQuery] string? tz) {
+            [FromQuery] string from, [FromQuery] string to, [FromQuery] Guid? userId, [FromQuery] string? tz,
+            [FromQuery] string? format,
+            [FromServices] ITenantContext tenant, [FromServices] IOrganizationRepository organizations) {
+            var kind = (format ?? "xlsx").Trim().ToLowerInvariant();
+            if (kind is not ("xlsx" or "pdf"))
+                throw new InvalidOperationException("Formato no válido: usa xlsx o pdf.");
+
             var report = await _range.GetAsync(UserGuid(), userId, ParseDate(from), ParseDate(to), tz);
-            return File(RangeReportExcel.Build(report), XlsxWriter.ContentType, RangeReportExcel.FileName(report));
+            if (kind == "xlsx")
+                return File(RangeReportExcel.Build(report), XlsxWriter.ContentType, RangeReportExcel.FileName(report));
+
+            var organization = tenant.CurrentOrganizationId is { } orgId ? await organizations.GetByIdAsync(orgId) : null;
+            return File(RangeReportPdf.Build(report, organization?.Name ?? ""), PdfWriter.ContentType, RangeReportPdf.FileName(report));
         }
 
         private static DateOnly ParseDate(string value)
