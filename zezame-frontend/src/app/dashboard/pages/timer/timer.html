@@ -54,6 +54,9 @@
         <!-- Timer controls -->
         <div class="flex items-center gap-4">
           <button
+            type="button"
+            aria-label="Detener"
+            title="Detener"
             (click)="stop()"
             [disabled]="status() === 'idle'"
             class="w-14 h-14 rounded-2xl border-2 border-border hover:border-coral hover:bg-coral/10 flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"
@@ -66,6 +69,9 @@
             @case ('idle') {
               <!-- Empezar trabajo -->
               <button
+                type="button"
+                aria-label="Empezar"
+                title="Empezar"
                 (click)="start()"
                 class="w-20 h-20 rounded-3xl shadow-xl transition-all duration-300 hover:scale-105 flex items-center justify-center bg-gradient-to-br from-coral to-yellow hover:shadow-yellow/30"
               >
@@ -76,6 +82,9 @@
             @case ('working') {
               <!-- Pausar (está trabajando) -->
               <button
+                type="button"
+                aria-label="Pausar"
+                title="Pausar"
                 (click)="pause()"
                 class="w-20 h-20 rounded-3xl shadow-xl transition-all duration-300 hover:scale-105 flex items-center justify-center bg-gradient-to-br from-coral to-orange-500 hover:shadow-orange/30"
               >
@@ -86,6 +95,9 @@
             @case ('paused') {
               <!-- Reanudar (está en pausa) -->
               <button
+                type="button"
+                aria-label="Reanudar"
+                title="Reanudar"
                 (click)="resume()"
                 class="w-20 h-20 rounded-3xl shadow-xl transition-all duration-300 hover:scale-105 flex items-center justify-center bg-gradient-to-br from-green-500 to-emerald-500 hover:shadow-green/30"
               >

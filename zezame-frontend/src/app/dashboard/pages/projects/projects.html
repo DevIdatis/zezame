@@ -66,6 +66,7 @@
         <input
           type="text"
           placeholder="Buscar proyecto..."
+          aria-label="Buscar proyecto"
           [value]="searchQuery()"
           (input)="onSearchInput($any($event.target).value)"
           class="pl-10 w-56 rounded-xl border border-border/50 bg-card/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
@@ -73,6 +74,9 @@
       </div>
       <div class="flex items-center gap-1 bg-muted rounded-lg p-1">
         <button
+          type="button"
+          aria-label="Vista de cuadrícula"
+          [attr.aria-pressed]="viewMode() === 'grid'"
           (click)="setViewMode('grid')"
           class="h-8 w-8 flex items-center justify-center rounded-md transition-colors"
           [class]="
@@ -84,6 +88,9 @@
           <lucide-icon [img]="icons.Grid3X3" class="w-4 h-4"></lucide-icon>
         </button>
         <button
+          type="button"
+          aria-label="Vista de lista"
+          [attr.aria-pressed]="viewMode() === 'list'"
           (click)="setViewMode('list')"
           class="h-8 w-8 flex items-center justify-center rounded-md transition-colors"
           [class]="
@@ -142,14 +149,18 @@
                 </div>
               </div>
               <!-- <button
-                class="p-2 rounded-lg hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity"
+                class="p-2 rounded-lg hover:bg-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
               >
                 <lucide-icon [img]="icons.MoreVertical" class="w-4 h-4"></lucide-icon>
               </button> -->
               <div class="relative">
                 <button
                   (click)="toggleMenu(project.id, $event)"
-                  class="p-2 rounded-lg hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity"
+                  type="button"
+                  [attr.aria-label]="'Más opciones de ' + project.name"
+                  aria-haspopup="menu"
+                  [attr.aria-expanded]="openMenuId() === project.id"
+                  class="p-2 rounded-lg hover:bg-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                 >
                   <lucide-icon [img]="icons.MoreVertical" class="w-4 h-4"></lucide-icon>
                 </button>
@@ -298,7 +309,11 @@
               <div class="relative">
                 <button
                   (click)="toggleMenu(project.id, $event)"
-                  class="p-2 rounded-lg hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity"
+                  type="button"
+                  [attr.aria-label]="'Más opciones de ' + project.name"
+                  aria-haspopup="menu"
+                  [attr.aria-expanded]="openMenuId() === project.id"
+                  class="p-2 rounded-lg hover:bg-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                 >
                   <lucide-icon [img]="icons.MoreVertical" class="w-4 h-4"></lucide-icon>
                 </button>

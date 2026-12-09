@@ -41,7 +41,13 @@
       </div>
 
       <!-- Mobile Menu Button -->
-      <button class="md:hidden p-2 rounded-xl bg-muted" (click)="isOpen = !isOpen">
+      <button
+        type="button"
+        class="md:hidden p-2 rounded-xl bg-muted"
+        [attr.aria-label]="isOpen ? 'Cerrar menú' : 'Abrir menú'"
+        [attr.aria-expanded]="isOpen"
+        (click)="isOpen = !isOpen"
+      >
         <lucide-icon [img]="Menu" class="w-6 h-6"></lucide-icon>
       </button>
     </div>

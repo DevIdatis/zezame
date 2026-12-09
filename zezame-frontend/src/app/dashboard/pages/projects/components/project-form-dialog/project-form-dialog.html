@@ -11,6 +11,7 @@
 
       <button
         type="button"
+        aria-label="Cerrar"
         class="absolute top-4 right-4 z-10 text-muted-foreground hover:text-foreground transition-colors"
         (click)="close()"
       >
@@ -32,8 +33,8 @@
 
         <div class="space-y-4">
           <div class="space-y-1.5">
-            <label class="text-sm font-medium">Nombre <span class="text-coral">*</span></label>
-            <input
+            <label for="project-name" class="text-sm font-medium">Nombre <span class="text-coral">*</span></label>
+            <input id="project-name"
               type="text"
               placeholder="Ej: Rediseño de la web"
               [value]="name()"
@@ -43,8 +44,8 @@
           </div>
 
           <div class="space-y-1.5">
-            <label class="text-sm font-medium">Descripción</label>
-            <textarea
+            <label for="project-desc" class="text-sm font-medium">Descripción</label>
+            <textarea id="project-desc"
               rows="2"
               placeholder="Breve descripción (opcional)"
               [value]="description()"
@@ -72,8 +73,8 @@
               </div>
             </div>
             <div class="space-y-1.5">
-              <label class="text-sm font-medium">Fecha límite</label>
-              <input
+              <label for="project-deadline" class="text-sm font-medium">Fecha límite</label>
+              <input id="project-deadline"
                 type="date"
                 [value]="deadline()"
                 (input)="deadline.set($any($event.target).value)"

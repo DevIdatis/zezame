@@ -16,7 +16,13 @@
           Zezame
         </span>
       </div>
-      <button class="p-2 hover:bg-muted rounded-lg transition-colors" (click)="toggleMobileMenu()">
+      <button
+        type="button"
+        class="p-2 hover:bg-muted rounded-lg transition-colors"
+        [attr.aria-label]="mobileMenuOpen() ? 'Cerrar menú' : 'Abrir menú'"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        (click)="toggleMobileMenu()"
+      >
         @if (mobileMenuOpen()) {
           <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
         } @else {
@@ -34,7 +40,9 @@
       <nav class="p-4 space-y-2">
         @for (item of visibleNavItems(); track item.path) {
           <button
+            type="button"
             (click)="navigate(item.path)"
+            [attr.aria-current]="isActive(item.path) ? 'page' : null"
             class="w-full flex items-center gap-3 px-4 py-4 rounded-xl transition-all duration-300"
             [class]="
               isActive(item.path)
@@ -89,7 +97,9 @@
     <nav class="space-y-2 flex-1">
       @for (item of visibleNavItems(); track item.path) {
           <button
+            type="button"
             (click)="navigate(item.path)"
+            [attr.aria-current]="isActive(item.path) ? 'page' : null"
             class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group"
             [class]="
               isActive(item.path)

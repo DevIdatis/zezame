@@ -25,11 +25,11 @@
     <div class="lg:col-span-2 bg-card/80 backdrop-blur-sm border border-border rounded-xl">
       <div class="flex flex-row items-center justify-between p-6 pb-4">
         <div class="flex items-center gap-4">
-          <button class="p-2 rounded-lg hover:bg-muted transition-colors" (click)="prevMonth()">
+          <button type="button" aria-label="Mes anterior" class="p-2 rounded-lg hover:bg-muted transition-colors" (click)="prevMonth()">
             <lucide-icon [img]="icons.ChevronLeft" class="w-5 h-5"></lucide-icon>
           </button>
           <h2 class="text-xl font-display font-semibold">{{ monthLabel() }}</h2>
-          <button class="p-2 rounded-lg hover:bg-muted transition-colors" (click)="nextMonth()">
+          <button type="button" aria-label="Mes siguiente" class="p-2 rounded-lg hover:bg-muted transition-colors" (click)="nextMonth()">
             <lucide-icon [img]="icons.ChevronRight" class="w-5 h-5"></lucide-icon>
           </button>
         </div>

@@ -4,6 +4,7 @@
       role="dialog"
       aria-modal="true"
       [attr.aria-label]="isSignUp ? 'Crear cuenta' : 'Iniciar sesión'"
+      (keydown.escape)="closeModal()"
       class="relative sm:max-w-md w-full mx-4 p-0 bg-gradient-to-br from-background via-background to-coral/5 rounded-3xl border border-border/50 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden"
     >
       <!-- Decoraciones: en su propia capa recortada, para que no desplacen el contenido -->
@@ -65,7 +66,7 @@
       <form [formGroup]="form" (ngSubmit)="submit()" class="p-8 pt-4 space-y-5">
         @if (isSignUp) {
           <div class="space-y-2">
-            <label class="text-sm font-medium">Nombre completo</label>
+            <label for="signup-name" class="text-sm font-medium">Nombre completo</label>
             @if (form.get('fullname')?.invalid && form.get('fullname')?.touched) {
               <span
                 class="text-xs font-medium text-coral bg-coral/10 mx-2 px-2 py-0.5 rounded-full"
@@ -73,7 +74,7 @@
                 Requerido
               </span>
             }
-            <input
+            <input id="signup-name"
               type="text"
               formControlName="fullname"
               placeholder="Tu nombre aquí ✨"
@@ -82,7 +83,7 @@
           </div>
 
           <div class="space-y-2">
-            <label class="text-sm font-medium">Nombre de la organización</label>
+            <label for="signup-org" class="text-sm font-medium">Nombre de la organización</label>
             @if (form.get('organizationName')?.invalid && form.get('organizationName')?.touched) {
               <span
                 class="text-xs font-medium text-coral bg-coral/10 mx-2 px-2 py-0.5 rounded-full"
@@ -90,7 +91,7 @@
                 Requerido
               </span>
             }
-            <input
+            <input id="signup-org"
               type="text"
               formControlName="organizationName"
               placeholder="Tu empresa o equipo 🏢"
@@ -101,7 +102,7 @@
 
         <!-- Email -->
         <div class="space-y-2">
-          <label class="text-sm font-medium">Email</label>
+          <label for="auth-email" class="text-sm font-medium">Email</label>
           @if (form.get('email')?.invalid && form.get('email')?.touched) {
             <span class="text-xs font-medium text-coral bg-coral/10 mx-2 px-2 py-0.5 rounded-full">
               Requerido
@@ -112,7 +113,7 @@
               [img]="Mail"
               class="absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground"
             ></lucide-icon>
-            <input
+            <input id="auth-email"
               type="email"
               formControlName="email"
               name="email"

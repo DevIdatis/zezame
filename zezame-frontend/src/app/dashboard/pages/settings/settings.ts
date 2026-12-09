@@ -137,6 +137,12 @@ export class Settings implements OnInit {
     { name: 'pink', class: 'bg-pink-400', ring: 'ring-pink-400' },
   ];
   accent = signal('coral');
+  accentLabel(name: string): string {
+    const labels: Record<string, string> = {
+      coral: 'coral', cyan: 'cian', yellow: 'amarillo', lime: 'lima', purple: 'morado', pink: 'rosa',
+    };
+    return labels[name] ?? name;
+  }
 
   // ===== Notificaciones =====
   notifications = signal<NotificationPrefs>({

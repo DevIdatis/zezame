@@ -66,8 +66,8 @@
             <!-- Form -->
             <div class="grid sm:grid-cols-2 gap-4">
               <div class="space-y-2">
-                <label class="text-sm font-medium">Nombre completo</label>
-                <input
+                <label for="profile-name" class="text-sm font-medium">Nombre completo</label>
+                <input id="profile-name"
                   type="text"
                   [value]="name()"
                   (input)="name.set($any($event.target).value)"
@@ -75,8 +75,8 @@
                 />
               </div>
               <div class="space-y-2">
-                <label class="text-sm font-medium">Email</label>
-                <input
+                <label for="profile-email" class="text-sm font-medium">Email</label>
+                <input id="profile-email"
                   type="email"
                   [value]="email()"
                   (input)="email.set($any($event.target).value)"
@@ -100,8 +100,8 @@
                 <p class="text-xs text-muted-foreground">Los informes agrupan las horas por días de esta zona.</p>
               </div>
               <div class="space-y-2">
-                <label class="text-sm font-medium">Idioma</label>
-                <input
+                <label for="profile-language" class="text-sm font-medium">Idioma</label>
+                <input id="profile-language"
                   type="text"
                   [value]="language()"
                   (input)="language.set($any($event.target).value)"
@@ -150,6 +150,10 @@
                   </div>
                 </div>
                 <button
+                  type="button"
+                  role="switch"
+                  [attr.aria-checked]="!!notifications()[item.id]"
+                  [attr.aria-label]="item.label"
                   (click)="toggleNotification(item.id)"
                   class="relative w-11 h-6 rounded-full transition-colors"
                   [class]="notifications()[item.id] ? 'bg-coral' : 'bg-muted-foreground/30'"
@@ -212,6 +216,9 @@
               <div class="flex items-center gap-3">
                 @for (a of accents; track a.name) {
                   <button
+                    type="button"
+                    [attr.aria-label]="'Color de acento ' + accentLabel(a.name)"
+                    [attr.aria-pressed]="accent() === a.name"
                     (click)="setAccent(a.name)"
                     class="w-10 h-10 rounded-xl hover:scale-110 transition-transform ring-2 ring-offset-2 ring-offset-background"
                     [class]="a.class + ' ' + (accent() === a.name ? a.ring : 'ring-transparent')"
