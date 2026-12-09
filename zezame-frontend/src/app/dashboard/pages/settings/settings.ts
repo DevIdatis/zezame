@@ -2,6 +2,13 @@ import { browserTimeZone } from '../../../core/time-zone.interceptor';
 import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  PasswordInput,
+  PasswordMatch,
+  passwordsMatch,
+  strongPassword,
+} from '../../../shared/password-input/password-input';
 import {
   LucideAngularModule,
   Settings as SettingsIcon,
@@ -48,7 +55,7 @@ interface NotificationPrefs {
 
 @Component({
   selector: 'app-settings',
-  imports: [LucideAngularModule, RouterLink, WorkWeekEditor],
+  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -172,8 +179,16 @@ export class Settings implements OnInit {
 
   // ===== Seguridad =====
   showPasswordForm = signal(false);
-  currentPassword = signal('');
-  newPassword = signal('');
+  private fb = inject(FormBuilder);
+  /** Cambio de contraseña: misma política y confirmación que en el registro. */
+  readonly passwordForm = this.fb.nonNullable.group(
+    {
+      currentPassword: ['', Validators.required],
+      newPassword: ['', [Validators.required, strongPassword]],
+      confirmPassword: ['', Validators.required],
+    },
+    { validators: passwordsMatch('newPassword', 'confirmPassword') },
+  );
   changingPassword = signal(false);
 
   ngOnInit(): void {
@@ -307,16 +322,19 @@ export class Settings implements OnInit {
 
   // ===== Seguridad =====
   submitPassword(): void {
-    if (!this.currentPassword() || !this.newPassword()) return;
+    if (this.passwordForm.invalid) {
+      this.passwordForm.markAllAsTouched();
+      return;
+    }
+    const { currentPassword, newPassword } = this.passwordForm.getRawValue();
     this.changingPassword.set(true);
     this.userService
-      .changePassword({ currentPassword: this.currentPassword(), newPassword: this.newPassword() })
+      .changePassword({ currentPassword, newPassword })
       .subscribe({
         next: () => {
           this.changingPassword.set(false);
           this.showPasswordForm.set(false);
-          this.currentPassword.set('');
-          this.newPassword.set('');
+          this.passwordForm.reset();
           this.errorModal.open({
             title: 'Contraseña actualizada',
             message: 'Tu contraseña se ha cambiado correctamente.',

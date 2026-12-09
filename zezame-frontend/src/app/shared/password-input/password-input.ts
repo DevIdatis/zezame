@@ -1,4 +1,4 @@
-import { Component, forwardRef, input, signal } from '@angular/core';
+import { Component, computed, forwardRef, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR, ValidatorFn } from '@angular/forms';
 import { LucideAngularModule, Eye, EyeOff, Check, Circle } from 'lucide-angular';
 
@@ -15,6 +15,44 @@ export const strongPassword: ValidatorFn = (control) => {
   const value = (control.value ?? '') as string;
   return PASSWORD_RULES.every((r) => r.test(value)) ? null : { weakPassword: true };
 };
+
+/**
+ * Validador de grupo: la confirmación debe coincidir con la contraseña. Deja el error
+ * `passwordMismatch` en el grupo (no en el control) mientras la confirmación no coincida.
+ */
+export function passwordsMatch(passwordKey: string, confirmKey: string): ValidatorFn {
+  return (group) => {
+    const password = group.get(passwordKey)?.value ?? '';
+    const confirm = group.get(confirmKey)?.value ?? '';
+    return password === confirm ? null : { passwordMismatch: true };
+  };
+}
+
+/** Aviso en vivo bajo el campo de confirmación: nada mientras está vacío. */
+@Component({
+  selector: 'app-password-match',
+  imports: [LucideAngularModule],
+  template: `
+    <p class="text-xs min-h-4 flex items-center gap-1.5" aria-live="polite">
+      @if (state() === 'match') {
+        <lucide-icon [img]="icons.Check" class="w-3.5 h-3.5 text-emerald-700"></lucide-icon>
+        <span class="text-emerald-700">Las contraseñas coinciden</span>
+      } @else if (state() === 'mismatch') {
+        <span class="text-coral">Las contraseñas no coinciden</span>
+      }
+    </p>
+  `,
+})
+export class PasswordMatch {
+  readonly password = input<string | null | undefined>('');
+  readonly confirm = input<string | null | undefined>('');
+  readonly icons = { Check };
+  readonly state = computed<'empty' | 'match' | 'mismatch'>(() => {
+    const confirm = this.confirm() ?? '';
+    if (!confirm) return 'empty';
+    return confirm === (this.password() ?? '') ? 'match' : 'mismatch';
+  });
+}
 
 /**
  * Campo de contraseña con botón para mostrarla y, opcionalmente, la lista de requisitos
@@ -36,7 +74,7 @@ export const strongPassword: ValidatorFn = (control) => {
         [disabled]="disabled()"
         (input)="onInput($any($event.target).value)"
         (blur)="onTouched()"
-        placeholder="••••••••"
+        [attr.placeholder]="placeholder()"
         class="h-12 w-full rounded-xl border-2 border-border/50 bg-background/50 px-4 pr-12 focus:outline-none focus:border-coral"
       />
       <button
@@ -52,7 +90,7 @@ export const strongPassword: ValidatorFn = (control) => {
     @if (showRules()) {
       <ul class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs" aria-live="polite">
         @for (rule of rules; track rule.label) {
-          <li class="flex items-center gap-1.5" [class]="rule.test(value()) ? 'text-lime-600' : 'text-muted-foreground'">
+          <li class="flex items-center gap-1.5" [class]="rule.test(value()) ? 'text-emerald-700' : 'text-muted-foreground'">
             <lucide-icon [img]="rule.test(value()) ? icons.Check : icons.Circle" class="w-3.5 h-3.5"></lucide-icon>
             {{ rule.label }}
           </li>
@@ -65,6 +103,7 @@ export class PasswordInput implements ControlValueAccessor {
   readonly inputId = input<string>('');
   readonly autocomplete = input<string>('new-password');
   readonly showRules = input<boolean>(true);
+  readonly placeholder = input<string>('••••••••');
 
   readonly icons = { Eye, EyeOff, Check, Circle };
   readonly rules = PASSWORD_RULES;

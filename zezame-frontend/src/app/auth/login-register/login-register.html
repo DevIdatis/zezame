@@ -124,7 +124,7 @@
 
         <!-- Password -->
         <div class="space-y-2">
-          <label class="text-sm font-medium">Contraseña</label>
+          <label class="text-sm font-medium" [attr.for]="isSignUp ? 'signup-pass' : 'login-pass'">Contraseña</label>
           @if (form.get('password')?.invalid && form.get('password')?.touched) {
             <span class="text-xs font-medium text-coral bg-coral/10 mx-2 px-2 py-0.5 rounded-full">
               Requerido
@@ -140,7 +140,9 @@
             ></lucide-icon>
 
             <input
+              id="login-pass"
               [type]="showPassword ? 'text' : 'password'"
+              autocomplete="current-password"
               formControlName="password"
               name="password"
               placeholder="••••••••"
@@ -161,6 +163,13 @@
           </div>
           }
         </div>
+        @if (isSignUp) {
+          <div class="space-y-2">
+            <label for="signup-pass-confirm" class="text-sm font-medium">Repite la contraseña</label>
+            <app-password-input inputId="signup-pass-confirm" formControlName="confirmPassword" [showRules]="false" />
+            <app-password-match [password]="form.controls.password.value" [confirm]="form.controls.confirmPassword.value" />
+          </div>
+        }
         @if (!isSignUp) {
           <div class="text-right -mt-2">
             <button

@@ -2,12 +2,12 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
-import { PasswordInput, strongPassword } from '../../shared/password-input/password-input';
+import { PasswordInput, PasswordMatch, passwordsMatch, strongPassword } from '../../shared/password-input/password-input';
 import { apiErrorMessage } from '../../core/api-error';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule, RouterLink, PasswordInput],
+  imports: [ReactiveFormsModule, RouterLink, PasswordInput, PasswordMatch],
   templateUrl: './reset-password.html',
 })
 export class ResetPassword {
@@ -20,9 +20,13 @@ export class ResetPassword {
   error = signal<string>('');
   submitting = signal(false);
 
-  form = this.fb.group({
-    newPassword: ['', [Validators.required, strongPassword]],
-  });
+  form = this.fb.group(
+    {
+      newPassword: ['', [Validators.required, strongPassword]],
+      confirmPassword: ['', Validators.required],
+    },
+    { validators: passwordsMatch('newPassword', 'confirmPassword') },
+  );
 
   submit(): void {
     if (this.form.invalid || !this.token) return;

@@ -66,6 +66,11 @@
               <label for="acc-pass" class="text-sm font-medium">Contraseña</label>
               <app-password-input inputId="acc-pass" formControlName="password" />
             </div>
+            <div class="space-y-2">
+              <label for="acc-pass-confirm" class="text-sm font-medium">Repite la contraseña</label>
+              <app-password-input inputId="acc-pass-confirm" formControlName="confirmPassword" [showRules]="false" />
+              <app-password-match [password]="form.controls.password.value" [confirm]="form.controls.confirmPassword.value" />
+            </div>
 
             @if (error()) {
               <p role="alert" class="text-sm text-coral bg-coral/10 rounded-xl px-4 py-2">{{ error() }}</p>

@@ -250,31 +250,42 @@
                 </button>
               </div>
               @if (showPasswordForm()) {
-                <div class="mt-4 space-y-3 pt-4 border-t border-border/50">
-                  <input
-                    type="password"
-                    placeholder="Contraseña actual"
-                    [value]="currentPassword()"
-                    (input)="currentPassword.set($any($event.target).value)"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                  />
-                  <input
-                    type="password"
-                    placeholder="Nueva contraseña"
-                    [value]="newPassword()"
-                    (input)="newPassword.set($any($event.target).value)"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                  />
+                <form
+                  class="mt-4 space-y-4 pt-4 border-t border-border/50"
+                  [formGroup]="passwordForm"
+                  (ngSubmit)="submitPassword()"
+                >
+                  <div class="space-y-2">
+                    <label for="set-pass-current" class="text-sm font-medium">Contraseña actual</label>
+                    <app-password-input
+                      inputId="set-pass-current"
+                      formControlName="currentPassword"
+                      autocomplete="current-password"
+                      [showRules]="false"
+                    />
+                  </div>
+                  <div class="space-y-2">
+                    <label for="set-pass-new" class="text-sm font-medium">Contraseña nueva</label>
+                    <app-password-input inputId="set-pass-new" formControlName="newPassword" />
+                  </div>
+                  <div class="space-y-2">
+                    <label for="set-pass-confirm" class="text-sm font-medium">Repite la contraseña nueva</label>
+                    <app-password-input inputId="set-pass-confirm" formControlName="confirmPassword" [showRules]="false" />
+                    <app-password-match
+                      [password]="passwordForm.controls.newPassword.value"
+                      [confirm]="passwordForm.controls.confirmPassword.value"
+                    />
+                  </div>
                   <div class="flex justify-end">
                     <button
-                      (click)="submitPassword()"
-                      [disabled]="changingPassword()"
+                      type="submit"
+                      [disabled]="changingPassword() || passwordForm.invalid"
                       class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
                     >
                       {{ changingPassword() ? 'Cambiando...' : 'Actualizar contraseña' }}
                     </button>
                   </div>
-                </div>
+                </form>
               }
             </div>
 

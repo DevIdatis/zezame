@@ -13,12 +13,12 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { LoginRequest, RegisterRequest } from '../../core/models';
 import { AsyncPipe } from '@angular/common';
-import { PasswordInput, strongPassword } from '../../shared/password-input/password-input';
+import { PasswordInput, PasswordMatch, passwordsMatch, strongPassword } from '../../shared/password-input/password-input';
 import { ErrorModalService } from '../../core/services/error-modal.service';
 
 @Component({
   selector: 'app-login-register',
-  imports: [FormsModule, ReactiveFormsModule, LucideAngularModule, AsyncPipe, PasswordInput],
+  imports: [FormsModule, ReactiveFormsModule, LucideAngularModule, AsyncPipe, PasswordInput, PasswordMatch],
   templateUrl: './login-register.html',
   styleUrl: './login-register.scss',
 })
@@ -47,6 +47,8 @@ export class LoginRegister implements OnChanges {
     organizationName: [''],
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
+    // Solo al registrarse (ver updateValidators).
+    confirmPassword: [''],
   });
 
   showPassword = false;
@@ -77,7 +79,15 @@ export class LoginRegister implements OnChanges {
           }),
       });
     } else {
-      this.auth.register(this.form.value as RegisterRequest).subscribe({
+      // Cuerpo explícito: la confirmación no viaja a la API.
+      const v = this.form.getRawValue();
+      const body: RegisterRequest = {
+        email: v.email ?? '',
+        password: v.password ?? '',
+        fullName: v.fullname ?? '',
+        organizationName: v.organizationName ?? '',
+      };
+      this.auth.register(body).subscribe({
         next: () => this.router.navigate(['/dashboard']),
         error: (e) =>
           this.errorModal.open({
@@ -94,6 +104,7 @@ export class LoginRegister implements OnChanges {
       organizationName: '',
       email: '',
       password: '',
+      confirmPassword: '',
     });
 
     this.form.markAsPristine();
@@ -116,6 +127,14 @@ export class LoginRegister implements OnChanges {
     const password = this.form.get('password');
     password?.setValidators(this.isSignUp ? [Validators.required, strongPassword] : [Validators.required]);
     password?.updateValueAndValidity();
+
+    // Repetir la contraseña solo al crear la cuenta.
+    const confirm = this.form.get('confirmPassword');
+    confirm?.setValidators(this.isSignUp ? [Validators.required] : []);
+    if (!this.isSignUp) confirm?.reset('');
+    confirm?.updateValueAndValidity();
+    this.form.setValidators(this.isSignUp ? passwordsMatch('password', 'confirmPassword') : null);
+    this.form.updateValueAndValidity();
 
     for (const name of requiredFields) {
       const control = this.form.get(name);
