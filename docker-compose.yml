@@ -1,17 +1,20 @@
+# Los secretos NO van en este archivo: se leen de un .env junto a él (no versionado).
+# Copia .env.example a .env y rellénalo. Si falta una variable obligatoria, Compose se detiene con un error.
 services:
   db:
-    image: postgres:latest
+    image: postgres:18
     container_name: zezame-postgres
     environment:
-      POSTGRES_DB: zezame-db
-      POSTGRES_USER: zezame_user
-      POSTGRES_PASSWORD: very_secure_password
+      POSTGRES_DB: ${POSTGRES_DB:-zezame-db}
+      POSTGRES_USER: ${POSTGRES_USER:-zezame_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
     ports:
-      - "5432:5432"
+      # Solo accesible desde esta máquina, no desde la red.
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U zezame_user -d zezame-db"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -27,10 +30,10 @@ services:
       db:
         condition: service_healthy
     environment:
-      - ConnectionStrings__Default=Host=db;Port=5432;Database=zezame-db;Username=zezame_user;Password=very_secure_password
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-zezame-db};Username=${POSTGRES_USER:-zezame_user};Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
     networks:
       - zezame-network
-  
+
   backend:
     build:
       context: ./zezame-backend
@@ -42,11 +45,17 @@ services:
       migrator:
         condition: service_completed_successfully
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__Default=Host=db;Port=5432;Database=zezame-db;Username=zezame_user;Password=very_secure_password
-      - Jwt__Key=una_clave_larga_y_segura_para_firmar_los_tokens
-      - RESEND_APITOKEN=resend_api_token_aqui
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8080
+      FrontendUrl: ${FRONTEND_URL:-http://localhost:4200}
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-zezame-db};Username=${POSTGRES_USER:-zezame_user};Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      Jwt__Key: ${JWT_KEY:?Define JWT_KEY en .env (mínimo 32 caracteres aleatorios)}
+      RESEND_APITOKEN: ${RESEND_APITOKEN:?Define RESEND_APITOKEN en .env (obligatorio en Production)}
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
+      Stripe__Products__starter: ${STRIPE_PRODUCT_STARTER:-}
+      Stripe__Products__business: ${STRIPE_PRODUCT_BUSINESS:-}
+      Stripe__AutomaticTax: ${STRIPE_AUTOMATIC_TAX:-false}
     ports:
       - "7107:8080"
     networks:

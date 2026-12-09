@@ -3,6 +3,9 @@ using Zezame.Domain.Entities;
 namespace Zezame.Domain.Interfaces {
     public interface IUserRepository : IRepository<User> {
         Task<User?> GetByEmailAsync(string email);
+
+        /// <summary>Actualiza solo el contador de intentos fallidos y el bloqueo (sin tocar el resto del grafo).</summary>
+        Task SetLoginStateAsync(Guid userId, int failedAttempts, DateTime? lockoutEndsAt);
         Task<User?> GetByIdWithProjectsAsync(Guid id);
         Task<IEnumerable<User>> GetAllByOrganization(Guid orgId);
 

@@ -1,4 +1,4 @@
-﻿using Zezame.Domain.Base;
+using Zezame.Domain.Base;
 
 namespace Zezame.Domain.Entities {
     /// <summary>
@@ -26,6 +26,11 @@ namespace Zezame.Domain.Entities {
         // Email verificado. Hoy no bloquea el login (verificación "soft"); queda
         // registrado para el flujo de verificación y para endurecer más adelante.
         public bool EmailConfirmed { get; set; }
+
+        // Protección contra fuerza bruta por cuenta (además del límite por IP):
+        // tras varios intentos fallidos seguidos, el login queda bloqueado un tiempo.
+        public int FailedLoginAttempts { get; set; }
+        public DateTime? LockoutEndsAt { get; set; }
         public string? Timezone { get; set; }
         public string? Language { get; set; }
         // Organización a la que pertenece (null solo para Platform Admin).

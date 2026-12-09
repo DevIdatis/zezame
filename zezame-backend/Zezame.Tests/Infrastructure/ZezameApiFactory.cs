@@ -39,6 +39,7 @@ namespace Zezame.Tests.Infrastructure {
             Environment.SetEnvironmentVariable("Jwt__Key", JwtKey);
             Environment.SetEnvironmentVariable("Email__Provider", "Log");
             Environment.SetEnvironmentVariable("RateLimiting__AuthPermitLimit", "100000");
+            Environment.SetEnvironmentVariable("RateLimiting__ApiPermitLimit", "100000");
             Environment.SetEnvironmentVariable("FrontendUrl", "http://localhost:4200");
             // Pagos: pasarela falsa (sin red), con verificación de firma real de Stripe.
             Environment.SetEnvironmentVariable("Stripe__SecretKey", "sk_test_falsa");

@@ -17,7 +17,7 @@ namespace Zezame.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.4")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "uuid-ossp");
@@ -771,6 +771,10 @@ namespace Zezame.Infrastructure.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("emailconfirmed");
 
+                    b.Property<int>("FailedLoginAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failedloginattempts");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -794,6 +798,10 @@ namespace Zezame.Infrastructure.Migrations
                     b.Property<string>("Language")
                         .HasColumnType("text")
                         .HasColumnName("language");
+
+                    b.Property<DateTime?>("LockoutEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lockoutendsat");
 
                     b.Property<Guid?>("OrganizationId")
                         .HasColumnType("uuid")

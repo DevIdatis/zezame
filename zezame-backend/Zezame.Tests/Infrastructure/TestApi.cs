@@ -94,7 +94,7 @@ namespace Zezame.Tests.Infrastructure {
         public async Task<Session> ToSessionAsync(HttpResponseMessage res, string email) {
             var body = await res.Content.ReadFromJsonAsync<JsonElement>(Json);
             var token = body.GetProperty("token").GetString()!;
-            var refresh = body.GetProperty("refreshToken").GetString()!;
+            var refresh = RefreshCookie(res) ?? throw new InvalidOperationException("La respuesta no trae la cookie del refresh token");
             var claims = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token).Claims.ToList();
             var client = factory.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -103,6 +103,19 @@ namespace Zezame.Tests.Infrastructure {
                 Guid.Parse(claims.First(c => c.Type == "org_id").Value),
                 email, token, refresh);
         }
+
+        /// <summary>Valor de la cookie del refresh token en la respuesta (null si no viene o se borra).</summary>
+        public static string? RefreshCookie(HttpResponseMessage res) {
+            var header = SetCookieHeader(res);
+            if (header is null) return null;
+            var value = header.Split(';')[0][(Zezame.Api.Security.RefreshTokenCookie.Name.Length + 1)..];
+            return string.IsNullOrEmpty(value) ? null : Uri.UnescapeDataString(value);
+        }
+
+        public static string? SetCookieHeader(HttpResponseMessage res)
+            => res.Headers.TryGetValues("Set-Cookie", out var values)
+                ? values.FirstOrDefault(v => v.StartsWith(Zezame.Api.Security.RefreshTokenCookie.Name + "="))
+                : null;
 
         public static async Task EnsureOk(HttpResponseMessage res) {
             if (!res.IsSuccessStatusCode)

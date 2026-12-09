@@ -22,7 +22,7 @@ de la interfaz de React a Angular, ya cerrada.
 | 7 | Suscripciones | ✅ Completada | Ver §Fase 7. 10 tests de integración. |
 | 8 | Stripe | ✅ Completada | Ver §Fase 8. 11 tests de integración y 4 de mapeo (62 en total). Verificada de extremo a extremo con la cuenta de pruebas. |
 | 9 | Administración de plataforma | ✅ Completada | Ver §Fase 9. 8 tests de integración (70 en total) y 4 de Angular. Verificada en el navegador. |
-| 10 | Seguridad | 🟡 Parcial | Ver "Pendientes conocidos". |
+| 10 | Seguridad | ✅ Completada | Ver §Fase 10. 8 tests de integración (78 en total) y 3 de Angular. Verificada con la API real y en el navegador. |
 | 11 | Production readiness | ⏳ Pendiente | |
 
 ## Fase 6: invitaciones (criterios de aceptación)
@@ -125,13 +125,41 @@ Las descripciones de los productos de pruebas se alinearon con el catálogo el 2
 - **Fuera de alcance, a propósito:** suplantar a usuarios y borrar organizaciones. Ambas son irreversibles o
   delicadas y necesitan una decisión de negocio.
 
+## Fase 10: seguridad (criterios de aceptación)
+
+- **Dependencias:** sin paquetes vulnerables en el backend (`dotnet list package --vulnerable`) ni en las
+  dependencias de producción del frontend (`npm audit --omit=dev`). Se actualizaron EF Core, JwtBearer y
+  Mvc.Testing a 8.0.34 y Angular a 20.3.x.
+- **Secretos:** `docker-compose.yml` ya no contiene secretos. Se leen de un `.env` no versionado
+  (plantilla en `.env.example`), y Compose se detiene si falta uno obligatorio. PostgreSQL solo escucha en
+  `127.0.0.1`. Se corrigió `.gitignore`: los comentarios al final de línea anulaban varias reglas, `*.env`
+  entre ellas.
+- **Sesión:** el refresh token va en una cookie `zezame_rt` HttpOnly, Secure, `Path=/api/auth` y
+  `SameSite=Strict` (configurable con `Auth:RefreshCookieSameSite`; en desarrollo `None`, ver
+  ARCHITECTURE). Ya no aparece en ningún cuerpo de respuesta. El access token vive solo en memoria del
+  navegador: nada de la sesión queda en `localStorage`. Las sesiones antiguas se migran solas a la cookie
+  al cargar la app.
+- **CSRF:** las peticiones que usan la cookie (`refresh`, `logout`) exigen la cabecera
+  `X-Requested-With: XMLHttpRequest`; sin ella, 403.
+- **Fuerza bruta:** además del límite por IP en `/api/auth`, cada cuenta se bloquea 15 min tras 5 fallos
+  seguidos (`Auth:MaxFailedLogins`, `Auth:LockoutMinutes`) y responde 429. Restablecer la contraseña la
+  desbloquea. Un email inexistente tarda lo mismo y recibe el mismo mensaje que una contraseña errónea.
+  Migración `LoginLockout` (solo añade dos columnas).
+- **Límites:** límite general de 300 peticiones por minuto por usuario, o por IP si es anónimo
+  (`RateLimiting:ApiPermitLimit`), con `Retry-After`. Los webhooks de Stripe quedan fuera. Cuerpos de
+  petición de 1 MB como máximo (413).
+- **Cabeceras:** `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
+  `Permissions-Policy`, CSP `default-src 'none'` y `Cache-Control: no-store` en `/api`. HSTS fuera de
+  desarrollo y sin cabecera `Server`.
+
 ## Pendientes conocidos (priorizados)
 
 | Prioridad | Tema | Fase |
 |---|---|---|
-| ALTA | `docker-compose.yml` tiene secretos en claro (contraseña de la BD, clave JWT). Pasarlos a `.env` y **rotarlos**, porque ya están en el historial de git. | 10/11 |
-| MEDIA | Access y refresh tokens en `localStorage`: valorar mover el refresh token a una cookie httpOnly. | 10 |
+| ALTA | **Rotar** la contraseña de PostgreSQL y la clave JWT que estuvieron en `docker-compose.yml`: siguen en el historial de git. | 11 |
+| MEDIA | Vulnerabilidades solo de desarrollo en el frontend (15 moderadas y 1 alta, `tar` vía Angular CLI y Karma). Requieren Angular CLI 21+ y sustituir Karma. | 11 |
+| MEDIA | `AllowedHosts` y cabeceras reenviadas (`X-Forwarded-*`) detrás del proxy: sin ellas, el límite por IP vería la IP del proxy. | 11 |
 | MEDIA | `environment.prod.ts` apunta a `localhost`. | 11 |
 | MEDIA | `GetAllWithStatsAsync` carga en memoria todas las entradas de tiempo de cada proyecto. | 11 |
-| BAJA | Hay binarios `.vs/` del Migrator versionados y un `obj/` en la raíz. | 11 |
+| BAJA | Hay binarios `.vs/` del Migrator y un `obj/` en la raíz que siguen versionados (ya ignorados): quitarlos del índice con `git rm --cached`. | 11 |
 | BAJA | Los specs de Angular son los generados por defecto. | 11 |

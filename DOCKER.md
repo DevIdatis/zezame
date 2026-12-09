@@ -5,6 +5,9 @@ Stack: **Angular 20 (SSR)** + **.NET 8 API** + **PostgreSQL 18** + **Migrator**.
 
 > Todos los comandos se ejecutan desde la **raíz del proyecto**, donde está el `docker-compose.yml`.
 
+> **Antes de la primera vez:** copia `.env.example` a `.env` y rellena `POSTGRES_PASSWORD`, `JWT_KEY` y
+> `RESEND_APITOKEN`. Sin ellas, Compose se detiene con un mensaje que dice cuál falta.
+
 ---
 
 ## 1. Levantar el stack
@@ -141,7 +144,7 @@ docker compose exec backend sh
 docker compose exec db sh
 
 # Conectarse a PostgreSQL desde dentro del contenedor
-docker compose exec db psql -U zezame_user -d zezame_db
+docker compose exec db psql -U zezame_user -d zezame-db
 ```
 
 ### `docker compose run --rm <servicio>`
@@ -267,8 +270,10 @@ docker compose run --rm migrator
 - **Backend**: escucha en HTTP (`http://+:8080`) dentro del contenedor, mapeado
   al `7107` del host. No uses `https://localhost:7107` desde el frontend, usa
   `http://localhost:7107`.
-- **Secretos**: las variables `POSTGRES_PASSWORD`, `JWT_KEY` y `RESEND_APITOKEN`
-  se leen del archivo `.env` en la raíz. **No subas `.env` al repositorio.**
+- **Secretos**: `POSTGRES_PASSWORD`, `JWT_KEY` y `RESEND_APITOKEN` son obligatorias y se leen del
+  archivo `.env` en la raíz (plantilla: `.env.example`). Las de Stripe son opcionales.
+  `.env` está en `.gitignore`: **no lo subas al repositorio.**
+- **PostgreSQL** solo escucha en `127.0.0.1:5432`: no es accesible desde otras máquinas de la red.
 
 ---
 
@@ -285,5 +290,5 @@ docker compose run --rm migrator
 | Ver estado (incl. terminados) | `docker compose ps -a` |
 | Ejecutar migrator | `docker compose run --rm migrator` |
 | Ver env de un contenedor | `docker compose exec backend env` |
-| Entrar a PostgreSQL | `docker compose exec db psql -U zezame_user -d zezame_db` |
+| Entrar a PostgreSQL | `docker compose exec db psql -U zezame_user -d zezame-db` |
 | Ver compose resuelto | `docker compose config` |

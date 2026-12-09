@@ -15,7 +15,7 @@ describe('platform guards', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [...testProviders, { provide: AuthService, useValue: { currentUser$: user$ } }],
+      providers: [...testProviders, { provide: AuthService, useValue: { resolvedUser$: user$ } }],
     });
   });
 

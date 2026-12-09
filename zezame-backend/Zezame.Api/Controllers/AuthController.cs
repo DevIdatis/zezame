@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
+using Zezame.Api.Exceptions;
+using Zezame.Api.Security;
 using Zezame.Api.Models.DTOs;
 using Zezame.Api.Services;
 using static Zezame.Api.Models.AuthDtos;
@@ -12,27 +15,57 @@ namespace Zezame.Api.Controllers {
     public class AuthController : ControllerBase {
         private readonly AuthService _auth;
         private readonly InvitationService _invitations;
+        private readonly IConfiguration _cfg;
 
-        public AuthController(AuthService auth, InvitationService invitations) {
+        public AuthController(AuthService auth, InvitationService invitations, IConfiguration cfg) {
             _auth = auth;
             _invitations = invitations;
+            _cfg = cfg;
+        }
+
+        /// <summary>Pone el refresh token en la cookie HttpOnly y lo quita del cuerpo.</summary>
+        private ActionResult<TokenDto> Session(TokenDto tokens) {
+            RefreshTokenCookie.Set(Response, _cfg, tokens.RefreshToken!);
+            return Ok(tokens with { RefreshToken = null });
+        }
+
+        /// <summary>Token de la cookie (con la cabecera anti-CSRF) o, para clientes sin navegador, del cuerpo.</summary>
+        private string? IncomingRefreshToken(RefreshRequest? dto) {
+            var fromCookie = RefreshTokenCookie.Read(Request);
+            if (fromCookie is not null) {
+                if (!RefreshTokenCookie.HasCsrfHeader(Request))
+                    throw new ForbiddenException("Petición no permitida.");
+                return fromCookie;
+            }
+            return dto?.RefreshToken;
         }
 
         [HttpPost("register")]
         public async Task<ActionResult<TokenDto>> Register(RegisterDto dto)
-            => Ok(await _auth.RegisterAsync(dto));
+            => Session(await _auth.RegisterAsync(dto));
 
         [HttpPost("login")]
         public async Task<ActionResult<TokenDto>> Login(LoginDto dto)
-            => Ok(await _auth.LoginAsync(dto));
+            => Session(await _auth.LoginAsync(dto));
 
         [HttpPost("refresh")]
-        public async Task<ActionResult<TokenDto>> Refresh(RefreshRequest dto)
-            => Ok(await _auth.RefreshAsync(dto.RefreshToken));
+        public async Task<ActionResult<TokenDto>> Refresh(
+            [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RefreshRequest? dto) {
+            try {
+                return Session(await _auth.RefreshAsync(IncomingRefreshToken(dto) ?? ""));
+            } catch (UnauthorizedAccessException) {
+                // Token inválido, caducado o reutilizado: se borra la cookie para no reintentarlo.
+                RefreshTokenCookie.Clear(Response, _cfg);
+                throw;
+            }
+        }
 
         [HttpPost("logout")]
-        public async Task<IActionResult> Logout(RefreshRequest dto) {
-            await _auth.LogoutAsync(dto.RefreshToken);
+        public async Task<IActionResult> Logout(
+            [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RefreshRequest? dto) {
+            var token = IncomingRefreshToken(dto);
+            if (token is not null) await _auth.LogoutAsync(token);
+            RefreshTokenCookie.Clear(Response, _cfg);
             return NoContent();
         }
 
@@ -69,7 +102,7 @@ namespace Zezame.Api.Controllers {
         // Anónimo: la persona invitada crea su cuenta en la organización y queda logueada.
         [HttpPost("accept-invitation")]
         public async Task<ActionResult<TokenDto>> AcceptInvitation(AcceptInvitationDto dto)
-            => Ok(await _invitations.AcceptAsync(dto));
+            => Session(await _invitations.AcceptAsync(dto));
 
         [Authorize]
         [HttpPost("change-password")]

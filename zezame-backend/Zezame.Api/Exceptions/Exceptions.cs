@@ -24,6 +24,11 @@ namespace Zezame.Api.Exceptions {
         public ServiceUnavailableException(string message) : base(message) { }
     }
 
+    /// <summary>429: demasiados intentos (p. ej. cuenta bloqueada temporalmente).</summary>
+    public class TooManyRequestsException : Exception {
+        public TooManyRequestsException(string message) : base(message) { }
+    }
+
     public class ConflictException : Exception {
         public ConflictException(string message) : base(message) { }
     }

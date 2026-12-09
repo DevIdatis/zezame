@@ -1,24 +1,13 @@
 import { inject, PLATFORM_ID } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthService } from './services/auth.service';
-import { map, first, take, tap, filter } from 'rxjs';
 import { isPlatformBrowser } from '@angular/common';
+import { map } from 'rxjs';
+import { AuthService } from './services/auth.service';
 
-// En auth.guard.ts
-export const authGuard: CanActivateFn = (route, state) => {
-  const auth = inject(AuthService);
-  const router = inject(Router);
-  const platformId = inject(PLATFORM_ID);
-  const isBrowser = isPlatformBrowser(platformId);
-
+/** Exige sesión. Espera a que se recupere la sesión de la cookie antes de decidir. */
+export const authGuard: CanActivateFn = () => {
   // En SSR permitimos la navegación; la validación real la hace el cliente.
-  if (!isBrowser) {
-    return true;
-  }
-
-  return auth.isLoggedIn$.pipe(
-    filter((isLoggedIn) => isLoggedIn !== undefined),
-    first(),
-    map((isLoggedIn) => (isLoggedIn ? true : router.createUrlTree(['/main']))),
-  );
+  if (!isPlatformBrowser(inject(PLATFORM_ID))) return true;
+  const router = inject(Router);
+  return inject(AuthService).resolvedUser$.pipe(map((u) => (u ? true : router.createUrlTree(['/main']))));
 };

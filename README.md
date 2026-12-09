@@ -92,7 +92,8 @@ Por encima de las organizaciones está el **administrador de plataforma** (`IsPl
 Desde el panel `/platform` ve todas las organizaciones, las suspende o reactiva y asigna planes sin cobro, y
 cada acción queda auditada.
 
-- Access token JWT de 15 min con refresh token rotatorio de 7 días. El rol, el estado y la organización
+- Access token JWT de 15 min, solo en memoria, y refresh token rotatorio de 7 días en una cookie HttpOnly.
+  Bloqueo de cuenta tras 5 intentos fallidos, límites de peticiones y cabeceras de seguridad. El rol, el estado y la organización
   se leen de la base de datos **en cada petición**: desactivar a alguien o cambiar su rol surte efecto al instante.
 - Aislamiento multi-tenant con *query filters* de EF Core y validación de pertenencia en cada escritura.
 - Detalle completo en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Estado de las fases en

@@ -1,6 +1,15 @@
 # =========================================
 #  GLOBAL
 # =========================================
+# Secretos locales (usa .env.example como plantilla)
+.env
+.env.*
+*.env
+!.env.example
+# Caché de Visual Studio y salidas de compilación en la raíz
+.vs/
+**/.vs/
+/obj/
 .DS_Store
 Thumbs.db
 *.log
@@ -13,17 +22,17 @@ Thumbs.db
 # =========================================
 #  ANGULAR (frontend)
 # =========================================
-frontend/node_modules/
-frontend/dist/
-frontend/.angular/
-frontend/.vscode/
-frontend/.idea/
-frontend/npm-debug.log*
-frontend/yarn-error.log*
-frontend/package-lock.json      # opcional, quítalo si lo quieres versionado
-frontend/.eslintcache
-frontend/coverage/
-frontend/.husky/_
+zezame-frontend/node_modules/
+zezame-frontend/dist/
+zezame-frontend/.angular/
+zezame-frontend/.vscode/
+zezame-frontend/.idea/
+zezame-frontend/npm-debug.log*
+zezame-frontend/yarn-error.log*
+# package-lock.json se versiona a propósito (instalaciones reproducibles).
+zezame-frontend/.eslintcache
+zezame-frontend/coverage/
+zezame-frontend/.husky/_
 
 # =========================================
 #  .NET 8 (backend)
@@ -37,7 +46,8 @@ zezame-backend/**/*.dbmdl
 zezame-backend/**/*.jfm
 zezame-backend/**/*.pfx
 zezame-backend/**/*.publishsettings
-zezame-backend/aspnetcore-https/        # certs locales VS
+# certs locales VS
+zezame-backend/aspnetcore-https/
 zezame-backend/.vs/
 zezame-backend/.idea/
 zezame-backend/TestResults/
@@ -49,15 +59,14 @@ zezame-backend/*.log
 # =========================================
 db/*.bak
 db/*.sql~
-db/data/          # si montas volúmenes locales durante desarrollo
+# si montas volúmenes locales durante desarrollo
+db/data/
 db/backups/
 
 # =========================================
 #  DOCKER
 # =========================================
 .docker/
-*.env               # nunca subas .env con secrets
-!.env.example       # sí subir plantilla
 
 # =========================================
 #  IDE

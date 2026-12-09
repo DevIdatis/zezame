@@ -23,6 +23,19 @@ por campo.
   únicamente para la interfaz.
 - **Refresh token** opaco de 7 días. Solo se guarda su hash. Rota en cada uso y, si se reutiliza un token
   ya revocado, se revocan todas las sesiones del usuario.
+- **Dónde viaja cada token:** el refresh token va en la cookie `zezame_rt` (HttpOnly, Secure,
+  `Path=/api/auth`), nunca en el cuerpo de la respuesta, así que un XSS no puede robarlo. El access token se
+  guarda solo en memoria: al recargar la página, Angular pide uno nuevo con la cookie (`AuthService.restoreSession`)
+  y los guards esperan a esa respuesta (`resolvedUser$`). Los clientes sin navegador pueden seguir mandando el
+  refresh token en el cuerpo.
+- **CSRF:** `refresh` y `logout` con cookie exigen `X-Requested-With: XMLHttpRequest`. Un formulario de otro
+  sitio no puede añadir esa cabecera, y CORS solo deja enviarla al frontend configurado.
+- **SameSite** (`Auth:RefreshCookieSameSite`): `Strict` por defecto, con frontend y API en HTTPS bajo el mismo
+  dominio (p. ej. `app.` y `api.`). En desarrollo es `None`: `http://localhost:4200` y
+  `https://localhost:7107` son sitios distintos para el navegador y la cookie no viajaría. Si en producción
+  van en dominios distintos, hay que usar `None` también, y la protección CSRF recae en la cabecera.
+- **Bloqueo por cuenta:** 5 fallos seguidos bloquean el login 15 min (429). Un acierto pone el contador a cero
+  y restablecer la contraseña desbloquea.
 - **`TenantResolutionMiddleware`** (después de la autenticación y **antes** de la autorización) lee de la BD,
   por clave primaria, el usuario de cada petición autenticada:
   - si el usuario no existe o está desactivado, o su organización está desactivada → **401**;

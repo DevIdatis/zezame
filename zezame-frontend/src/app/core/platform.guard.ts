@@ -1,7 +1,7 @@
 import { inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { CanActivateFn, Router } from '@angular/router';
-import { filter, first, map } from 'rxjs';
+import { map } from 'rxjs';
 import { AuthService } from './services/auth.service';
 
 /**
@@ -11,9 +11,7 @@ import { AuthService } from './services/auth.service';
 export const platformAdminGuard: CanActivateFn = () => {
   if (!isPlatformBrowser(inject(PLATFORM_ID))) return true;
   const router = inject(Router);
-  return inject(AuthService).currentUser$.pipe(
-    filter((u) => u !== undefined),
-    first(),
+  return inject(AuthService).resolvedUser$.pipe(
     map((u) => (u?.isPlatformAdmin ? true : router.createUrlTree(u ? ['/dashboard'] : ['/main']))),
   );
 };
@@ -22,9 +20,7 @@ export const platformAdminGuard: CanActivateFn = () => {
 export const organizationMemberGuard: CanActivateFn = () => {
   if (!isPlatformBrowser(inject(PLATFORM_ID))) return true;
   const router = inject(Router);
-  return inject(AuthService).currentUser$.pipe(
-    filter((u) => u !== undefined),
-    first(),
+  return inject(AuthService).resolvedUser$.pipe(
     map((u) => (u?.isPlatformAdmin && !u.organizationId ? router.createUrlTree(['/platform']) : true)),
   );
 };

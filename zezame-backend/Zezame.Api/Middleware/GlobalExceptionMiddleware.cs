@@ -22,6 +22,9 @@ namespace Zezame.Api.Middleware {
                 ForbiddenException => (int)HttpStatusCode.Forbidden,
                 NotFoundException => (int)HttpStatusCode.NotFound,
                 ConflictException => (int)HttpStatusCode.Conflict,
+                // Errores de protocolo de Kestrel (p. ej. cuerpo demasiado grande → 413).
+                Microsoft.AspNetCore.Http.BadHttpRequestException bad => bad.StatusCode,
+                TooManyRequestsException => (int)HttpStatusCode.TooManyRequests,
                 ServiceUnavailableException => (int)HttpStatusCode.ServiceUnavailable,
                 KeyNotFoundException => (int)HttpStatusCode.NotFound,
                 InvalidOperationException => (int)HttpStatusCode.BadRequest,
@@ -44,7 +47,11 @@ namespace Zezame.Api.Middleware {
                 _logger.LogWarning(
                     "Petición rechazada ({TraceId}) {StatusCode} en {Method} {Path}: {Message}",
                     traceId, statusCode, context.Request.Method, context.Request.Path, exception.Message);
-                clientMessage = exception.Message;
+                clientMessage = exception switch {
+                    Microsoft.AspNetCore.Http.BadHttpRequestException { StatusCode: 413 } => "La petición es demasiado grande.",
+                    Microsoft.AspNetCore.Http.BadHttpRequestException => "Petición no válida.",
+                    _ => exception.Message
+                };
             }
 
             context.Response.ContentType = "application/json";

@@ -1,12 +1,38 @@
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { BehaviorSubject, catchError, finalize, map, Observable, of, shareReplay, tap } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
+import {
+  BehaviorSubject,
+  catchError,
+  filter,
+  finalize,
+  map,
+  Observable,
+  of,
+  shareReplay,
+  switchMap,
+  take,
+  tap,
+} from 'rxjs';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { LoginRequest, RegisterRequest, TokenResponse, User } from '../models';
 import { isPlatformBrowser } from '@angular/common';
 import { OrganizationRole } from '../enum/organization-role.enum';
 
+/** Cabecera anti-CSRF que la API exige cuando el refresh token llega en la cookie. */
+const CSRF_HEADERS = new HttpHeaders({ 'X-Requested-With': 'XMLHttpRequest' });
+/** Claves de versiones anteriores, que guardaban los tokens en localStorage. */
+const LEGACY_KEYS = ['token', 'expires', 'refreshToken'];
+
+/**
+ * Sesión del usuario.
+ *
+ * - El access token (15 min) vive solo en memoria: no se guarda en localStorage.
+ * - El refresh token está en una cookie HttpOnly que pone la API: JavaScript no puede leerlo,
+ *   así que un XSS no puede robar la sesión. Al cargar la página se pide un access token
+ *   nuevo con esa cookie (restoreSession).
+ * - `ready$` indica que ya se sabe si hay sesión; los guards esperan a esa señal.
+ */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -15,9 +41,19 @@ export class AuthService {
   private platformId = inject(PLATFORM_ID);
   private isBrowser = isPlatformBrowser(this.platformId);
 
+  private accessToken: string | null = null;
+
   private user$ = new BehaviorSubject<User | null>(null);
   public currentUser$ = this.user$.asObservable();
-  private initialized$ = new BehaviorSubject<boolean>(false);
+  private ready = new BehaviorSubject<boolean>(false);
+  public readonly ready$ = this.ready.asObservable();
+
+  /** Usuario una vez resuelta la sesión inicial (para guards). */
+  public readonly resolvedUser$: Observable<User | null> = this.ready.pipe(
+    filter((r) => r),
+    take(1),
+    switchMap(() => this.user$.pipe(take(1))),
+  );
 
   public isLoggedIn$ = this.user$.pipe(map((user) => !!user));
 
@@ -28,69 +64,70 @@ export class AuthService {
   private refreshInFlight: Observable<string | null> | null = null;
 
   constructor() {
-    this.autoLogin();
+    this.restoreSession();
   }
 
   login(body: LoginRequest): Observable<TokenResponse> {
     this.loading$.next(true);
-    return this.http.post<TokenResponse>(`${this.api}/auth/login`, body).pipe(
-      tap((res) => this.handleAuth(res)),
-      tap({ finalize: () => this.loading$.next(false) }),
-    );
+    return this.http
+      .post<TokenResponse>(`${this.api}/auth/login`, body, { withCredentials: true })
+      .pipe(
+        tap((res) => this.handleAuth(res)),
+        tap({ finalize: () => this.loading$.next(false) }),
+      );
   }
 
   register(body: RegisterRequest): Observable<TokenResponse> {
     this.loading$.next(true);
-    return this.http.post<TokenResponse>(`${this.api}/auth/register`, body).pipe(
-      tap((res) => this.handleAuth(res)),
-      tap({ finalize: () => this.loading$.next(false) }),
-    );
+    return this.http
+      .post<TokenResponse>(`${this.api}/auth/register`, body, { withCredentials: true })
+      .pipe(
+        tap((res) => this.handleAuth(res)),
+        tap({ finalize: () => this.loading$.next(false) }),
+      );
   }
 
-  /** Cierre iniciado por el usuario: revoca el refresh token en el backend. */
+  /** Cierre iniciado por el usuario: revoca el refresh token y borra la cookie en el backend. */
   logout(): void {
-    const rt = this.getRefreshToken();
-    if (this.isBrowser && rt) {
-      this.http.post(`${this.api}/auth/logout`, { refreshToken: rt }).subscribe({
-        next: () => {},
-        error: () => {},
-      });
+    if (this.isBrowser) {
+      this.http
+        .post(`${this.api}/auth/logout`, null, { withCredentials: true, headers: CSRF_HEADERS })
+        .subscribe({ next: () => {}, error: () => {} });
     }
     this.forceLogout();
   }
 
-  /** Cierre local (sesión caducada o refresco fallido): limpia y redirige sin llamar al backend. */
+  /** Cierre local (sesión caducada o refresco fallido): limpia y redirige. */
   forceLogout(): void {
     this.clearSession();
     this.router.navigate(['/main']);
   }
 
   private clearSession(): void {
-    if (this.isBrowser) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('expires');
-      localStorage.removeItem('refreshToken');
-    }
+    this.accessToken = null;
     this.user$.next(null);
   }
 
   /**
-   * Renueva el access token con el refresh token. Comparte una única llamada en
-   * curso entre peticiones concurrentes para no refrescar en paralelo.
-   * Devuelve el nuevo access token, o null si no se pudo renovar.
+   * Renueva el access token con la cookie del refresh token. Comparte una única llamada
+   * en curso entre peticiones concurrentes. Devuelve el nuevo access token o null.
    */
-  refreshAccessToken(): Observable<string | null> {
+  refreshAccessToken(legacyRefreshToken?: string): Observable<string | null> {
+    if (!this.isBrowser) return of(null);
     if (this.refreshInFlight) return this.refreshInFlight;
 
-    const rt = this.getRefreshToken();
-    if (!this.isBrowser || !rt) return of(null);
-
+    // Solo para migrar sesiones antiguas: el token del localStorage va una vez en el cuerpo
+    // y la API responde poniéndolo en la cookie.
+    const body = legacyRefreshToken ? { refreshToken: legacyRefreshToken } : null;
     this.refreshInFlight = this.http
-      .post<TokenResponse>(`${this.api}/auth/refresh`, { refreshToken: rt })
+      .post<TokenResponse>(`${this.api}/auth/refresh`, body, { withCredentials: true, headers: CSRF_HEADERS })
       .pipe(
         tap((res) => this.handleAuth(res)),
         map((res) => res.token as string | null),
-        catchError(() => of(null)),
+        catchError(() => {
+          this.clearSession();
+          return of(null);
+        }),
         finalize(() => (this.refreshInFlight = null)),
         shareReplay(1),
       );
@@ -99,17 +136,13 @@ export class AuthService {
   }
 
   private handleAuth(res: TokenResponse): void {
-    if (this.isBrowser) {
-      localStorage.setItem('token', res.token);
-      localStorage.setItem('expires', res.expires);
-      if (res.refreshToken) localStorage.setItem('refreshToken', res.refreshToken);
-    }
+    this.accessToken = res.token;
     this.setUserFromToken(res.token);
   }
 
   private setUserFromToken(token: string): void {
     try {
-      const payload = JSON.parse(atob(token.split('.')[1])) as any;
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as any;
       this.user$.next({
         id: payload.sub || payload.nameidentifier,
         email: payload.email,
@@ -124,36 +157,23 @@ export class AuthService {
     }
   }
 
-  autoLogin(): void {
+  /** Recupera la sesión al cargar la app usando la cookie (o migrando una sesión antigua). */
+  private restoreSession(): void {
     if (!this.isBrowser) {
-      // En SSR inicializamos sin usuario; la validación real la hace el cliente.
-      this.user$.next(null);
-      this.initialized$.next(true);
+      // En SSR no hay sesión; la validación real la hace el cliente.
+      this.ready.next(true);
       return;
     }
-
-    const token = localStorage.getItem('token');
-    const exp = localStorage.getItem('expires');
-
-    if (!token) {
-      this.user$.next(null);
-    } else if (!exp || new Date() >= new Date(exp)) {
-      // Access token caducado: mantenemos la sesión en memoria; la primera
-      // petición protegida disparará el refresco (interceptor 401).
-      this.setUserFromToken(token);
-    } else {
-      this.setUserFromToken(token);
-    }
-
-    this.initialized$.next(true);
+    const legacy = localStorage.getItem('refreshToken') ?? undefined;
+    LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
+    // Aplazado: la petición pasa por los interceptores, que inyectan este mismo servicio.
+    // Desde el constructor sería una dependencia circular (NG0200) y la sesión se perdería.
+    queueMicrotask(() => this.refreshAccessToken(legacy).subscribe(() => this.ready.next(true)));
   }
 
+  /** Access token actual (solo en memoria). */
   getToken(): string | null {
-    return this.isBrowser ? localStorage.getItem('token') : null;
-  }
-
-  getRefreshToken(): string | null {
-    return this.isBrowser ? localStorage.getItem('refreshToken') : null;
+    return this.accessToken;
   }
 
   verifyEmail(token: string): Observable<unknown> {
@@ -168,10 +188,14 @@ export class AuthService {
     return this.http.post(`${this.api}/auth/reset-password`, { token, newPassword });
   }
 
-  // La persona invitada crea su cuenta y queda logueada (recibe el par de tokens).
+  // La persona invitada crea su cuenta y queda logueada (la API pone la cookie de sesión).
   acceptInvitation(token: string, fullName: string, password: string): Observable<TokenResponse> {
     return this.http
-      .post<TokenResponse>(`${this.api}/auth/accept-invitation`, { token, fullName, password })
+      .post<TokenResponse>(
+        `${this.api}/auth/accept-invitation`,
+        { token, fullName, password },
+        { withCredentials: true },
+      )
       .pipe(tap((res) => this.handleAuth(res)));
   }
 

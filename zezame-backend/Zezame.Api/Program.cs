@@ -19,6 +19,13 @@ using Zezame.Infrastructure.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Sin cabecera "Server" (no anuncia la tecnología) y cuerpos de petición limitados a 1 MB:
+// la API solo recibe JSON pequeño (los webhooks de Stripe incluidos).
+builder.WebHost.ConfigureKestrel(o => {
+    o.AddServerHeader = false;
+    o.Limits.MaxRequestBodySize = builder.Configuration.GetValue("Limits:MaxRequestBodyBytes", 1_048_576L);
+});
+
 var frontendUrl = builder.Configuration["FrontendUrl"] ?? "http://localhost:4200";
 
 var jwtKey = builder.Configuration["Jwt:Key"]
@@ -106,9 +113,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 return Task.CompletedTask;
             },
             OnChallenge = context => {
+                // Cada petición anónima a un endpoint protegido pasa por aquí: nivel Debug.
                 var logger = context.HttpContext.RequestServices
                     .GetRequiredService<ILogger<Program>>();
-                logger.LogWarning(
+                logger.LogDebug(
                     "JWT CHALLENGE: error={Error} desc={Description}",
                     context.Error, context.ErrorDescription);
                 return Task.CompletedTask;
@@ -136,6 +144,30 @@ builder.Services.AddAuthorization(options => {
 // para mitigar fuerza bruta y abuso. Política "auth" aplicada en AuthController.
 builder.Services.AddRateLimiter(options => {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, ct) => {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            context.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString();
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(new {
+            statusCode = 429,
+            message = "Demasiadas peticiones. Espera un momento y vuelve a intentarlo.",
+            traceId = context.HttpContext.TraceIdentifier
+        }), ct);
+    };
+    // Límite general por usuario autenticado (o por IP si es anónimo) para frenar abusos y
+    // scraping. Los webhooks de Stripe quedan fuera: llegan en ráfagas y van firmados.
+    var apiPermitLimit = builder.Configuration.GetValue("RateLimiting:ApiPermitLimit", 300);
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => {
+        if (ctx.Request.Path.StartsWithSegments("/api/billing/webhook"))
+            return RateLimitPartition.GetNoLimiter("webhook");
+        var userId = ctx.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var key = userId is not null ? "u:" + userId : "ip:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions {
+            PermitLimit = apiPermitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    });
     options.AddPolicy("auth", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -215,6 +247,7 @@ var app = builder.Build();
 
 // El middleware de excepciones va primero para envolver toda la tubería.
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseMiddleware<Zezame.Api.Security.SecurityHeadersMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -222,6 +255,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
 app.UseHttpsRedirection();
 app.UseCors("CorsPolicy");
 

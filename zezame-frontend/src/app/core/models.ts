@@ -13,7 +13,8 @@ export interface RegisterRequest {
 export interface TokenResponse {
   token: string;
   expires: string;
-  refreshToken?: string;
+  /** Ya no llega en el cuerpo: la API lo pone en una cookie HttpOnly. */
+  refreshToken?: string | null;
 }
 export interface User {
   id: string;

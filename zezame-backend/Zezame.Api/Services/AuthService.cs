@@ -1,3 +1,4 @@
+using Zezame.Api.Exceptions;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -84,14 +85,44 @@ namespace Zezame.Api.Services {
             return await IssueTokensAsync(user);
         }
 
+        // Hash con el mismo coste que los reales: si el email no existe se verifica contra
+        // él igualmente, para que el tiempo de respuesta no revele qué emails tienen cuenta.
+        private static readonly string DummyPasswordHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"));
+
+        private int MaxFailedLogins => _cfg.GetValue("Auth:MaxFailedLogins", 5);
+        private TimeSpan LockoutDuration => TimeSpan.FromMinutes(_cfg.GetValue("Auth:LockoutMinutes", 15));
+
         public async Task<TokenDto> LoginAsync(LoginDto dto) {
             var email = dto.Email.ToLower();
             var user = await _users.GetByEmailAsync(email);
 
-            if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+            if (user is null) {
+                BCrypt.Net.BCrypt.Verify(dto.Password, DummyPasswordHash);
                 throw new UnauthorizedAccessException("Credenciales inválidas");
+            }
+
+            var now = DateTime.UtcNow;
+            if (user.LockoutEndsAt is DateTime until && until > now) {
+                var minutes = (int)Math.Ceiling((until - now).TotalMinutes);
+                throw new TooManyRequestsException(
+                    $"Demasiados intentos fallidos. Vuelve a intentarlo en {minutes} min o restablece tu contraseña.");
+            }
+
+            if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash)) {
+                user.FailedLoginAttempts++;
+                if (user.FailedLoginAttempts >= MaxFailedLogins) {
+                    user.LockoutEndsAt = now.Add(LockoutDuration);
+                    user.FailedLoginAttempts = 0;
+                    _logger.LogWarning("Cuenta {UserId} bloqueada {Minutes} min por intentos fallidos de login",
+                        user.Id, LockoutDuration.TotalMinutes);
+                }
+                await _users.SetLoginStateAsync(user.Id, user.FailedLoginAttempts, user.LockoutEndsAt);
+                throw new UnauthorizedAccessException("Credenciales inválidas");
+            }
 
             await EnsureActiveAsync(user);
+            if (user.FailedLoginAttempts > 0 || user.LockoutEndsAt is not null)
+                await _users.SetLoginStateAsync(user.Id, 0, null);
             return await IssueTokensAsync(user);
         }
 
@@ -180,6 +211,9 @@ namespace Zezame.Api.Services {
                 throw new InvalidOperationException("Token de restablecimiento no válido o caducado");
 
             token.User.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            // Quien demuestra controlar el email desbloquea su cuenta.
+            token.User.FailedLoginAttempts = 0;
+            token.User.LockoutEndsAt = null;
             await _users.UpdateAsync(token.User);
 
             token.UsedAt = DateTime.UtcNow;
