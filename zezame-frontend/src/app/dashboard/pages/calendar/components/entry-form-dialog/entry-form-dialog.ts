@@ -5,17 +5,37 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  computed,
   inject,
   signal,
 } from '@angular/core';
-import { LucideAngularModule, X, Clock } from 'lucide-angular';
+import { DatePipe } from '@angular/common';
+import { LucideAngularModule, X, Clock, Trash2, History } from 'lucide-angular';
 import { TimeService } from '../../../../../core/services/time.service';
 import { ProjectService } from 'services/project.service';
-import { Project } from '../../../../../core/models';
+import { DayEntry, EntryAudit, Project } from '../../../../../core/models';
+import { apiErrorMessage } from '../../../../../core/api-error';
 
+/** HH:mm local de una fecha ISO. */
+function localTime(iso: string): string {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** YYYY-MM-DD local de una fecha ISO. */
+function localDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Alta manual de tiempo o, con `entry`, corrección y borrado de un registro cerrado.
+ * Corregir o borrar exige un motivo, que queda en el historial del registro.
+ * Si la hora de fin es anterior a la de inicio se entiende que termina al día siguiente.
+ */
 @Component({
   selector: 'app-entry-form-dialog',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, DatePipe],
   templateUrl: './entry-form-dialog.html',
   styleUrl: './entry-form-dialog.scss',
 })
@@ -25,26 +45,58 @@ export class EntryFormDialog implements OnChanges {
 
   @Input() open = false;
   @Input() date = ''; // YYYY-MM-DD
+  /** Registro a corregir; null para crear uno nuevo. */
+  @Input() entry: DayEntry | null = null;
 
   @Output() openChange = new EventEmitter<boolean>();
   @Output() created = new EventEmitter<void>();
 
-  X = X;
-  Clock = Clock;
+  readonly icons = { X, Clock, Trash2, History };
 
   dateStr = signal('');
   start = signal('09:00');
   end = signal('10:00');
   description = signal('');
   projectId = signal('');
+  reason = signal('');
   projects = signal<Project[]>([]);
   saving = signal(false);
   error = signal('');
+  confirmDelete = signal(false);
+  history = signal<EntryAudit[] | null>(null);
+
+  readonly editing = signal(false);
+  readonly isBreak = signal(false);
+  readonly endsNextDay = computed(() => this.end() <= this.start());
+
+  readonly actionLabels: Record<string, string> = {
+    created_manual: 'Creado a mano',
+    updated: 'Corregido',
+    deleted: 'Borrado',
+  };
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['open'] && this.open) {
-      this.dateStr.set(this.date || new Date().toISOString().slice(0, 10));
+      const e = this.entry;
+      this.editing.set(!!e);
+      this.isBreak.set(e?.type === 'Break');
       this.error.set('');
+      this.reason.set('');
+      this.confirmDelete.set(false);
+      this.history.set(null);
+      if (e) {
+        this.dateStr.set(localDate(e.startTime));
+        this.start.set(localTime(e.startTime));
+        this.end.set(e.endTime ? localTime(e.endTime) : this.start());
+        this.description.set(e.description ?? '');
+        this.projectId.set(e.projectId ?? '');
+      } else {
+        this.dateStr.set(this.date || new Date().toISOString().slice(0, 10));
+        this.start.set('09:00');
+        this.end.set('10:00');
+        this.description.set('');
+        this.projectId.set('');
+      }
       if (this.projects().length === 0) {
         this.projectService.list().subscribe({
           next: (list) => this.projects.set(list),
@@ -54,39 +106,97 @@ export class EntryFormDialog implements OnChanges {
     }
   }
 
-  submit(): void {
+  private range(): { startIso: string; endIso: string } | null {
     const d = this.dateStr();
     if (!d) {
       this.error.set('Indica la fecha');
-      return;
+      return null;
     }
-    const startIso = new Date(`${d}T${this.start()}:00`).toISOString();
-    const endIso = new Date(`${d}T${this.end()}:00`).toISOString();
-    if (new Date(endIso) <= new Date(startIso)) {
-      this.error.set('La hora de fin debe ser posterior al inicio');
-      return;
+    const start = new Date(`${d}T${this.start()}:00`);
+    const end = new Date(`${d}T${this.end()}:00`);
+    if (end <= start) end.setDate(end.getDate() + 1); // termina al día siguiente
+    return { startIso: start.toISOString(), endIso: end.toISOString() };
+  }
+
+  private validReason(): string | null {
+    const r = this.reason().trim();
+    if (r.length < 3) {
+      this.error.set('Indica el motivo del cambio (mínimo 3 caracteres).');
+      return null;
+    }
+    return r;
+  }
+
+  submit(): void {
+    const range = this.range();
+    if (!range) return;
+    const e = this.entry;
+    const projectId = this.isBreak() ? null : this.projectId() || null;
+    const body = {
+      startTime: range.startIso,
+      endTime: range.endIso,
+      description: this.description().trim() || null,
+      projectId,
+    };
+
+    let request;
+    if (e) {
+      const reason = this.validReason();
+      if (!reason) return;
+      // La tarea solo se conserva si no cambia el proyecto (el diálogo no permite elegirla).
+      const activityId = projectId && projectId === (e.projectId ?? null) ? (e.activityId ?? null) : null;
+      request = this.time.update(e.id, { ...body, activityId, reason });
+    } else {
+      request = this.time.createManual(body);
     }
 
     this.saving.set(true);
     this.error.set('');
-    this.time
-      .createManual({
-        startTime: startIso,
-        endTime: endIso,
-        description: this.description().trim() || null,
-        projectId: this.projectId() || null,
-      })
-      .subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.created.emit();
-          this.close();
-        },
-        error: (e) => {
-          this.saving.set(false);
-          this.error.set(e.error?.message ?? 'No se pudo crear la entrada');
-        },
-      });
+    request.subscribe({
+      next: () => this.done(),
+      error: (err) => this.fail(err, e ? 'No se pudo guardar la corrección' : 'No se pudo crear la entrada'),
+    });
+  }
+
+  remove(): void {
+    const e = this.entry;
+    if (!e) return;
+    if (!this.confirmDelete()) {
+      this.confirmDelete.set(true);
+      return;
+    }
+    const reason = this.validReason();
+    if (!reason) return;
+    this.saving.set(true);
+    this.error.set('');
+    this.time.remove(e.id, reason).subscribe({
+      next: () => this.done(),
+      error: (err) => this.fail(err, 'No se pudo borrar el registro'),
+    });
+  }
+
+  toggleHistory(): void {
+    const e = this.entry;
+    if (!e) return;
+    if (this.history()) {
+      this.history.set(null);
+      return;
+    }
+    this.time.history(e.id).subscribe({
+      next: (h) => this.history.set(h),
+      error: (err) => this.error.set(apiErrorMessage(err, 'No se pudo cargar el historial')),
+    });
+  }
+
+  private done(): void {
+    this.saving.set(false);
+    this.created.emit();
+    this.close();
+  }
+
+  private fail(err: unknown, fallback: string): void {
+    this.saving.set(false);
+    this.error.set(apiErrorMessage(err, fallback));
   }
 
   close(): void {

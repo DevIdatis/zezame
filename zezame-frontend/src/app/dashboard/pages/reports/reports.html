@@ -32,6 +32,13 @@
           <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4"></lucide-icon>
         </button>
       </div>
+      <a
+        routerLink="/dashboard/reports/detail"
+        class="flex items-center gap-2 border border-border bg-card hover:bg-muted px-4 py-2 rounded-xl font-semibold transition-colors"
+      >
+        <lucide-icon [img]="icons.Users" class="w-4 h-4"></lucide-icon>
+        Informe por persona y fechas
+      </a>
       <button
         (click)="exportCsv()"
         class="flex items-center gap-2 bg-gradient-to-r from-yellow to-lime hover:opacity-90 text-foreground shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity"

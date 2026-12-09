@@ -10,8 +10,25 @@ namespace Zezame.Api.Controllers {
     [Route("api/[controller]")]
     public class ReportsController : ControllerBase {
         private readonly ReportService _reports;
+        private readonly RangeReportService _range;
 
-        public ReportsController(ReportService reports) => _reports = reports;
+        public ReportsController(ReportService reports, RangeReportService range) => (_reports, _range) = (reports, range);
+
+        // GET /api/reports/people — personas cuyo tiempo puedo consultar (yo incluido)
+        [HttpGet("people")]
+        public async Task<ActionResult<IReadOnlyList<ReportPersonDto>>> People()
+            => Ok(await _range.PeopleAsync(UserGuid()));
+
+        // GET /api/reports/range?from=YYYY-MM-DD&to=YYYY-MM-DD[&userId=][&tz=Europe/Madrid]
+        [HttpGet("range")]
+        public async Task<ActionResult<RangeReportDto>> Range(
+            [FromQuery] string from, [FromQuery] string to, [FromQuery] Guid? userId, [FromQuery] string? tz)
+            => Ok(await _range.GetAsync(UserGuid(), userId, ParseDate(from), ParseDate(to), tz));
+
+        private static DateOnly ParseDate(string value)
+            => DateOnly.TryParseExact(value ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                ? d
+                : throw new InvalidOperationException("Formato de fecha inválido. Usa YYYY-MM-DD.");
 
         // GET /api/reports/calendar?month=YYYY-MM
         [HttpGet("calendar")]

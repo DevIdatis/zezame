@@ -16,6 +16,26 @@ namespace Zezame.Api.Models {
             Guid? ProjectId = null,
             Guid? ActivityId = null
         );
+        // Corrección de un registro cerrado. El motivo es obligatorio y queda en el historial.
+        public record UpdateEntryDto(
+            DateTime StartTime,
+            DateTime EndTime,
+            string? Description,
+            Guid? ProjectId,
+            Guid? ActivityId,
+            string Reason
+        );
+        public record DeleteEntryDto(string Reason);
+        public record EntryAuditVm(
+            Guid Id,
+            string Action,
+            Guid ActorUserId,
+            string ActorName,
+            string? Reason,
+            string? Before,
+            string? After,
+            DateTime CreatedAt
+        );
         public record EntryVm(
             Guid Id,
             DateTime StartTime,

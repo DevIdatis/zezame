@@ -234,6 +234,20 @@ export interface DayEntry {
   endTime: string | null;
   durationMin: number | null;
   type: string; // 'Work' | 'Break'
+  projectId?: string | null;
+  activityId?: string | null;
+}
+
+/** Cambio registrado en el historial de un registro de tiempo. */
+export interface EntryAudit {
+  id: string;
+  action: 'created_manual' | 'updated' | 'deleted';
+  actorUserId: string;
+  actorName: string;
+  reason: string | null;
+  before: string | null;
+  after: string | null;
+  createdAt: string;
 }
 
 export interface DaySummary {
@@ -389,3 +403,55 @@ export interface PlatformOrganizationDetail {
 }
 
 export type OrganizationStatusFilter = 'all' | 'active' | 'suspended';
+
+// ===== Informe por persona y rango (GET /api/reports/range). Duraciones en minutos. =====
+export interface ReportPerson {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+}
+
+export interface RangeDay {
+  date: string; // YYYY-MM-DD (día local)
+  workMinutes: number;
+  breakMinutes: number;
+  firstStart: string | null;
+  lastEnd: string | null;
+}
+
+export interface RangeProject {
+  name: string;
+  minutes: number;
+  percentage: number;
+}
+
+export interface RangeEntry {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string | null;
+  minutes: number;
+  type: 'Work' | 'Break';
+  projectId: string | null;
+  projectName: string | null;
+  activityId: string | null;
+  activityName: string | null;
+  description: string | null;
+}
+
+export interface RangeReport {
+  userId: string;
+  fullName: string;
+  from: string;
+  to: string;
+  timeZone: string;
+  workMinutes: number;
+  breakMinutes: number;
+  daysWorked: number;
+  avgDailyMinutes: number;
+  days: RangeDay[];
+  projects: RangeProject[];
+  entries: RangeEntry[];
+}

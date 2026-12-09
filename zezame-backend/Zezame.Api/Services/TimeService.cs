@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
 using Zezame.Api.Exceptions;
 using Zezame.Api.Hubs;
@@ -13,14 +14,122 @@ namespace Zezame.Api.Services {
         private readonly IAuthorizationService _auth;
         private readonly IActivityRepository _activities;
         private readonly IUserRepository _users;
+        private readonly TimeAccessService _access;
+        private readonly NotificationService _notifications;
+
+        /// <summary>Duración máxima de una entrada manual o corregida.</summary>
+        public static readonly TimeSpan MaxEntryDuration = TimeSpan.FromHours(24);
+        /// <summary>Margen para relojes ligeramente adelantados al validar «no en el futuro».</summary>
+        private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(2);
 
         public TimeService(
             ITimeEntryRepository repo,
             IHubContext<TimeHub> hub,
             IAuthorizationService auth,
             IActivityRepository activities,
-            IUserRepository users)
-            => (_repo, _hub, _auth, _activities, _users) = (repo, hub, auth, activities, users);
+            IUserRepository users,
+            TimeAccessService access,
+            NotificationService notifications)
+            => (_repo, _hub, _auth, _activities, _users, _access, _notifications)
+                = (repo, hub, auth, activities, users, access, notifications);
+
+        // Reglas comunes a entradas manuales y correcciones: orden, no futuro, duración máxima
+        // y sin solaparse con otras entradas de la misma persona (evita contar tiempo dos veces).
+        private async Task ValidateRangeAsync(Guid userId, DateTime start, DateTime end, Guid? excludeId) {
+            if (end <= start)
+                throw new InvalidOperationException("La hora de fin debe ser posterior al inicio.");
+            if (end > DateTime.UtcNow + ClockSkew)
+                throw new InvalidOperationException("No se pueden registrar horas en el futuro.");
+            if (end - start > MaxEntryDuration)
+                throw new InvalidOperationException($"Una entrada no puede durar más de {MaxEntryDuration.TotalHours:0} horas.");
+            if (await _repo.HasOverlapAsync(userId, start, end, excludeId))
+                throw new ConflictException("Ese intervalo se solapa con otro registro de tiempo. Corrige o borra el otro primero.");
+        }
+
+        private static string Snapshot(TimeEntry e) => JsonSerializer.Serialize(new {
+            start = e.StartTime, end = e.EndTime, minutes = e.DurationMin, type = e.Type.ToString(),
+            projectId = e.ProjectId, activityId = e.ActivityId,
+            // Recortada: la instantánea cabe siempre en la columna (2000).
+            description = e.Description is { Length: > 500 } d ? d[..500] + "…" : e.Description,
+        });
+
+        private static string RequireReason(string? reason) {
+            var r = reason?.Trim() ?? "";
+            if (r.Length < 3) throw new InvalidOperationException("Indica el motivo del cambio (mínimo 3 caracteres).");
+            if (r.Length > 500) throw new InvalidOperationException("El motivo no puede superar 500 caracteres.");
+            return r;
+        }
+
+        private Task AuditAsync(User actor, TimeEntry entry, string action, string? reason, string? before, string? after)
+            => _repo.AddAuditAsync(new TimeEntryAudit {
+                OrganizationId = entry.OrganizationId, TimeEntryId = entry.Id, UserId = entry.UserId,
+                ActorUserId = actor.Id, ActorName = actor.FullName, Action = action,
+                Reason = reason, Before = before, After = after,
+            });
+
+        private async Task NotifyOwnerIfOtherAsync(User actor, TimeEntry entry, string verb) {
+            if (actor.Id == entry.UserId) return;
+            await _notifications.NotifyAsync(entry.UserId, "Se ha corregido tu registro de tiempo",
+                $"{actor.FullName} ha {verb} tu registro del {entry.StartTime:dd/MM/yyyy}. Puedes ver el motivo en el historial.",
+                NotificationType.Info);
+        }
+
+        /// <summary>Corrige un registro cerrado (propio, o de otra persona si eres Owner/Admin).</summary>
+        public async Task<EntryVm> UpdateAsync(Guid actorId, Guid entryId, UpdateEntryDto dto) {
+            var entry = await _repo.GetByIdAsync(entryId) ?? throw new NotFoundException("Registro no encontrado");
+            var (actor, _) = await _access.EnsureCanEditAsync(actorId, entry.UserId);
+            if (!entry.EndTime.HasValue)
+                throw new ConflictException("No se puede editar un registro en curso: detén el temporizador primero.");
+            var reason = RequireReason(dto.Reason);
+
+            var start = DateTime.SpecifyKind(dto.StartTime, DateTimeKind.Utc);
+            var end = DateTime.SpecifyKind(dto.EndTime, DateTimeKind.Utc);
+            await ValidateRangeAsync(entry.UserId, start, end, entry.Id);
+
+            var isWork = entry.Type == EntryType.Work;
+            if (isWork) await EnsureCanLogTimeAsync(entry.UserId, dto.ProjectId, dto.ActivityId);
+
+            var before = Snapshot(entry);
+            entry.StartTime = start;
+            entry.EndTime = end;
+            entry.DurationMin = Durations.RoundedMinutes(start, end);
+            entry.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+            entry.ProjectId = isWork ? dto.ProjectId : null;
+            entry.ActivityId = isWork ? dto.ActivityId : null;
+            entry.UpdatedAt = DateTime.UtcNow;
+            await _repo.UpdateAsync(entry);
+
+            await AuditAsync(actor, entry, TimeEntryAudit.Updated, reason, before, Snapshot(entry));
+            await NotifyOwnerIfOtherAsync(actor, entry, "corregido");
+            return ToVm(entry);
+        }
+
+        /// <summary>Borra (de forma lógica) un registro cerrado; queda en el historial.</summary>
+        public async Task DeleteAsync(Guid actorId, Guid entryId, DeleteEntryDto dto) {
+            var entry = await _repo.GetByIdAsync(entryId) ?? throw new NotFoundException("Registro no encontrado");
+            var (actor, _) = await _access.EnsureCanEditAsync(actorId, entry.UserId);
+            if (!entry.EndTime.HasValue)
+                throw new ConflictException("No se puede borrar un registro en curso: detén el temporizador primero.");
+            var reason = RequireReason(dto.Reason);
+
+            var before = Snapshot(entry);
+            await _repo.DeleteAsync(entry.Id);
+            await AuditAsync(actor, entry, TimeEntryAudit.Deleted, reason, before, null);
+            await NotifyOwnerIfOtherAsync(actor, entry, "borrado");
+        }
+
+        /// <summary>Historial de cambios de un registro (incluidos los borrados).</summary>
+        public async Task<IReadOnlyList<EntryAuditVm>> HistoryAsync(Guid viewerId, Guid entryId) {
+            var audit = await _repo.GetAuditAsync(entryId);
+            if (audit.Count == 0) {
+                // Sin historial: solo se confirma que existe si se puede ver.
+                var entry = await _repo.GetByIdAsync(entryId) ?? throw new NotFoundException("Registro no encontrado");
+                await _access.EnsureCanViewAsync(viewerId, entry.UserId);
+                return [];
+            }
+            await _access.EnsureCanViewAsync(viewerId, audit[0].UserId);
+            return audit.Select(a => new EntryAuditVm(a.Id, a.Action, a.ActorUserId, a.ActorName, a.Reason, a.Before, a.After, a.CreatedAt)).ToList();
+        }
 
         // La organización (tenant) de cada entrada se deriva del usuario que ficha.
         private async Task<Guid> ResolveOrganizationIdAsync(Guid userId) {
@@ -76,8 +185,7 @@ namespace Zezame.Api.Services {
         public async Task<EntryVm> CreateManualAsync(Guid userId, CreateManualEntryDto dto) {
             var start = DateTime.SpecifyKind(dto.StartTime, DateTimeKind.Utc);
             var end = DateTime.SpecifyKind(dto.EndTime, DateTimeKind.Utc);
-            if (end <= start)
-                throw new InvalidOperationException("La hora de fin debe ser posterior al inicio");
+            await ValidateRangeAsync(userId, start, end, excludeId: null);
 
             await EnsureCanLogTimeAsync(userId, dto.ProjectId, dto.ActivityId);
 
@@ -97,6 +205,8 @@ namespace Zezame.Api.Services {
             };
 
             await _repo.AddAsync(entry);
+            var actor = await _users.GetByIdAsync(userId) ?? throw new UnauthorizedException();
+            await AuditAsync(actor, entry, TimeEntryAudit.Created, null, null, Snapshot(entry));
             return ToVm(entry);
         }
         public async Task<EntryVm> StopAsync(Guid userId, StopEntryDto dto) {

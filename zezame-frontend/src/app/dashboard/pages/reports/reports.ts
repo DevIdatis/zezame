@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideAngularModule,
@@ -57,7 +58,7 @@ const PALETTE = [
 
 @Component({
   selector: 'app-reports',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, RouterLink],
   templateUrl: './reports.html',
   styleUrl: './reports.scss',
 })

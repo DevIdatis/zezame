@@ -57,5 +57,24 @@ namespace Zezame.Infrastructure.Repositories {
             => await _dbSet
                 .Where(te => te.ActivityId == activityId && !te.IsDeleted)
                 .ToListAsync();
+    
+        public Task<bool> HasOverlapAsync(Guid userId, DateTime start, DateTime end, Guid? excludeId = null) {
+            var now = DateTime.UtcNow;
+            return _dbSet.AnyAsync(te => te.UserId == userId && !te.IsDeleted
+                && (excludeId == null || te.Id != excludeId)
+                && te.StartTime < end
+                && (te.EndTime ?? now) > start);
+        }
+
+        public async Task AddAuditAsync(TimeEntryAudit audit) {
+            _context.Set<TimeEntryAudit>().Add(audit);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<IReadOnlyList<TimeEntryAudit>> GetAuditAsync(Guid timeEntryId)
+            => await _context.Set<TimeEntryAudit>().AsNoTracking()
+                .Where(a => a.TimeEntryId == timeEntryId)
+                .OrderBy(a => a.CreatedAt)
+                .ToListAsync();
     }
 }

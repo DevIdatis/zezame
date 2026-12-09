@@ -11,9 +11,10 @@ import {
   Filter,
   Target,
   Sparkles,
+  Pencil,
 } from 'lucide-angular';
 import { ReportService } from '../../../core/services/report.service';
-import { CalendarDay, DaySummary } from '../../../core/models';
+import { CalendarDay, DayEntry, DaySummary } from '../../../core/models';
 import { EntryFormDialog } from './components/entry-form-dialog/entry-form-dialog';
 
 interface WeekdaySummary {
@@ -31,7 +32,7 @@ interface WeekdaySummary {
 export class Calendar implements OnInit {
   private reports = inject(ReportService);
 
-  icons = { CalendarIcon, ChevronLeft, ChevronRight, Clock, Plus, Filter, Target, Sparkles };
+  icons = { CalendarIcon, ChevronLeft, ChevronRight, Clock, Plus, Filter, Target, Sparkles, Pencil };
 
   readonly weekDays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -44,6 +45,13 @@ export class Calendar implements OnInit {
   daySummary = signal<DaySummary | null>(null);
 
   showEntry = signal(false);
+  editEntry = signal<DayEntry | null>(null);
+
+  /** Abre el diálogo para crear (null) o corregir/borrar una entrada cerrada. */
+  openEntry(entry: DayEntry | null): void {
+    this.editEntry.set(entry);
+    this.showEntry.set(true);
+  }
 
   selectedDateStr = computed(
     () =>

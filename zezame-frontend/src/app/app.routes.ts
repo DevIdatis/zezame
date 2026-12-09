@@ -54,6 +54,11 @@ export const routes: Routes = [
         loadComponent: () => import('./dashboard/pages/reports/reports').then((m) => m.Reports),
       },
       {
+        path: 'reports/detail',
+        loadComponent: () =>
+          import('./dashboard/pages/time-report/time-report').then((m) => m.TimeReport),
+      },
+      {
         path: 'team',
         canActivate: [minRoleGuard(OrganizationRole.Manager)],
         loadComponent: () => import('./dashboard/pages/team/team').then((m) => m.Team),

@@ -161,7 +161,9 @@ namespace Zezame.Api.Services {
                     e.StartTime,
                     e.EndTime,
                     e.EndTime.HasValue ? Durations.ToMinutes(Durations.Seconds(e)) : null,
-                    e.Type.ToString()))
+                    e.Type.ToString(),
+                    e.ProjectId,
+                    e.ActivityId))
                 .ToList();
 
             return new DaySummaryDto(start, totalMinutes, work.Count, dtos);

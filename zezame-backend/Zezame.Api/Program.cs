@@ -245,6 +245,8 @@ builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ActivityService>();
 builder.Services.AddScoped<TimeService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<TimeAccessService>();
+builder.Services.AddScoped<RangeReportService>();
 builder.Services.AddScoped<NotificationService>();
 
 builder.Services.AddHttpContextAccessor();

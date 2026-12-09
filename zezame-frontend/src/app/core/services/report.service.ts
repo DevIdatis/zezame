@@ -6,6 +6,8 @@ import {
   CalendarDay,
   DaySummary,
   ProjectBreakdown,
+  RangeReport,
+  ReportPerson,
   ReportSummary,
   TeamMember,
   WeeklyPoint,
@@ -46,5 +48,20 @@ export class ReportService {
   getTeam(month: string): Observable<TeamMember[]> {
     const params = new HttpParams().set('month', month);
     return this.http.get<TeamMember[]>(`${this.api}/reports/team`, { params });
+  }
+
+  /** Personas cuyo tiempo puede consultar el usuario (él incluido). */
+  getPeople(): Observable<ReportPerson[]> {
+    return this.http.get<ReportPerson[]>(`${this.api}/reports/people`);
+  }
+
+  /** Informe de una persona entre dos fechas (YYYY-MM-DD, incluidas) en la zona horaria del navegador. */
+  getRange(from: string, to: string, userId?: string | null): Observable<RangeReport> {
+    let params = new HttpParams()
+      .set('from', from)
+      .set('to', to)
+      .set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    if (userId) params = params.set('userId', userId);
+    return this.http.get<RangeReport>(`${this.api}/reports/range`, { params });
   }
 }

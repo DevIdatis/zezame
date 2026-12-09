@@ -21,6 +21,7 @@ namespace Zezame.Infrastructure.Persistence {
         public DbSet<Plan> Plans => Set<Plan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
         public DbSet<PlatformAuditLog> PlatformAuditLogs => Set<PlatformAuditLog>();
+        public DbSet<TimeEntryAudit> TimeEntryAudits => Set<TimeEntryAudit>();
 
         public ZezameDbContext(DbContextOptions<ZezameDbContext> options, ITenantContext tenant)
             : base(options) {
@@ -76,6 +77,8 @@ namespace Zezame.Infrastructure.Persistence {
             modelBuilder.Entity<Activity>().HasQueryFilter(
                 e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
             modelBuilder.Entity<TimeEntry>().HasQueryFilter(
+                e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
+            modelBuilder.Entity<TimeEntryAudit>().HasQueryFilter(
                 e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
 
             // Índices únicos
@@ -252,6 +255,17 @@ namespace Zezame.Infrastructure.Persistence {
             audit.Property(a => a.Reason).HasMaxLength(500);
             audit.HasIndex(a => new { a.OrganizationId, a.CreatedAt });
             audit.HasIndex(a => a.CreatedAt);
+
+            // Historial de cambios en registros de tiempo (BL-11). Sin FKs, como la auditoría
+            // de plataforma: debe sobrevivir al registro borrado y a cambios del actor.
+            var timeAudit = modelBuilder.Entity<TimeEntryAudit>();
+            timeAudit.Property(a => a.ActorName).HasMaxLength(200).IsRequired();
+            timeAudit.Property(a => a.Action).HasMaxLength(30).IsRequired();
+            timeAudit.Property(a => a.Reason).HasMaxLength(500);
+            timeAudit.Property(a => a.Before).HasMaxLength(2000);
+            timeAudit.Property(a => a.After).HasMaxLength(2000);
+            timeAudit.HasIndex(a => new { a.TimeEntryId, a.CreatedAt });
+            timeAudit.HasIndex(a => new { a.OrganizationId, a.UserId, a.CreatedAt });
         }
 
         // ===== Planes y suscripciones (Fase 7) =====

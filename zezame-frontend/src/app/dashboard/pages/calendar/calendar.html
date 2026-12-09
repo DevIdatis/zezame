@@ -11,7 +11,7 @@
 
     <div class="flex items-center gap-3">
       <button
-        (click)="showEntry.set(true)"
+        (click)="openEntry(null)"
         class="flex items-center gap-2 bg-gradient-to-r from-cyan to-lime hover:opacity-90 text-white shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity"
       >
         <lucide-icon [img]="icons.Plus" class="w-4 h-4"></lucide-icon>
@@ -164,8 +164,19 @@
                       <span class="font-medium text-foreground">
                         {{ event.activityName || event.description || 'Sin descripción' }}
                       </span>
-                      <span class="text-sm text-muted-foreground">
+                      <span class="flex items-center gap-2 text-sm text-muted-foreground">
                         {{ formatHm(event.durationMin ?? 0) }}
+                        @if (event.endTime) {
+                          <button
+                            type="button"
+                            (click)="openEntry(event)"
+                            class="p-1 rounded-md hover:bg-muted hover:text-foreground transition-colors"
+                            aria-label="Corregir o borrar esta entrada"
+                            title="Corregir o borrar"
+                          >
+                            <lucide-icon [img]="icons.Pencil" class="w-3.5 h-3.5"></lucide-icon>
+                          </button>
+                        }
                       </span>
                     </div>
                     @if (event.projectName) {
@@ -223,6 +234,7 @@
 <app-entry-form-dialog
   [open]="showEntry()"
   [date]="selectedDateStr()"
+  [entry]="editEntry()"
   (openChange)="showEntry.set($event)"
   (created)="onEntryCreated()"
 ></app-entry-form-dialog>

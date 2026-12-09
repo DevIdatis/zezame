@@ -10,5 +10,10 @@ namespace Zezame.Domain.Interfaces {
         Task<TimeEntry?> GetActiveByUserAsync(Guid userId);
         Task<IEnumerable<TimeEntry>> GetByProjectAsync(Guid projectId);
         Task<IEnumerable<TimeEntry>> GetByActivityAsync(Guid activityId);
+
+        /// <summary>¿Hay otra entrada (no borrada) del usuario que se solape con [start, end)? Las abiertas llegan hasta ahora.</summary>
+        Task<bool> HasOverlapAsync(Guid userId, DateTime start, DateTime end, Guid? excludeId = null);
+        Task AddAuditAsync(TimeEntryAudit audit);
+        Task<IReadOnlyList<TimeEntryAudit>> GetAuditAsync(Guid timeEntryId);
     }
 }

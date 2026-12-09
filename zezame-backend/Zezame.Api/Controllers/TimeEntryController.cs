@@ -19,6 +19,23 @@ namespace Zezame.Api.Controllers {
             return Ok(await _svc.ListAsync(UserGuid(), fromUtc, toUtc));
         }
 
+        // PUT /api/timeEntries/{id} — corregir un registro cerrado (motivo obligatorio)
+        [HttpPut("{id:guid}")]
+        public async Task<ActionResult<EntryVm>> Update(Guid id, [FromBody] UpdateEntryDto dto)
+            => Ok(await _svc.UpdateAsync(UserGuid(), id, dto));
+
+        // DELETE /api/timeEntries/{id} — borrar un registro cerrado (motivo obligatorio en el cuerpo)
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Delete(Guid id, [FromBody] DeleteEntryDto dto) {
+            await _svc.DeleteAsync(UserGuid(), id, dto);
+            return NoContent();
+        }
+
+        // GET /api/timeEntries/{id}/history — historial de cambios del registro
+        [HttpGet("{id:guid}/history")]
+        public async Task<ActionResult<IReadOnlyList<EntryAuditVm>>> History(Guid id)
+            => Ok(await _svc.HistoryAsync(UserGuid(), id));
+
         [HttpPost("createManual")]
         public async Task<ActionResult<EntryVm>> CreateManual(CreateManualEntryDto dto)
             => Ok(await _svc.CreateManualAsync(UserGuid(), dto));
