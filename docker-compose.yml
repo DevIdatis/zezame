@@ -48,6 +48,8 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:8080
       FrontendUrl: ${FRONTEND_URL:-http://localhost:4200}
+      ReverseProxy__KnownNetworks: ${REVERSE_PROXY_NETWORKS:-}
+      ReverseProxy__KnownProxies: ${REVERSE_PROXY_IPS:-}
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-zezame-db};Username=${POSTGRES_USER:-zezame_user};Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
       Jwt__Key: ${JWT_KEY:?Define JWT_KEY en .env (mínimo 32 caracteres aleatorios)}
       RESEND_APITOKEN: ${RESEND_APITOKEN:?Define RESEND_APITOKEN en .env (obligatorio en Production)}
@@ -65,6 +67,9 @@ services:
     build:
       context: ./zezame-frontend
       dockerfile: Dockerfile
+      args:
+        # URL de la API que usará el navegador. En producción: la pública https (PUBLIC_API_URL en .env).
+        API_ORIGIN: ${PUBLIC_API_URL:-http://localhost:7107}
     container_name: zezame-frontend
     depends_on:
       - backend

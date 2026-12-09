@@ -6,7 +6,14 @@ COPY package.json package-lock.json ./
 RUN npm ci --include=dev
 
 COPY . .
-RUN npm run build:prod
+# URL pública de la API tal como la verá el navegador (https://api.tudominio.com).
+# Obligatoria: sin ella el frontend llamaría a /api de su propio dominio.
+ARG API_ORIGIN
+RUN case "$API_ORIGIN" in \
+      http://*|https://*) ;; \
+      *) echo "Falta API_ORIGIN (p. ej. --build-arg API_ORIGIN=https://api.tudominio.com)" >&2; exit 1 ;; \
+    esac \
+ && npm run build:prod -- --define "ZEZAME_API_ORIGIN='${API_ORIGIN}'"
 
 # ---- Etapa 2: runtime ----
 FROM node:20-alpine AS final

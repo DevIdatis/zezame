@@ -10,6 +10,7 @@ using System.Threading.RateLimiting;
 using Zezame.Api.Email;
 using Zezame.Api.Hubs;
 using Zezame.Api.Middleware;
+using Zezame.Api.Monitoring;
 using Zezame.Api.Multitenancy;
 using Zezame.Api.Services;
 using Zezame.Api.Services.Interfaces;
@@ -25,6 +26,23 @@ builder.WebHost.ConfigureKestrel(o => {
     o.AddServerHeader = false;
     o.Limits.MaxRequestBodySize = builder.Configuration.GetValue("Limits:MaxRequestBodyBytes", 1_048_576L);
 });
+
+// En producción, logs en JSON de una línea: los agregadores (Loki, CloudWatch, Datadog…)
+// los indexan por campos y se pueden crear alertas, p. ej. por el evento EmailDeliveryFailed.
+if (builder.Environment.IsProduction()) {
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(o => {
+        o.IncludeScopes = false;
+        o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+        o.UseUtcTimestamp = true;
+    });
+}
+
+// Detrás de un proxy inverso (nginx, Traefik, un balanceador…) la IP de la conexión es la del
+// proxy: sin esto, todos los usuarios comparten el límite de peticiones y los logs no sirven.
+// Solo se confía en X-Forwarded-For/Proto de los proxies indicados (ReverseProxy:KnownProxies,
+// IPs, o ReverseProxy:KnownNetworks, redes CIDR, separadas por comas).
+var forwardedOptions = ReverseProxySettings.Build(builder.Configuration);
 
 var frontendUrl = builder.Configuration["FrontendUrl"] ?? "http://localhost:4200";
 
@@ -200,10 +218,21 @@ if (emailOptions.Provider.Equals("Resend", StringComparison.OrdinalIgnoreCase)) 
     builder.Services.AddHttpClient<ResendClient>();
     builder.Services.Configure<ResendClientOptions>(o => o.ApiToken = resendKey);
     builder.Services.AddTransient<IResend, ResendClient>();
-    builder.Services.AddScoped<IEmailSender, ResendEmailSender>();
+    builder.Services.AddScoped<ResendEmailSender>();
+    builder.Services.AddScoped<IEmailSender>(sp => new MonitoredEmailSender(
+        sp.GetRequiredService<ResendEmailSender>(),
+        sp.GetRequiredService<EmailDeliveryMonitor>(),
+        sp.GetRequiredService<ILogger<MonitoredEmailSender>>()));
 } else {
     builder.Services.AddScoped<IEmailSender, LogEmailSender>();
 }
+
+// Monitorización: estado de los envíos de email y comprobaciones de salud (/health/*).
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<EmailDeliveryMonitor>();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpoints.ReadyTag])
+    .AddCheck<EmailHealthCheck>("email", tags: [HealthEndpoints.ReadyTag]);
 
 // Repositorios
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -258,6 +287,11 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
+if (forwardedOptions is not null)
+    app.UseForwardedHeaders(forwardedOptions);
+
+LogProductionWarnings(app, forwardedOptions is not null);
+
 // El middleware de excepciones va primero para envolver toda la tubería.
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseMiddleware<Zezame.Api.Security.SecurityHeadersMiddleware>();
@@ -283,8 +317,23 @@ app.UseRateLimiter();
 
 app.MapHub<TimeHub>("/timeHub");
 app.MapControllers();
+app.MapZezameHealth();
 
 app.Run();
+
+// Configuración que no impide arrancar pero conviene revisar antes de abrir al público.
+static void LogProductionWarnings(WebApplication app, bool proxyConfigured) {
+    if (!app.Environment.IsProduction()) return;
+    var cfg = app.Configuration;
+    if (!proxyConfigured)
+        app.Logger.LogWarning("ReverseProxy no configurado: si la API está detrás de un proxy, el límite de peticiones " +
+                              "y los logs verán la IP del proxy. Define ReverseProxy__KnownProxies o ReverseProxy__KnownNetworks.");
+    var stripeKey = cfg["Stripe:SecretKey"] ?? cfg["ApiKeys:Stripe"];
+    if (string.IsNullOrWhiteSpace(stripeKey) || string.IsNullOrWhiteSpace(cfg["Stripe:WebhookSecret"]))
+        app.Logger.LogWarning("Stripe sin SecretKey o WebhookSecret: los planes de pago no funcionarán.");
+    else if (stripeKey.StartsWith("sk_test_", StringComparison.Ordinal))
+        app.Logger.LogWarning("Stripe usa una clave de PRUEBAS (sk_test_) en Production: no se cobrará de verdad.");
+}
 
 // Visible para WebApplicationFactory en los tests de integración.
 public partial class Program { }
