@@ -9,6 +9,11 @@ export class ActivityService {
   private http = inject(HttpClient);
   private api = environment.apiUrl;
 
+  /** Tareas asignadas a mí (de todos mis proyectos). */
+  mine(): Observable<Activity[]> {
+    return this.http.get<Activity[]>(`${this.api}/activities/my`);
+  }
+
   byProject(projectId: string): Observable<Activity[]> {
     return this.http.get<Activity[]>(`${this.api}/activities/by-project/${projectId}`);
   }
