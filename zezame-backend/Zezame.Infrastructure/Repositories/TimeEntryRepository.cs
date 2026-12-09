@@ -41,10 +41,23 @@ namespace Zezame.Infrastructure.Repositories {
                 .Include(te => te.User)
                 .ToListAsync();
 
+        public async Task<IReadOnlyList<TimeEntry>> GetOverlappingAsync(Guid? userId, DateTime fromUtc, DateTime toUtc)
+            => await _dbSet.AsNoTracking()
+                .Where(te => !te.IsDeleted && te.EndTime != null
+                    && (userId == null || te.UserId == userId)
+                    && te.StartTime < toUtc && te.EndTime > fromUtc)
+                .OrderBy(te => te.StartTime)
+                .Include(te => te.Project)
+                .Include(te => te.Activity)
+                .Include(te => te.User)
+                .ToListAsync();
+
         public async Task<TimeEntry?> GetActiveByUserAsync(Guid userId)
             => await _dbSet
                 .Where(te => te.UserId == userId && !te.EndTime.HasValue && !te.IsDeleted)
                 .OrderByDescending(te => te.StartTime)
+                .Include(te => te.Project)
+                .Include(te => te.Activity)
                 .FirstOrDefaultAsync();
 
         public async Task<IEnumerable<TimeEntry>> GetByProjectAsync(Guid projectId)

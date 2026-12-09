@@ -8,7 +8,7 @@ namespace Zezame.Api.Services {
     /// indicada: así una entrada de las 00:30 en Madrid cuenta en su día y no en el anterior.
     /// Cada entrada se asigna al día local de su inicio.
     /// </summary>
-    public class RangeReportService(ITimeEntryRepository entries, TimeAccessService access) {
+    public class RangeReportService(ITimeEntryRepository entries, TimeAccessService access, RequestTimeZone zone) {
         public const int MaxDays = 366;
 
         public async Task<IReadOnlyList<ReportPersonDto>> PeopleAsync(Guid viewerId)
@@ -22,77 +22,59 @@ namespace Zezame.Api.Services {
                 throw new InvalidOperationException($"El rango no puede superar {MaxDays} días.");
 
             var (_, target) = await access.EnsureCanViewAsync(viewerId, userId ?? viewerId);
-            var tz = TimeZones.Resolve(timeZone);
+            var tz = await zone.ResolveAsync(viewerId, timeZone);
 
             var startUtc = TimeZones.LocalMidnightToUtc(from, tz);
             var endUtc = TimeZones.LocalMidnightToUtc(to.AddDays(1), tz);
-            var list = (await entries.GetByUserAsync(target.Id, startUtc, endUtc.AddTicks(-1)))
-                .OrderBy(e => e.StartTime)
+            // Entradas que tocan el rango (también las que empiezan el día anterior y lo cruzan).
+            var list = await entries.GetOverlappingAsync(target.Id, startUtc, endUtc);
+
+            // Cada entrada se reparte entre los días locales que toca, recortada al rango.
+            var segments = list.SelectMany(e => LocalSlices.Segments(e, tz, startUtc, endUtc)
+                    .Select(s => (Entry: e, s.Day, s.StartUtc, s.EndUtc, Seconds: (s.EndUtc - s.StartUtc).TotalSeconds)))
                 .ToList();
+            int Minutes(IEnumerable<double> seconds) => Durations.ToMinutes(seconds.Sum());
 
-            DateOnly LocalDay(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, tz));
-            int Minutes(IEnumerable<TimeEntry> es) => Durations.ToMinutes(es.Sum(Durations.Seconds));
-
-            var work = list.Where(e => e.Type == EntryType.Work && e.EndTime.HasValue).ToList();
-            var breaks = list.Where(e => e.Type == EntryType.Break && e.EndTime.HasValue).ToList();
-
-            var days = list.Where(e => e.EndTime.HasValue)
-                .GroupBy(e => LocalDay(e.StartTime))
+            var days = segments
+                .GroupBy(s => s.Day)
                 .OrderBy(g => g.Key)
                 .Select(g => {
-                    var w = g.Where(e => e.Type == EntryType.Work).ToList();
+                    var w = g.Where(s => s.Entry.Type == EntryType.Work).ToList();
                     return new RangeDayDto(
                         g.Key,
-                        Minutes(w),
-                        Minutes(g.Where(e => e.Type == EntryType.Break)),
-                        w.Count > 0 ? w.Min(e => e.StartTime) : null,
-                        w.Count > 0 ? w.Max(e => e.EndTime) : null);
+                        Minutes(w.Select(s => s.Seconds)),
+                        Minutes(g.Where(s => s.Entry.Type == EntryType.Break).Select(s => s.Seconds)),
+                        w.Count > 0 ? w.Min(s => s.StartUtc) : null,
+                        w.Count > 0 ? w.Max(s => s.EndUtc) : null);
                 })
                 .ToList();
 
-            var workMinutes = Minutes(work);
+            var work = segments.Where(s => s.Entry.Type == EntryType.Work).ToList();
+            var workMinutes = Minutes(work.Select(s => s.Seconds));
             var daysWorked = days.Count(d => d.WorkMinutes > 0);
-            var totalSeconds = work.Sum(Durations.Seconds);
+            var totalSeconds = work.Sum(s => s.Seconds);
 
             var projects = work
-                .GroupBy(e => e.Project?.Name ?? "Sin proyecto")
+                .GroupBy(s => s.Entry.Project?.Name ?? "Sin proyecto")
                 .Select(g => {
-                    var sec = g.Sum(Durations.Seconds);
+                    var sec = g.Sum(s => s.Seconds);
                     return new RangeProjectDto(g.Key, Durations.ToMinutes(sec),
                         totalSeconds > 0 ? (int)Math.Round(sec / totalSeconds * 100, MidpointRounding.AwayFromZero) : 0);
                 })
                 .OrderByDescending(p => p.Minutes)
                 .ToList();
+            var breakMinutes = Minutes(segments.Where(s => s.Entry.Type == EntryType.Break).Select(s => s.Seconds));
 
             var entryDtos = list.Select(e => new RangeEntryDto(
-                e.Id, LocalDay(e.StartTime), e.StartTime, e.EndTime,
+                e.Id, TimeZones.LocalDay(e.StartTime, tz), e.StartTime, e.EndTime,
                 Durations.ToMinutes(Durations.Seconds(e)), e.Type.ToString(),
                 e.ProjectId, e.Project?.Name, e.ActivityId, e.Activity?.Name, e.Description)).ToList();
 
             return new RangeReportDto(
                 target.Id, target.FullName, from, to, tz.Id,
-                workMinutes, Minutes(breaks), daysWorked,
+                workMinutes, breakMinutes, daysWorked,
                 daysWorked > 0 ? (int)Math.Round((double)workMinutes / daysWorked, MidpointRounding.AwayFromZero) : 0,
                 days, projects, entryDtos);
-        }
-    }
-
-    public static class TimeZones {
-        /// <summary>Zona IANA (p. ej. «Europe/Madrid»); UTC si no se indica.</summary>
-        public static TimeZoneInfo Resolve(string? id) {
-            if (string.IsNullOrWhiteSpace(id)) return TimeZoneInfo.Utc;
-            try {
-                return TimeZoneInfo.FindSystemTimeZoneById(id);
-            } catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException) {
-                throw new InvalidOperationException("Zona horaria no válida.");
-            }
-        }
-
-        public static DateTime LocalMidnightToUtc(DateOnly day, TimeZoneInfo tz) {
-            var local = DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
-            // Si la medianoche no existe (cambio de hora), se avanza una hora.
-            if (tz.IsInvalidTime(local)) local = local.AddHours(1);
-            return TimeZoneInfo.ConvertTimeToUtc(local, tz);
         }
     }
 }

@@ -31,7 +31,9 @@ namespace Zezame.Tests {
         [Fact]
         public async Task Monthly_summary_counts_only_work_and_reports_breaks_separately() {
             var owner = await _api.RegisterOwnerAsync();
-            // Escenario de la auditoría: 675 min de trabajo y 45 min de pausa en noviembre de 2026.
+            // Escenario de la auditoría, en hora de Madrid (la última entrada es del día 11 a las 00:30).
+            owner.Client.DefaultRequestHeaders.Add("X-Time-Zone", "Europe/Madrid");
+            // 675 min de trabajo y 45 min de pausa en noviembre de 2026.
             await InsertAsync(owner,
                 ("2026-11-02T08:00:00", "2026-11-02T12:00:00", EntryType.Work),
                 ("2026-11-02T12:00:00", "2026-11-02T12:30:00", EntryType.Break),
@@ -50,7 +52,8 @@ namespace Zezame.Tests {
             Assert.Equal(3.25, calendar[2].GetProperty("hours").GetDouble());     // antes: 3,2 (redondeo bancario)
 
             var weekly = await Body(await owner.Client.GetAsync("/api/reports/weekly?month=2026-11"));
-            Assert.Equal(9.25, weekly[0].GetProperty("hours").GetDouble());
+            Assert.Equal("2–8 nov", weekly[1].GetProperty("week").GetString()); // el 1 es domingo
+            Assert.Equal(9.25, weekly[1].GetProperty("hours").GetDouble());
 
             var byProject = await Body(await owner.Client.GetAsync("/api/reports/by-project?month=2026-11"));
             Assert.Equal(11.25, byProject[0].GetProperty("hours").GetDouble());

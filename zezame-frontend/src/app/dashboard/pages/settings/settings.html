@@ -84,13 +84,20 @@
                 />
               </div>
               <div class="space-y-2">
-                <label class="text-sm font-medium">Zona horaria</label>
-                <input
-                  type="text"
-                  [value]="timezone()"
-                  (input)="timezone.set($any($event.target).value)"
+                <label class="text-sm font-medium" for="profile-timezone">Zona horaria</label>
+                <select
+                  id="profile-timezone"
+                  (change)="timezone.set($any($event.target).value)"
                   class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                />
+                >
+                  <option value="" [selected]="!timezone()">
+                    Automática{{ browserZone ? ' (' + browserZone + ')' : '' }}
+                  </option>
+                  @for (z of timeZones; track z) {
+                    <option [value]="z" [selected]="z === timezone()">{{ z }}</option>
+                  }
+                </select>
+                <p class="text-xs text-muted-foreground">Los informes agrupan las horas por días de esta zona.</p>
               </div>
               <div class="space-y-2">
                 <label class="text-sm font-medium">Idioma</label>

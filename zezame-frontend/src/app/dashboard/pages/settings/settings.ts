@@ -1,3 +1,4 @@
+import { browserTimeZone } from '../../../core/time-zone.interceptor';
 import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -89,7 +90,16 @@ export class Settings implements OnInit {
   // ===== Perfil =====
   name = signal('');
   email = signal('');
+  /** '' = automática (la del navegador). */
   timezone = signal('');
+  readonly browserZone = browserTimeZone();
+  readonly timeZones: string[] = (() => {
+    try {
+      return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone');
+    } catch {
+      return [];
+    }
+  })();
   language = signal('');
   savingProfile = signal(false);
   profileSaved = signal(false);
@@ -165,7 +175,7 @@ export class Settings implements OnInit {
       next: (p) => {
         this.name.set(p.fullName);
         this.email.set(p.email);
-        this.timezone.set(p.timezone ?? 'Europe/Madrid');
+        this.timezone.set(p.timezone ?? '');
         this.language.set(p.language ?? 'Español');
         this.avatarUrl.set(
           `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(p.id)}&backgroundColor=ffdfbf`,

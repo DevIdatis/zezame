@@ -246,6 +246,7 @@ builder.Services.AddScoped<ActivityService>();
 builder.Services.AddScoped<TimeService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<TimeAccessService>();
+builder.Services.AddScoped<RequestTimeZone>();
 builder.Services.AddScoped<RangeReportService>();
 builder.Services.AddScoped<NotificationService>();
 

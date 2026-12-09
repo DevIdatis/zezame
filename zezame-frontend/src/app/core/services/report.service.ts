@@ -55,12 +55,9 @@ export class ReportService {
     return this.http.get<ReportPerson[]>(`${this.api}/reports/people`);
   }
 
-  /** Informe de una persona entre dos fechas (YYYY-MM-DD, incluidas) en la zona horaria del navegador. */
+  /** Informe de una persona entre dos fechas (YYYY-MM-DD, incluidas) en la zona horaria del usuario. */
   getRange(from: string, to: string, userId?: string | null): Observable<RangeReport> {
-    let params = new HttpParams()
-      .set('from', from)
-      .set('to', to)
-      .set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    let params = new HttpParams().set('from', from).set('to', to);
     if (userId) params = params.set('userId', userId);
     return this.http.get<RangeReport>(`${this.api}/reports/range`, { params });
   }

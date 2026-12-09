@@ -7,6 +7,12 @@ namespace Zezame.Domain.Interfaces {
 
         Task<IEnumerable<TimeEntry>> GetByUserAsync(Guid userId, DateTime? from = null, DateTime? to = null);
         Task<IEnumerable<TimeEntry>> GetAllInRangeAsync(DateTime from, DateTime to);
+
+        /// <summary>
+        /// Entradas cerradas que se solapan con [fromUtc, toUtc) (aunque empiecen antes), con
+        /// proyecto, tarea y usuario. userId null = toda la organización.
+        /// </summary>
+        Task<IReadOnlyList<TimeEntry>> GetOverlappingAsync(Guid? userId, DateTime fromUtc, DateTime toUtc);
         Task<TimeEntry?> GetActiveByUserAsync(Guid userId);
         Task<IEnumerable<TimeEntry>> GetByProjectAsync(Guid projectId);
         Task<IEnumerable<TimeEntry>> GetByActivityAsync(Guid activityId);

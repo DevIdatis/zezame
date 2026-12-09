@@ -43,7 +43,13 @@ namespace Zezame.Api.Controllers {
             }
 
             if (!string.IsNullOrWhiteSpace(dto.FullName)) user.FullName = dto.FullName;
-            if (dto.Timezone != null) user.Timezone = dto.Timezone;
+            if (dto.Timezone != null) {
+                // Vacía = automática (la del navegador). Si no, debe ser una zona IANA válida.
+                var tz = dto.Timezone.Trim();
+                if (tz.Length > 0 && Services.TimeZones.TryResolve(tz) is null)
+                    throw new InvalidOperationException("Zona horaria no válida.");
+                user.Timezone = tz.Length == 0 ? null : tz;
+            }
             if (dto.Language != null) user.Language = dto.Language;
 
             await _users.UpdateAsync(user);
