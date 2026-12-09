@@ -50,6 +50,13 @@ export class ReportService {
     return this.http.get<TeamMember[]>(`${this.api}/reports/team`, { params });
   }
 
+  /** El informe por rango como libro de Excel (.xlsx). */
+  exportRangeXlsx(from: string, to: string, userId?: string | null): Observable<Blob> {
+    let params = new HttpParams().set('from', from).set('to', to);
+    if (userId) params = params.set('userId', userId);
+    return this.http.get(`${this.api}/reports/range/export`, { params, responseType: 'blob' });
+  }
+
   /** Personas cuyo tiempo puede consultar el usuario (él incluido). */
   getPeople(): Observable<ReportPerson[]> {
     return this.http.get<ReportPerson[]>(`${this.api}/reports/people`);

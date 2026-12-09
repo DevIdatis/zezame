@@ -11,15 +11,26 @@
       </h1>
       <p class="text-muted-foreground mt-1">Por persona y rango de fechas, con entrada, salida y pausas de cada día.</p>
     </div>
-    <button
-      type="button"
-      (click)="exportCsv()"
-      [disabled]="!report()"
-      class="flex items-center gap-2 bg-gradient-to-r from-yellow to-lime hover:opacity-90 text-foreground shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity disabled:opacity-50"
-    >
-      <lucide-icon [img]="icons.Download" class="w-4 h-4"></lucide-icon>
-      Exportar CSV
-    </button>
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        (click)="exportXlsx()"
+        [disabled]="!report() || exporting()"
+        class="flex items-center gap-2 bg-gradient-to-r from-yellow to-lime hover:opacity-90 text-foreground shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity disabled:opacity-50"
+      >
+        <lucide-icon [img]="icons.FileSpreadsheet" class="w-4 h-4"></lucide-icon>
+        {{ exporting() ? 'Generando…' : 'Exportar Excel' }}
+      </button>
+      <button
+        type="button"
+        (click)="exportCsv()"
+        [disabled]="!report()"
+        class="flex items-center gap-2 border border-border bg-card hover:bg-muted px-4 py-2 rounded-xl font-semibold transition-colors disabled:opacity-50"
+      >
+        <lucide-icon [img]="icons.Download" class="w-4 h-4"></lucide-icon>
+        CSV
+      </button>
+    </div>
   </div>
 
   <!-- Filtros -->

@@ -11,6 +11,7 @@ import {
   Clock,
   Coffee,
   Download,
+  FileSpreadsheet,
   FileText,
   BarChart3,
   User,
@@ -70,7 +71,7 @@ export function periodRange(id: Exclude<PeriodId, 'custom'>, today = new Date())
 export class TimeReport implements OnInit {
   private readonly reports = inject(ReportService);
 
-  readonly icons = { ArrowLeft, Calendar, Clock, Coffee, Download, FileText, BarChart3, User };
+  readonly icons = { ArrowLeft, Calendar, Clock, Coffee, Download, FileText, FileSpreadsheet, BarChart3, User };
   readonly periods: { id: PeriodId; label: string }[] = [
     { id: 'today', label: 'Hoy' },
     { id: 'thisWeek', label: 'Esta semana' },
@@ -92,6 +93,7 @@ export class TimeReport implements OnInit {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly showEntries = signal(false);
+  readonly exporting = signal(false);
 
   readonly canChoosePerson = computed(() => this.people().length > 1);
 
@@ -155,6 +157,42 @@ export class TimeReport implements OnInit {
     });
   }
 
+  /** Excel generado por la API: duraciones en [h]:mm que se pueden sumar, fechas y horas reales. */
+  exportXlsx(): void {
+    const r = this.report();
+    if (!r || this.exporting()) return;
+    this.exporting.set(true);
+    this.reports.exportRangeXlsx(this.from(), this.to(), this.userId()).subscribe({
+      next: (blob) => {
+        this.download(blob, `${this.fileBase(r)}.xlsx`);
+        this.exporting.set(false);
+      },
+      error: (e) => {
+        this.error.set(apiErrorMessage(e, 'No se pudo generar el Excel.'));
+        this.exporting.set(false);
+      },
+    });
+  }
+
+  private fileBase(r: RangeReport): string {
+    const name = r.fullName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '') // quita tildes
+      .replace(/[^A-Za-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .toLowerCase();
+    return `zezame-horas-${name || 'informe'}-${r.from}_${r.to}`;
+  }
+
+  private download(blob: Blob, fileName: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   /** CSV con «;» y duraciones H:MM, que Excel en español abre en columnas. */
   exportCsv(): void {
     const r = this.report();
@@ -186,12 +224,7 @@ export class TimeReport implements OnInit {
           `${e.date};${time(e.startTime)};${time(e.endTime)};${this.hm(e.minutes)};${e.type === 'Work' ? 'Trabajo' : 'Pausa'};${cell(e.projectName)};${cell(e.activityName)};${cell(e.description)}`,
       ),
     ];
-    const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `zezame-horas-${r.fullName.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}-${r.from}_${r.to}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    this.download(blob, `${this.fileBase(r)}.csv`);
   }
 }

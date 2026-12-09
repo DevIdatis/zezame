@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Zezame.Api.Models.DTOs;
 using Zezame.Api.Services;
+using Zezame.Api.Services.Export;
 
 namespace Zezame.Api.Controllers {
     [Authorize]
@@ -24,6 +25,14 @@ namespace Zezame.Api.Controllers {
         public async Task<ActionResult<RangeReportDto>> Range(
             [FromQuery] string from, [FromQuery] string to, [FromQuery] Guid? userId, [FromQuery] string? tz)
             => Ok(await _range.GetAsync(UserGuid(), userId, ParseDate(from), ParseDate(to), tz));
+
+        // GET /api/reports/range/export?from=&to=[&userId=][&tz=] — el mismo informe en Excel (.xlsx)
+        [HttpGet("range/export")]
+        public async Task<IActionResult> RangeExport(
+            [FromQuery] string from, [FromQuery] string to, [FromQuery] Guid? userId, [FromQuery] string? tz) {
+            var report = await _range.GetAsync(UserGuid(), userId, ParseDate(from), ParseDate(to), tz);
+            return File(RangeReportExcel.Build(report), XlsxWriter.ContentType, RangeReportExcel.FileName(report));
+        }
 
         private static DateOnly ParseDate(string value)
             => DateOnly.TryParseExact(value ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
