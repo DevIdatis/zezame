@@ -197,10 +197,15 @@
                   <lucide-icon [img]="icons.Clock" class="w-4 h-4"></lucide-icon>
                   <span>{{ project.hours | hm }}</span>
                 </div>
-                <div class="flex items-center gap-1 text-muted-foreground">
+                <button
+                  type="button"
+                  (click)="openTasks(project)"
+                  [attr.aria-label]="'Tareas de ' + project.name + ': ' + project.tasksCompleted + ' de ' + project.tasksTotal + ' hechas'"
+                  class="flex items-center gap-1 text-muted-foreground hover:text-coral rounded px-1 -mx-1"
+                >
                   <lucide-icon [img]="icons.CheckCircle2" class="w-4 h-4"></lucide-icon>
                   <span>{{ project.tasksCompleted }}/{{ project.tasksTotal }}</span>
-                </div>
+                </button>
                 <div class="flex items-center gap-1 text-muted-foreground">
                   <lucide-icon [img]="icons.Users" class="w-4 h-4"></lucide-icon>
                   <span>{{ project.memberCount }}</span>
@@ -277,6 +282,14 @@
             </div>
             <div class="flex items-center gap-2">
               <button
+                type="button"
+                (click)="openTasks(project)"
+                class="text-sm text-muted-foreground hover:text-coral flex items-center gap-1 px-2"
+              >
+                <lucide-icon [img]="icons.CheckCircle2" class="w-3.5 h-3.5"></lucide-icon>
+                Tareas {{ project.tasksCompleted }}/{{ project.tasksTotal }}
+              </button>
+              <button
                 (click)="openManageDialog(project)"
                 class="text-sm text-coral hover:underline flex items-center px-2"
               >
@@ -326,6 +339,13 @@
   (openChange)="closeManageDialog()"
   (updated)="onProjectUpdated($event)"
 ></app-project-manage-dialog>
+
+<app-project-tasks-dialog
+  [open]="!!tasksProject()"
+  [project]="tasksProject()"
+  (closed)="closeTasks()"
+  (changed)="tasksChanged = true"
+/>
 
 <!-- Modal de confirmación de borrado -->
 @if (showDeleteDialog() && projectToDelete()) {

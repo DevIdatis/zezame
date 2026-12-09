@@ -148,8 +148,9 @@ namespace Zezame.Api.Services {
                 .Sum(Durations.Seconds) ?? 0;
             var hours = Durations.ToHours(totalSeconds);
 
-            var tasksTotal = p.Activities?.Count ?? 0;
-            var tasksCompleted = p.Activities?.Count(a => a.Status == ActivityStatus.Done) ?? 0;
+            // Las tareas canceladas no cuentan para el progreso (ni en el total ni como hechas).
+            var tasksTotal = p.Activities?.Count(a => !a.IsDeleted && a.Status != ActivityStatus.Cancelled) ?? 0;
+            var tasksCompleted = p.Activities?.Count(a => !a.IsDeleted && a.Status == ActivityStatus.Done) ?? 0;
             var progress = tasksTotal > 0
                 ? (int)Math.Round((double)tasksCompleted / tasksTotal * 100)
                 : 0;

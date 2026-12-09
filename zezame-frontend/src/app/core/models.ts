@@ -207,6 +207,24 @@ export interface Activity {
   estimatedMinutes: number | null;
   actualMinutes: number | null;
   createdAt: string;
+  assignedToId: string | null;
+}
+
+export type ActivityStatus = 'Todo' | 'InProgress' | 'Done' | 'Cancelled';
+
+export const ACTIVITY_STATUS_LABELS: Record<ActivityStatus, string> = {
+  Todo: 'Pendiente',
+  InProgress: 'En curso',
+  Done: 'Hecha',
+  Cancelled: 'Cancelada',
+};
+
+export interface UpdateActivityRequest {
+  name: string;
+  description?: string | null;
+  emoji?: string | null;
+  assignedToId?: string | null;
+  estimatedMinutes?: number | null;
 }
 
 export interface CreateActivityRequest {
