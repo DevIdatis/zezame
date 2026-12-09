@@ -22,6 +22,7 @@ namespace Zezame.Api.Middleware {
                 ForbiddenException => (int)HttpStatusCode.Forbidden,
                 NotFoundException => (int)HttpStatusCode.NotFound,
                 ConflictException => (int)HttpStatusCode.Conflict,
+                ServiceUnavailableException => (int)HttpStatusCode.ServiceUnavailable,
                 KeyNotFoundException => (int)HttpStatusCode.NotFound,
                 InvalidOperationException => (int)HttpStatusCode.BadRequest,
                 _ => (int)HttpStatusCode.InternalServerError
@@ -33,7 +34,8 @@ namespace Zezame.Api.Middleware {
             // devuelven al cliente: solo un mensaje genérico y el traceId para soporte.
             // El resto son errores esperados y de negocio: su mensaje es seguro de mostrar.
             string clientMessage;
-            if (statusCode >= 500) {
+            // ServiceUnavailableException lleva un mensaje pensado para el usuario.
+            if (statusCode >= 500 && exception is not ServiceUnavailableException) {
                 _logger.LogError(exception,
                     "Error no controlado ({TraceId}) en {Method} {Path}",
                     traceId, context.Request.Method, context.Request.Path);

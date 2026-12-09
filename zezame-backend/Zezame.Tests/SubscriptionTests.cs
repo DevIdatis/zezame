@@ -14,8 +14,8 @@ namespace Zezame.Tests {
     public class SubscriptionTests(ZezameApiFactory factory) {
         private readonly TestApi _api = new(factory);
 
-        private static ChangePlanCommand Pro(int? seats, SubscriptionStatus status = SubscriptionStatus.Active)
-            => new(Plan.ProCode, BillingPeriod.Monthly, seats, status, DateTime.UtcNow.AddMonths(1));
+        private static ChangePlanCommand Starter(int? seats, SubscriptionStatus status = SubscriptionStatus.Active)
+            => new(Plan.StarterCode, BillingPeriod.Monthly, seats, status, DateTime.UtcNow.AddMonths(1));
 
         private static async Task<JsonElement> Seats(Session s) => await Body(await s.Client.GetAsync("/api/members/seats"));
 
@@ -42,9 +42,11 @@ namespace Zezame.Tests {
             var res = await _api.Anonymous().GetAsync("/api/billing/plans");
             await EnsureOk(res);
             var plans = (await Body(res)).EnumerateArray().ToList();
-            Assert.Equal(new[] { "free", "pro", "business" }, plans.Select(p => p.GetProperty("code").GetString()));
+            Assert.Equal(new[] { "free", "starter", "business" }, plans.Select(p => p.GetProperty("code").GetString()));
             Assert.True(plans[0].GetProperty("isFree").GetBoolean());
             Assert.True(plans[1].GetProperty("isPerSeat").GetBoolean());
+            Assert.Equal(25, plans[1].GetProperty("maxSeats").GetInt32());
+            Assert.Equal(JsonValueKind.Null, plans[1].GetProperty("yearlyPrice").ValueKind);
             Assert.Equal(JsonValueKind.Null, plans[2].GetProperty("maxSeats").ValueKind);
         }
 
@@ -65,39 +67,41 @@ namespace Zezame.Tests {
         }
 
         [Fact]
-        public async Task Pro_plan_limit_is_the_number_of_contracted_seats() {
+        public async Task Starter_plan_limit_is_the_number_of_contracted_seats() {
             var owner = await _api.RegisterOwnerAsync();
-            await _api.ChangePlanAsync(owner.OrganizationId, Pro(seats: 7));
+            await _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: 7));
 
             for (var i = 0; i < 6; i++) await EnsureOk(await Invite(owner));
             var full = await Invite(owner);
             AssertStatus(HttpStatusCode.Conflict, full);
-            Assert.Contains("Pro", await MessageOf(full));
+            Assert.Contains("Starter", await MessageOf(full));
 
             var seats = await Seats(owner);
             Assert.Equal(7, seats.GetProperty("limit").GetInt32());
-            Assert.Equal("pro", seats.GetProperty("planCode").GetString());
+            Assert.Equal("starter", seats.GetProperty("planCode").GetString());
             Assert.Equal(0, seats.GetProperty("available").GetInt32());
         }
 
         [Fact]
-        public async Task Business_plan_has_unlimited_seats() {
+        public async Task Business_plan_has_no_maximum_of_contracted_seats() {
             var owner = await _api.RegisterOwnerAsync();
+            // Starter admite como máximo 25 plazas; Business no tiene tope.
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: 26)));
             await _api.ChangePlanAsync(owner.OrganizationId,
-                new ChangePlanCommand(Plan.BusinessCode, BillingPeriod.Yearly, Seats: 3, CurrentPeriodEnd: DateTime.UtcNow.AddYears(1)));
+                new ChangePlanCommand(Plan.BusinessCode, BillingPeriod.Monthly, Seats: 40, CurrentPeriodEnd: DateTime.UtcNow.AddMonths(1)));
 
-            for (var i = 0; i < 8; i++) await EnsureOk(await Invite(owner));
+            for (var i = 0; i < 30; i++) await EnsureOk(await Invite(owner));
 
             var seats = await Seats(owner);
-            Assert.Equal(JsonValueKind.Null, seats.GetProperty("limit").ValueKind);
-            Assert.Equal(JsonValueKind.Null, seats.GetProperty("available").ValueKind);
-            Assert.Equal(8, seats.GetProperty("pendingInvitations").GetInt32());
+            Assert.Equal(40, seats.GetProperty("limit").GetInt32());
+            Assert.Equal("business", seats.GetProperty("planCode").GetString());
+            Assert.Equal(30, seats.GetProperty("pendingInvitations").GetInt32());
         }
 
         [Fact]
         public async Task Downgrade_keeps_every_user_active_but_blocks_new_seats() {
             var owner = await _api.RegisterOwnerAsync();
-            await _api.ChangePlanAsync(owner.OrganizationId, Pro(seats: 10));
+            await _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: 10));
             var members = new List<Session>();
             for (var i = 0; i < 6; i++) members.Add(await _api.AddMemberAsync(owner, "Employee"));
             await EnsureOk(await owner.Client.PostAsync($"/api/members/{members[0].UserId}/deactivate", null));
@@ -123,26 +127,26 @@ namespace Zezame.Tests {
         [Fact]
         public async Task Canceled_or_incomplete_paid_plan_falls_back_to_free_rights() {
             var owner = await _api.RegisterOwnerAsync();
-            await _api.ChangePlanAsync(owner.OrganizationId, Pro(seats: 20, SubscriptionStatus.Incomplete));
+            await _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: 20, SubscriptionStatus.Incomplete));
 
             var sub = await Body(await owner.Client.GetAsync("/api/billing/subscription"));
-            Assert.Equal("pro", sub.GetProperty("plan").GetProperty("code").GetString());
+            Assert.Equal("starter", sub.GetProperty("plan").GetProperty("code").GetString());
             Assert.Equal("free", sub.GetProperty("effectivePlan").GetProperty("code").GetString());
             Assert.Equal(5, sub.GetProperty("usage").GetProperty("limit").GetInt32());
 
-            await _api.ChangePlanAsync(owner.OrganizationId, Pro(seats: 20, SubscriptionStatus.PastDue));
+            await _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: 20, SubscriptionStatus.PastDue));
             Assert.Equal(20, (await Seats(owner)).GetProperty("limit").GetInt32());
 
-            await _api.ChangePlanAsync(owner.OrganizationId, Pro(seats: 20, SubscriptionStatus.Canceled));
+            await _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: 20, SubscriptionStatus.Canceled));
             Assert.Equal(5, (await Seats(owner)).GetProperty("limit").GetInt32());
         }
 
         [Fact]
         public async Task Change_plan_validates_plan_and_seats() {
             var owner = await _api.RegisterOwnerAsync();
-            await Assert.ThrowsAsync<InvalidOperationException>(() => _api.ChangePlanAsync(owner.OrganizationId, Pro(seats: null)));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => _api.ChangePlanAsync(owner.OrganizationId, Pro(seats: 0)));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => _api.ChangePlanAsync(owner.OrganizationId, Pro(seats: 101)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: null)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: 0)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _api.ChangePlanAsync(owner.OrganizationId, Starter(seats: 26)));
             await Assert.ThrowsAsync<NotFoundException>(() => _api.ChangePlanAsync(owner.OrganizationId,
                 new ChangePlanCommand("enterprise-gratis", BillingPeriod.Monthly, 1000)));
 
@@ -155,7 +159,7 @@ namespace Zezame.Tests {
             var a = await _api.RegisterOwnerAsync();
             var b = await _api.RegisterOwnerAsync();
             await _api.ChangePlanAsync(a.OrganizationId,
-                new ChangePlanCommand(Plan.BusinessCode, BillingPeriod.Monthly, null, CurrentPeriodEnd: DateTime.UtcNow.AddMonths(1)));
+                new ChangePlanCommand(Plan.BusinessCode, BillingPeriod.Monthly, 30, CurrentPeriodEnd: DateTime.UtcNow.AddMonths(1)));
 
             Assert.Equal("business", (await Seats(a)).GetProperty("planCode").GetString());
             var subB = await Body(await b.Client.GetAsync("/api/billing/subscription"));

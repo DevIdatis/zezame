@@ -89,7 +89,7 @@ export interface SeatUsage {
   planName: string;
 }
 
-export type PlanCode = 'free' | 'pro' | 'business';
+export type PlanCode = 'free' | 'starter' | 'business';
 export type BillingPeriod = 'Monthly' | 'Yearly';
 export type SubscriptionStatus = 'Trialing' | 'Active' | 'PastDue' | 'Canceled' | 'Incomplete';
 
@@ -101,7 +101,8 @@ export interface Plan {
   /** Plazas del plan o máximo contratable si es por plaza; null = ilimitadas. */
   maxSeats: number | null;
   monthlyPrice: number;
-  yearlyPrice: number;
+  /** null = sin facturación anual. */
+  yearlyPrice: number | null;
   currency: string;
   isFree: boolean;
 }
@@ -120,6 +121,8 @@ export interface Subscription {
   cancelAtPeriodEnd: boolean;
   usage: SeatUsage;
   canManageBilling: boolean;
+  /** Pagos configurados en este entorno. */
+  paymentsEnabled: boolean;
 }
 
 /** Formato de error de la API: { statusCode, message, traceId, errors? }. */

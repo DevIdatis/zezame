@@ -17,4 +17,14 @@ export class BillingService {
   subscription(): Observable<Subscription> {
     return this.http.get<Subscription>(`${this.api}/subscription`);
   }
+
+  /** Devuelve la URL de la página de pago de Stripe (solo Owner). */
+  checkout(planCode: string, seats: number): Observable<{ url: string }> {
+    return this.http.post<{ url: string }>(`${this.api}/checkout`, { planCode, seats });
+  }
+
+  /** Devuelve la URL del portal de cliente de Stripe (solo Owner). */
+  portal(): Observable<{ url: string }> {
+    return this.http.post<{ url: string }>(`${this.api}/portal`, {});
+  }
 }

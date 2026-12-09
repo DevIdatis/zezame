@@ -281,16 +281,6 @@ namespace Zezame.Infrastructure.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("description");
 
-                    b.Property<string>("ExternalMonthlyPriceId")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("externalmonthlypriceid");
-
-                    b.Property<string>("ExternalYearlyPriceId")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("externalyearlypriceid");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("isactive");
@@ -326,7 +316,7 @@ namespace Zezame.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updatedat");
 
-                    b.Property<decimal>("YearlyPrice")
+                    b.Property<decimal?>("YearlyPrice")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("yearlyprice");
@@ -352,24 +342,22 @@ namespace Zezame.Infrastructure.Migrations
                             MaxSeats = 5,
                             MonthlyPrice = 0m,
                             Name = "Gratis",
-                            SortOrder = 0,
-                            YearlyPrice = 0m
+                            SortOrder = 0
                         },
                         new
                         {
                             Id = new Guid("0b7f1a2c-0000-4000-8000-000000000002"),
-                            Code = "pro",
+                            Code = "starter",
                             CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
                             Currency = "EUR",
-                            Description = "Paga solo por las plazas que necesitas.",
+                            Description = "Para equipos que crecen: paga solo por cada persona.",
                             IsActive = true,
                             IsDeleted = false,
                             IsPerSeat = true,
-                            MaxSeats = 100,
-                            MonthlyPrice = 6m,
-                            Name = "Pro",
-                            SortOrder = 1,
-                            YearlyPrice = 60m
+                            MaxSeats = 25,
+                            MonthlyPrice = 1.23m,
+                            Name = "Starter",
+                            SortOrder = 1
                         },
                         new
                         {
@@ -377,14 +365,13 @@ namespace Zezame.Infrastructure.Migrations
                             Code = "business",
                             CreatedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
                             Currency = "EUR",
-                            Description = "Usuarios ilimitados con tarifa fija.",
+                            Description = "Para organizaciones grandes, sin límite de personas.",
                             IsActive = true,
                             IsDeleted = false,
-                            IsPerSeat = false,
-                            MonthlyPrice = 149m,
+                            IsPerSeat = true,
+                            MonthlyPrice = 2.45m,
                             Name = "Business",
-                            SortOrder = 2,
-                            YearlyPrice = 1490m
+                            SortOrder = 2
                         });
                 });
 

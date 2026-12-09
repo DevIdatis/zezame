@@ -185,6 +185,13 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ITokenIssuer>(sp => sp.GetRequiredService<AuthService>());
 builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<SubscriptionService>();
+builder.Services.Configure<Zezame.Api.Billing.StripeOptions>(builder.Configuration.GetSection("Stripe"));
+// La clave secreta puede venir como Stripe:SecretKey o como ApiKeys:Stripe (nombre usado en user-secrets).
+builder.Services.PostConfigure<Zezame.Api.Billing.StripeOptions>(o => {
+    if (string.IsNullOrWhiteSpace(o.SecretKey)) o.SecretKey = builder.Configuration["ApiKeys:Stripe"];
+});
+builder.Services.AddSingleton<Zezame.Api.Billing.IPaymentGateway, Zezame.Api.Billing.StripePaymentGateway>();
+builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<SeatService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();

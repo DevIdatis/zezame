@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.PostgreSql;
+using Zezame.Api.Billing;
 using Zezame.Api.Email;
 using Zezame.Infrastructure.Persistence;
 
@@ -25,7 +26,10 @@ namespace Zezame.Tests.Infrastructure {
             .WithPassword("test")
             .Build();
 
+        public const string WebhookSecret = "whsec_test_solo_para_integracion";
+
         public CapturingEmailSender Emails { get; } = new();
+        public FakePaymentGateway Payments { get; } = new(WebhookSecret);
 
         public async Task InitializeAsync() {
             await _db.StartAsync();
@@ -36,6 +40,11 @@ namespace Zezame.Tests.Infrastructure {
             Environment.SetEnvironmentVariable("Email__Provider", "Log");
             Environment.SetEnvironmentVariable("RateLimiting__AuthPermitLimit", "100000");
             Environment.SetEnvironmentVariable("FrontendUrl", "http://localhost:4200");
+            // Pagos: pasarela falsa (sin red), con verificación de firma real de Stripe.
+            Environment.SetEnvironmentVariable("Stripe__SecretKey", "sk_test_falsa");
+            Environment.SetEnvironmentVariable("Stripe__WebhookSecret", WebhookSecret);
+            Environment.SetEnvironmentVariable("Stripe__Products__starter", FakePaymentGateway.StarterProduct);
+            Environment.SetEnvironmentVariable("Stripe__Products__business", FakePaymentGateway.BusinessProduct);
 
             using var scope = Services.CreateScope();
             await scope.ServiceProvider.GetRequiredService<ZezameDbContext>().Database.MigrateAsync();
@@ -46,6 +55,8 @@ namespace Zezame.Tests.Infrastructure {
             builder.ConfigureTestServices(services => {
                 services.RemoveAll<IEmailSender>();
                 services.AddSingleton<IEmailSender>(Emails);
+                services.RemoveAll<IPaymentGateway>();
+                services.AddSingleton<IPaymentGateway>(Payments);
             });
         }
 

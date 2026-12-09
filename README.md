@@ -127,6 +127,22 @@ Sin `RESEND_APITOKEN`, los emails (verificación, reset, invitaciones) no se env
 log de la API con su enlace (`Email:Provider=Log`). Para enviar de verdad, define `RESEND_APITOKEN`
 (o `Email:Provider=Resend`).
 
+### Pagos con Stripe (modo de pruebas)
+
+Sin `Stripe:SecretKey`, Facturación muestra los planes pero no permite contratar. Para probar pagos:
+
+```bash
+cd zezame-backend
+dotnet user-secrets set "ApiKeys:Stripe" "sk_test_..." --project Zezame.Api   # o Stripe:SecretKey
+# Reenvía los webhooks a la API local (--skip-verify: certificado de desarrollo).
+# Con STRIPE_API_KEY definida no hace falta "stripe login"; "stripe listen --print-secret" muestra el whsec_...
+stripe listen --forward-to https://localhost:7107/api/billing/webhook --skip-verify
+dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..." --project Zezame.Api
+```
+
+Los productos de Stripe de cada plan se configuran en `Stripe:Products` (ver `appsettings.Development.json`).
+Para pagar, usa la tarjeta de prueba `4242 4242 4242 4242` con cualquier fecha futura y cualquier CVC.
+
 ### Tests del backend
 
 Tests de integración con PostgreSQL **desechable** (Testcontainers). Necesitan Docker en marcha y

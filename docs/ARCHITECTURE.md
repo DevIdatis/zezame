@@ -79,8 +79,23 @@ por campo.
 - `ChangePlanAsync` bloquea la organización igual que las operaciones de plazas, así que un cambio de plan y una
   invitación simultáneos se serializan.
 - Bajar de plan nunca desactiva usuarios (decisión 2026-12-09): solo bloquea crecer mientras `overLimit`.
-- Los cambios de plan llegarán solo por el proveedor de pagos (Fase 8) o por la administración de plataforma
-  (Fase 9). No existe un endpoint público para cambiar de plan sin pagar.
+- Los cambios de plan llegan solo por el proveedor de pagos o por la administración de plataforma (Fase 9).
+  No existe un endpoint para cambiar de plan sin pagar.
+
+## Pagos (Stripe)
+
+- `IPaymentGateway` aísla a Stripe (`StripePaymentGateway`). Los tests usan una pasarela simulada con la
+  verificación de firma real.
+- **Fuente de verdad: Stripe.** `PaymentService.HandleWebhookAsync` verifica la firma, toma el id de la
+  suscripción del evento y la **relee de Stripe** antes de aplicar nada. Nunca se confía en el contenido del
+  evento ni en lo que diga el navegador al volver del checkout.
+- La organización se identifica por `metadata.organization_id`, que se fija al crear el checkout.
+- Las plazas cobradas mandan sobre el máximo del catálogo (`EnforceSeatMaximum = false` en la sincronización).
+- Los errores de Stripe en acciones del usuario se registran con detalle y se devuelven como 503 con un mensaje
+  genérico. En el webhook se propagan (500), para que Stripe reintente.
+- Configuración: la clave secreta (`ApiKeys:Stripe` o `Stripe:SecretKey`) y `Stripe:WebhookSecret` como secretos (user-secrets o variables de entorno);
+  `Stripe:Products` y `Stripe:AutomaticTax` en `appsettings.{Entorno}.json` (los de pruebas están en
+  `appsettings.Development.json`). `AutomaticTax` exige tener Stripe Tax activo en la cuenta.
 
 ## Email
 

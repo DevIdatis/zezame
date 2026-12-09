@@ -8,12 +8,15 @@ using Zezame.Domain.Interfaces;
 
 namespace Zezame.Api.Controllers {
     /// <summary>
-    /// Planes y suscripción. El catálogo es público (página de precios). La suscripción
-    /// la ven Admin y Owner; solo el Owner podrá gestionar el pago (Fase 8).
+    /// Planes, suscripción y pagos. El catálogo es público (página de precios). La
+    /// suscripción la ven Admin y Owner; contratar y gestionar el pago es solo del Owner.
     /// </summary>
     [Route("api/billing")]
-    public class BillingController(SubscriptionService subscriptions, SeatService seats, ITenantContext tenant)
-        : ApiControllerBase {
+    public class BillingController(
+        SubscriptionService subscriptions,
+        SeatService seats,
+        PaymentService payments,
+        ITenantContext tenant) : ApiControllerBase {
 
         [HttpGet("plans")]
         [AllowAnonymous]
@@ -27,7 +30,27 @@ namespace Zezame.Api.Controllers {
             var usage = await seats.GetUsageAsync(orgId);
             // El rol de los claims lo fija TenantResolutionMiddleware desde la BD.
             var isOwner = User.IsInRole(nameof(OrganizationRole.Owner));
-            return Ok(await subscriptions.GetForOrganizationAsync(orgId, usage, isOwner));
+            return Ok(await subscriptions.GetForOrganizationAsync(orgId, usage, isOwner, payments.PaymentsEnabled));
+        }
+
+        [HttpPost("checkout")]
+        [Authorize(Policy = "RequireOwner")]
+        public async Task<ActionResult<RedirectDto>> Checkout(CheckoutDto dto)
+            => Ok(new RedirectDto(await payments.StartCheckoutAsync(CurrentUserId, dto.PlanCode, dto.Seats)));
+
+        [HttpPost("portal")]
+        [Authorize(Policy = "RequireOwner")]
+        public async Task<ActionResult<RedirectDto>> Portal()
+            => Ok(new RedirectDto(await payments.OpenPortalAsync()));
+
+        /// <summary>Webhook del proveedor de pagos. Anónimo: lo autentica la firma.</summary>
+        [HttpPost("webhook")]
+        [AllowAnonymous]
+        public async Task<IActionResult> Webhook() {
+            using var reader = new StreamReader(Request.Body);
+            var json = await reader.ReadToEndAsync();
+            await payments.HandleWebhookAsync(json, Request.Headers["Stripe-Signature"]);
+            return Ok();
         }
     }
 }

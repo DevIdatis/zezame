@@ -2,7 +2,7 @@
 
 > Documento vivo: estado **verificado en código y tests** de la transformación de Zezame en un SaaS
 > multi-tenant. Sustituye a cualquier estado indicado en mensajes de commit o conversaciones.
-> Última revisión: 2026-12-09 (Fase 7).
+> Última revisión: 2026-12-09 (Fase 8).
 
 ## Numeración
 
@@ -19,8 +19,8 @@ de la interfaz de React a Angular, ya cerrada.
 | 4 | Autenticación | ✅ Completada | JWT de 15 min **validando caducidad**, refresh rotatorio con detección de reutilización, verificación de email, reset, cambio de contraseña. |
 | 5 | Roles y permisos | ✅ Completada | Gestión de miembros (rol, desactivar/reactivar, transferir propiedad), `RolePolicy`, rol real leído de BD en cada petición. |
 | 6 | Invitaciones | ✅ Completada | Ver §Fase 6. 25 casos de integración en `InvitationTests` (37 en total en el backend). |
-| 7 | Suscripciones | ✅ Completada | Ver §Fase 7. 10 tests de integración (47 en total). |
-| 8 | Stripe | ⏳ Pendiente | Requiere cuenta y claves de prueba de Stripe. |
+| 7 | Suscripciones | ✅ Completada | Ver §Fase 7. 10 tests de integración. |
+| 8 | Stripe | ✅ Completada | Ver §Fase 8. 11 tests de integración y 4 de mapeo (62 en total). Verificada de extremo a extremo con la cuenta de pruebas. |
 | 9 | Administración de plataforma | ⏳ Pendiente | `User.IsPlatformAdmin` existe; no hay endpoints. |
 | 10 | Seguridad | 🟡 Parcial | Ver "Pendientes conocidos". |
 | 11 | Production readiness | ⏳ Pendiente | |
@@ -41,13 +41,14 @@ de la interfaz de React a Angular, ya cerrada.
 
 ## Fase 7: suscripciones (criterios de aceptación)
 
-- Catálogo `Plan` en BD (sembrado en la migración `Subscriptions`). Precios provisionales en EUR, sin impuestos:
+- Catálogo `Plan` en BD (migraciones `Subscriptions` y `StripeCatalog`). Precios en EUR sin IVA, solo mensuales
+  (decisión 2026-12-09, alineada con los productos de Stripe):
 
-  | Plan | Modelo | Plazas | Mensual | Anual |
-  |---|---|---|---|---|
-  | Gratis (`free`) | Fijo | 5 | 0 € | 0 € |
-  | Pro (`pro`) | Por plaza | 1–100 contratadas | 6 €/plaza | 60 €/plaza |
-  | Business (`business`) | Fijo | Ilimitadas | 149 € | 1.490 € |
+  | Plan | Modelo | Plazas | Mensual |
+  |---|---|---|---|
+  | Gratis (`free`) | Fijo | 5 | 0 € |
+  | Starter (`starter`) | Por plaza | 1–25 contratadas | 1,23 €/plaza |
+  | Business (`business`) | Por plaza | Sin máximo | 2,45 €/plaza |
 
 - Cada organización tiene **una** `Subscription` (plan, estado, periodo, plazas, fechas e ids externos para Stripe).
   Toda organización nueva nace en Gratis. La migración da de alta en Gratis a las organizaciones existentes.
@@ -59,6 +60,42 @@ de la interfaz de React a Angular, ya cerrada.
   de plataforma (Fase 9). **No hay endpoint de cambio de plan sin pago.**
 - Frontend: página **Facturación** (Admin u Owner) con el plan actual, las plazas y el catálogo con precios mensuales y anuales.
   La página Equipo muestra el plan y un aviso de exceso de plazas.
+
+## Fase 8: Stripe (criterios de aceptación)
+
+- **Contratar:** el Owner elige plan y plazas en Facturación y se le redirige a **Stripe Checkout**. La tarjeta
+  solo se introduce en Stripe; Zezame no recibe ni guarda datos de pago. Plazas: mínimo los usuarios activos,
+  máximo el del plan.
+- **Gestionar:** cambiar plazas o plan, la tarjeta y las facturas, o cancelar, en el **portal de cliente** de Stripe.
+- **Sincronización:** la suscripción local solo cambia por webhook (`POST /api/billing/webhook`) con firma
+  verificada. Cada evento relee la suscripción de Stripe, así que los eventos repetidos o desordenados son inocuos.
+  Se ignoran los eventos tardíos de suscripciones antiguas.
+- **Estados:** `active` y `trialing` aplican el plan; `past_due` lo mantiene (periodo de gracia); `unpaid`,
+  `incomplete` y `paused` aplican Gratis; `canceled` vuelve a Gratis conservando el cliente.
+- Los planes se identifican por **producto** de Stripe (`Stripe:Products:{código}`). El precio cobrado es el
+  precio por defecto del producto.
+- Solo el Owner contrata o abre el portal (403 para el resto). Con una suscripción de pago activa no se puede
+  abrir otro checkout (409).
+
+- **IVA:** Stripe Tax automático (`Stripe:AutomaticTax`). Precios sin IVA; Stripe lo añade según la dirección de
+  facturación, que es obligatoria, y permite indicar el NIF.
+- **Portal (cuenta de pruebas):** configuración `bpc_1UkkN4GV706UslOhj23X5kRX`, creada por API el 2026-12-09.
+  Permite cancelar al final del periodo, cambiar entre Starter (1–25 plazas) y Business (sin máximo) con
+  prorrateo, ver facturas y cambiar la tarjeta y los datos fiscales. En producción hay que crear una equivalente.
+
+**Verificado de extremo a extremo con la cuenta de pruebas (2026-12-09), usando la Stripe CLI y una base desechable:**
+
+1. Pago de Starter con 2 plazas y la tarjeta 4242: 2,46 € + 21 % de IVA. Los webhooks `created` y
+   `checkout.session.completed` dejan el plan activo.
+2. En el portal, cambio a Business con 3 plazas (con prorrateo): se sincroniza.
+3. Cancelación en el portal: se ve como «Termina el …».
+4. Fin de la suscripción: vuelve a Gratis y conserva el cliente.
+
+La prueba destapó un fallo, ya corregido: con la API 2026-11 el portal programa la cancelación con `cancel_at`,
+no con `cancel_at_period_end`.
+
+Las descripciones de los productos de pruebas se alinearon con el catálogo el 2026-12-09 («De 1 a 25 usuarios» y
+«Usuarios ilimitados»). En producción hay que usar los mismos textos.
 
 ## Pendientes conocidos (priorizados)
 

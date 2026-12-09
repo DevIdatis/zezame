@@ -1,7 +1,7 @@
 namespace Zezame.Api.Models.DTOs {
     public record PlanDto(
         string Code, string Name, string Description, bool IsPerSeat, int? MaxSeats,
-        decimal MonthlyPrice, decimal YearlyPrice, string Currency, bool IsFree);
+        decimal MonthlyPrice, decimal? YearlyPrice, string Currency, bool IsFree);
 
     /// <summary>
     /// Suscripción de la organización. <c>Plan</c> es el contratado; <c>EffectivePlan</c>
@@ -18,5 +18,9 @@ namespace Zezame.Api.Models.DTOs {
         DateTime? TrialEndsAt,
         bool CancelAtPeriodEnd,
         SeatUsageDto Usage,
-        bool CanManageBilling);
+        bool CanManageBilling,
+        bool PaymentsEnabled);
+
+    public record CheckoutDto(string PlanCode, int Seats);
+    public record RedirectDto(string Url);
 }

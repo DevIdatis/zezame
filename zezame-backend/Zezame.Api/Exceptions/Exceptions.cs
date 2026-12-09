@@ -19,6 +19,11 @@ namespace Zezame.Api.Exceptions {
     }
 
     /// <summary>409: la operación choca con el estado actual (duplicados, límite de plazas, estado no válido).</summary>
+    /// <summary>Servicio externo no configurado o no disponible (503).</summary>
+    public class ServiceUnavailableException : Exception {
+        public ServiceUnavailableException(string message) : base(message) { }
+    }
+
     public class ConflictException : Exception {
         public ConflictException(string message) : base(message) { }
     }

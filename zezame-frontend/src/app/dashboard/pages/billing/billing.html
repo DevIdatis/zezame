@@ -7,6 +7,30 @@
     </div>
   </div>
 
+  @if (banner(); as b) {
+    <div
+      class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
+      [class]="
+        b.kind === 'success'
+          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+          : b.kind === 'error'
+            ? 'bg-coral/10 text-coral border border-coral/30'
+            : 'bg-cyan/10 text-foreground border border-cyan/30'
+      "
+      [attr.role]="b.kind === 'error' ? 'alert' : 'status'"
+    >
+      <span class="flex items-center gap-2">
+        @if (confirming()) {
+          <lucide-icon [img]="icons.RefreshCw" class="w-4 h-4 animate-spin" aria-hidden="true"></lucide-icon>
+        }
+        {{ b.text }}
+      </span>
+      @if (!confirming()) {
+        <button type="button" (click)="banner.set(null)" class="text-xs font-semibold hover:underline">Cerrar</button>
+      }
+    </div>
+  }
+
   @if (loading()) {
     <div class="space-y-4 animate-pulse" aria-busy="true" aria-label="Cargando facturación">
       <div class="h-40 rounded-2xl bg-muted"></div>
@@ -65,12 +89,32 @@
         <p class="text-sm text-muted-foreground">{{ sub.plan.description }}</p>
         @if (!sub.plan.isFree) {
           <p class="text-sm">
+            @if (sub.seats) {
+              {{ sub.seats }} plazas ·
+            }
             Facturación {{ sub.billingPeriod === 'Monthly' ? 'mensual' : 'anual' }}
             @if (sub.currentPeriodEnd) {
               · {{ sub.cancelAtPeriodEnd ? 'Termina' : 'Se renueva' }} el
               {{ sub.currentPeriodEnd | date: 'dd/MM/yyyy' }}
             }
           </p>
+          @if (sub.cancelAtPeriodEnd) {
+            <p class="text-sm text-amber-700">
+              Has cancelado la suscripción: al terminar el periodo pasarás al plan Gratis.
+            </p>
+          }
+        }
+        @if (sub.canManageBilling && sub.paymentsEnabled && (hasPaidPlan() || fallbackToFree())) {
+          <button
+            type="button"
+            (click)="openPortal()"
+            [disabled]="redirecting() !== null"
+            class="mt-2 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-gradient-to-r from-coral to-yellow text-white font-semibold disabled:opacity-60"
+          >
+            <lucide-icon [img]="icons.ExternalLink" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+            {{ redirecting() === 'portal' ? 'Abriendo…' : 'Gestionar suscripción' }}
+          </button>
+          <p class="text-xs text-muted-foreground">Cambia plazas o plan, tarjeta y facturas, o cancela, en el portal seguro de Stripe.</p>
         }
       </div>
 
@@ -119,19 +163,21 @@
     <section class="space-y-4" aria-labelledby="plans-title">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 id="plans-title" class="text-xl font-display font-semibold">Planes</h2>
-        <div class="flex items-center gap-1 bg-muted rounded-lg p-1" role="group" aria-label="Periodo de facturación">
-          @for (p of ['Monthly', 'Yearly']; track p) {
-            <button
-              type="button"
-              (click)="period.set($any(p))"
-              [attr.aria-pressed]="period() === p"
-              class="px-4 py-1.5 rounded-md text-sm font-medium transition-colors"
-              [class]="period() === p ? 'bg-card shadow text-coral' : 'text-muted-foreground hover:text-foreground'"
-            >
-              {{ p === 'Monthly' ? 'Mensual' : 'Anual' }}
-            </button>
-          }
-        </div>
+@if (hasYearly()) {
+                  <div class="flex items-center gap-1 bg-muted rounded-lg p-1" role="group" aria-label="Periodo de facturación">
+            @for (p of ['Monthly', 'Yearly']; track p) {
+              <button
+                type="button"
+                (click)="period.set($any(p))"
+                [attr.aria-pressed]="period() === p"
+                class="px-4 py-1.5 rounded-md text-sm font-medium transition-colors"
+                [class]="period() === p ? 'bg-card shadow text-coral' : 'text-muted-foreground hover:text-foreground'"
+              >
+                {{ p === 'Monthly' ? 'Mensual' : 'Anual' }}
+              </button>
+            }
+          </div>
+        }
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -152,7 +198,7 @@
               <span class="text-3xl font-display font-bold">{{ price(plan) }}</span>
               <span class="text-sm text-muted-foreground"> {{ priceSuffix(plan) }}</span>
             </p>
-            <p class="mt-1 text-xs min-h-[2rem] text-emerald-700">
+            <p class="mt-1 text-xs text-emerald-700" [class.min-h-[2rem]]="hasYearly()">
               @if (period() === 'Yearly' && yearlySaving(plan) > 0) {
                 Ahorras un {{ yearlySaving(plan) }}% frente al pago mensual
               }
@@ -166,22 +212,83 @@
                 </li>
               }
             </ul>
-            <button
-              type="button"
-              disabled
-              class="mt-6 h-11 rounded-xl font-semibold border-2 border-border text-muted-foreground cursor-not-allowed"
-            >
-              {{ isCurrent(plan) ? 'Tu plan' : 'Disponible próximamente' }}
-            </button>
+            <div class="mt-6 space-y-3">
+              @if (isCurrent(plan)) {
+                <button type="button" disabled class="w-full h-11 rounded-xl font-semibold border-2 border-coral/40 text-coral">
+                  Tu plan
+                </button>
+              } @else if (plan.isFree) {
+                <p class="text-xs text-center text-muted-foreground">
+                  @if (hasPaidPlan()) {
+                    Para volver a Gratis, cancela la suscripción desde «Gestionar suscripción».
+                  }
+                </p>
+              } @else if (hasPaidPlan()) {
+                <button
+                  type="button"
+                  (click)="openPortal()"
+                  [disabled]="redirecting() !== null || !!blockedReason()"
+                  class="w-full h-11 rounded-xl font-semibold border-2 border-border hover:border-coral disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  Cambiar a {{ plan.name }}
+                </button>
+              } @else {
+                @if (plan.isPerSeat) {
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="text-sm font-medium" [attr.for]="'seats-' + plan.code">Plazas</label>
+                    <div class="flex items-center gap-1">
+                      <button
+                        type="button"
+                        (click)="setSeats(plan, seatsFor(plan) - 1)"
+                        [disabled]="seatsFor(plan) <= minSeats()"
+                        class="w-8 h-8 rounded-lg border border-border flex items-center justify-center disabled:opacity-40"
+                        [attr.aria-label]="'Quitar una plaza de ' + plan.name"
+                      >
+                        <lucide-icon [img]="icons.Minus" class="w-4 h-4"></lucide-icon>
+                      </button>
+                      <input
+                        [id]="'seats-' + plan.code"
+                        type="number"
+                        [min]="minSeats()"
+                        [max]="plan.maxSeats ?? 1000"
+                        [value]="seatsFor(plan)"
+                        (change)="setSeats(plan, $any($event.target).valueAsNumber)"
+                        class="w-16 h-8 rounded-lg border border-border bg-background text-center"
+                      />
+                      <button
+                        type="button"
+                        (click)="setSeats(plan, seatsFor(plan) + 1)"
+                        [disabled]="plan.maxSeats !== null && seatsFor(plan) >= plan.maxSeats"
+                        class="w-8 h-8 rounded-lg border border-border flex items-center justify-center disabled:opacity-40"
+                        [attr.aria-label]="'Añadir una plaza a ' + plan.name"
+                      >
+                        <lucide-icon [img]="icons.Plus" class="w-4 h-4"></lucide-icon>
+                      </button>
+                    </div>
+                  </div>
+                  <p class="text-xs text-muted-foreground">
+                    Total: <strong class="text-foreground">{{ total(plan) }} / mes</strong> + IVA
+                  </p>
+                }
+                <button
+                  type="button"
+                  (click)="checkout(plan)"
+                  [disabled]="redirecting() !== null || !!blockedReason()"
+                  class="w-full h-11 rounded-xl font-semibold bg-gradient-to-r from-coral to-yellow text-white disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {{ redirecting() === plan.code ? 'Redirigiendo a Stripe…' : 'Contratar ' + plan.name }}
+                </button>
+              }
+            </div>
           </article>
         }
       </div>
 
       <p class="text-xs text-muted-foreground">
-        Precios sin impuestos. La contratación y el cambio de plan con pago online se activarán con la integración de
-        pagos.
-        @if (!sub.canManageBilling) {
-          Solo el propietario de la organización podrá cambiar el plan.
+        Precios sin IVA. El pago se realiza en la página segura de Stripe: Zezame no recibe ni guarda los datos de tu
+        tarjeta.
+        @if (blockedReason(); as reason) {
+          <strong class="block mt-1 text-foreground">{{ reason }}</strong>
         }
       </p>
     </section>

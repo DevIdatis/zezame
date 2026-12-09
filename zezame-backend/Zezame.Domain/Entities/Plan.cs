@@ -2,15 +2,15 @@ using Zezame.Domain.Base;
 
 namespace Zezame.Domain.Entities {
     /// <summary>
-    /// Plan comercial del catálogo. Los precios viven en BD (semilla en la migración
-    /// <c>Subscriptions</c>) para poder cambiarlos sin desplegar.
+    /// Plan comercial del catálogo. Los precios mostrados viven en BD; el cobro lo hace
+    /// el proveedor de pagos con el producto configurado en <c>Stripe:Products:{Code}</c>.
     /// </summary>
     public class Plan : BaseEntity {
         public const string FreeCode = "free";
-        public const string ProCode = "pro";
+        public const string StarterCode = "starter";
         public const string BusinessCode = "business";
 
-        /// <summary>Identificador estable (free, pro, business). Único.</summary>
+        /// <summary>Identificador estable (free, starter, business). Único.</summary>
         public string Code { get; set; } = null!;
         public string Name { get; set; } = null!;
         public string Description { get; set; } = string.Empty;
@@ -29,18 +29,14 @@ namespace Zezame.Domain.Entities {
 
         /// <summary>Precio mensual (por plaza si <see cref="IsPerSeat"/>).</summary>
         public decimal MonthlyPrice { get; set; }
-        /// <summary>Precio anual (por plaza si <see cref="IsPerSeat"/>).</summary>
-        public decimal YearlyPrice { get; set; }
+        /// <summary>Precio anual (por plaza si <see cref="IsPerSeat"/>); null = sin facturación anual.</summary>
+        public decimal? YearlyPrice { get; set; }
         public string Currency { get; set; } = "EUR";
 
         /// <summary>Visible y contratable. Los planes retirados se conservan para las suscripciones existentes.</summary>
         public bool IsActive { get; set; } = true;
         public int SortOrder { get; set; }
 
-        // Identificadores de precio en el proveedor de pagos (Fase 8).
-        public string? ExternalMonthlyPriceId { get; set; }
-        public string? ExternalYearlyPriceId { get; set; }
-
-        public bool IsFree => MonthlyPrice == 0 && YearlyPrice == 0;
+        public bool IsFree => MonthlyPrice == 0 && (YearlyPrice ?? 0) == 0;
     }
 }

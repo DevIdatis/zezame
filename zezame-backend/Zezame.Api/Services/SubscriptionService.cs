@@ -14,7 +14,15 @@ namespace Zezame.Api.Services {
         int? Seats,
         SubscriptionStatus Status = SubscriptionStatus.Active,
         DateTime? CurrentPeriodEnd = null,
-        DateTime? TrialEndsAt = null);
+        DateTime? TrialEndsAt = null,
+        bool CancelAtPeriodEnd = false,
+        string? ExternalCustomerId = null,
+        string? ExternalSubscriptionId = null,
+        /// <summary>
+        /// false cuando el cambio viene del proveedor de pagos: lo cobrado manda aunque
+        /// supere el máximo del catálogo (p. ej. plazas cambiadas desde el portal).
+        /// </summary>
+        bool EnforceSeatMaximum = true);
 
     /// <summary>
     /// Planes y suscripciones (Fase 7).
@@ -63,7 +71,7 @@ namespace Zezame.Api.Services {
             if (plan.IsPerSeat) {
                 if (cmd.Seats is not int n || n < 1)
                     throw new InvalidOperationException("Indica cuántas plazas quieres contratar (mínimo 1).");
-                if (plan.MaxSeats is int max && n > max)
+                if (cmd.EnforceSeatMaximum && plan.MaxSeats is int max && n > max)
                     throw new InvalidOperationException($"El plan {plan.Name} admite como máximo {max} plazas.");
                 seats = n;
             }
@@ -85,8 +93,11 @@ namespace Zezame.Api.Services {
                 sub.Status = cmd.Status;
                 sub.CurrentPeriodEnd = plan.IsFree ? null : cmd.CurrentPeriodEnd;
                 sub.TrialEndsAt = cmd.TrialEndsAt;
-                sub.CancelAtPeriodEnd = false;
+                sub.CancelAtPeriodEnd = cmd.CancelAtPeriodEnd;
                 sub.CanceledAt = cmd.Status == SubscriptionStatus.Canceled ? DateTime.UtcNow : null;
+                if (cmd.ExternalCustomerId is not null) sub.ExternalCustomerId = cmd.ExternalCustomerId;
+                // Volver a un plan sin pago desvincula la suscripción externa (el cliente se conserva).
+                sub.ExternalSubscriptionId = plan.IsFree ? null : cmd.ExternalSubscriptionId ?? sub.ExternalSubscriptionId;
 
                 if (isNew) await subscriptions.AddAsync(sub);
                 else await subscriptions.UpdateAsync(sub);
@@ -94,18 +105,20 @@ namespace Zezame.Api.Services {
             });
         }
 
-        public async Task<SubscriptionDto> GetForOrganizationAsync(Guid organizationId, SeatUsageDto usage, bool canManageBilling) {
+        public async Task<SubscriptionDto> GetForOrganizationAsync(
+            Guid organizationId, SeatUsageDto usage, bool canManageBilling, bool paymentsEnabled) {
             var entitlement = await GetEntitlementAsync(organizationId);
             var sub = entitlement.Subscription;
             var effective = ToDto(entitlement.Plan);
             if (sub is null) {
                 return new SubscriptionDto(effective, effective, nameof(SubscriptionStatus.Active),
-                    nameof(BillingPeriod.Monthly), null, DateTime.UtcNow, null, null, false, usage, canManageBilling);
+                    nameof(BillingPeriod.Monthly), null, DateTime.UtcNow, null, null, false, usage, canManageBilling,
+                    paymentsEnabled);
             }
             return new SubscriptionDto(
                 ToDto(sub.Plan), effective, sub.Status.ToString(), sub.BillingPeriod.ToString(), sub.Seats,
                 sub.CurrentPeriodStart, sub.CurrentPeriodEnd, sub.TrialEndsAt, sub.CancelAtPeriodEnd,
-                usage, canManageBilling);
+                usage, canManageBilling, paymentsEnabled);
         }
 
         private async Task<Plan> RequireFreePlanAsync()

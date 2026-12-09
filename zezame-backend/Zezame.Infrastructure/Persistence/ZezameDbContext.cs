@@ -252,29 +252,28 @@ namespace Zezame.Infrastructure.Persistence {
             plan.Property(p => p.MonthlyPrice).HasPrecision(10, 2);
             plan.Property(p => p.YearlyPrice).HasPrecision(10, 2);
             plan.Property(p => p.Currency).HasMaxLength(3).IsRequired();
-            plan.Property(p => p.ExternalMonthlyPriceId).HasMaxLength(100);
-            plan.Property(p => p.ExternalYearlyPriceId).HasMaxLength(100);
             plan.Ignore(p => p.IsFree);
 
-            // Catálogo inicial. Precios provisionales (decisión de negocio, editables en BD).
+            // Catálogo (decisión 2026-12-09). Precios sin IVA, solo mensuales; deben coincidir
+            // con los productos de Stripe configurados en Stripe:Products.
             var seededAt = new DateTime(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc);
             plan.HasData(
                 new Plan {
                     Id = PlanIds.Free, Code = Plan.FreeCode, Name = "Gratis",
                     Description = "Para equipos pequeños que empiezan a medir su tiempo.",
-                    IsPerSeat = false, MaxSeats = 5, MonthlyPrice = 0m, YearlyPrice = 0m,
+                    IsPerSeat = false, MaxSeats = 5, MonthlyPrice = 0m, YearlyPrice = null,
                     SortOrder = 0, CreatedAt = seededAt
                 },
                 new Plan {
-                    Id = PlanIds.Pro, Code = Plan.ProCode, Name = "Pro",
-                    Description = "Paga solo por las plazas que necesitas.",
-                    IsPerSeat = true, MaxSeats = 100, MonthlyPrice = 6m, YearlyPrice = 60m,
+                    Id = PlanIds.Starter, Code = Plan.StarterCode, Name = "Starter",
+                    Description = "Para equipos que crecen: paga solo por cada persona.",
+                    IsPerSeat = true, MaxSeats = 25, MonthlyPrice = 1.23m, YearlyPrice = null,
                     SortOrder = 1, CreatedAt = seededAt
                 },
                 new Plan {
                     Id = PlanIds.Business, Code = Plan.BusinessCode, Name = "Business",
-                    Description = "Usuarios ilimitados con tarifa fija.",
-                    IsPerSeat = false, MaxSeats = null, MonthlyPrice = 149m, YearlyPrice = 1490m,
+                    Description = "Para organizaciones grandes, sin límite de personas.",
+                    IsPerSeat = true, MaxSeats = null, MonthlyPrice = 2.45m, YearlyPrice = null,
                     SortOrder = 2, CreatedAt = seededAt
                 });
 
