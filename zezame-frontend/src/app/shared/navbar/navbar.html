@@ -79,9 +79,9 @@
 </nav>
 
 <app-login-register
-  [isOpen]="showLogin"
-  [isSignUp]="signUp"
-  (close)="showLogin = false"
+  [isOpen]="modal.mode() !== null"
+  [isSignUp]="modal.mode() === 'signup'"
+  (close)="modal.close()"
   (login)="handleLogin()"
 >
 </app-login-register>

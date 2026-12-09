@@ -71,6 +71,13 @@
               <p role="alert" class="text-sm text-coral bg-coral/10 rounded-xl px-4 py-2">{{ error() }}</p>
             }
 
+            <p class="text-xs text-center text-muted-foreground">
+          Al unirte aceptas los
+          <a href="/legal/terminos" target="_blank" rel="noopener" class="text-coral underline">Términos</a>
+          y la
+          <a href="/legal/privacidad" target="_blank" rel="noopener" class="text-coral underline">Política de privacidad</a>.
+        </p>
+
             <button
               type="submit"
               [disabled]="submitting()"

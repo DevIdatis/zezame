@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { LucideAngularModule, Clock, Menu } from 'lucide-angular';
 import { LoginRegister } from '../../auth/login-register/login-register';
+import { AuthModalService } from '../../core/services/auth-modal.service';
 
 @Component({
   selector: 'app-navbar',
@@ -13,24 +14,19 @@ export class Navbar {
   private router = inject(Router);
   Clock = Clock;
   Menu = Menu;
+  readonly modal = inject(AuthModalService);
   isOpen = false;
-  signUp = false;
-  showLogin = false;
-
-  constructor() {}
 
   handleLogin(): void {
-    this.showLogin = false;
+    this.modal.close();
     this.router.navigate(['/dashboard']);
   }
 
   openLogin(): void {
-    this.showLogin = true;
-    this.signUp = false;
+    this.modal.openLogin();
   }
 
   openSignUp(): void {
-    this.showLogin = true;
-    this.signUp = true;
+    this.modal.openSignUp();
   }
 }

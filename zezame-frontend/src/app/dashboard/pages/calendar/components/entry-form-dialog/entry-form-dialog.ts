@@ -69,7 +69,7 @@ export class EntryFormDialog implements OnChanges {
   readonly isBreak = signal(false);
   readonly endsNextDay = computed(() => this.end() <= this.start());
 
-  readonly actionLabels: Record<string, string> = {
+  readonly actionLabels: Partial<Record<string, string>> = {
     created_manual: 'Creado a mano',
     updated: 'Corregido',
     deleted: 'Borrado',

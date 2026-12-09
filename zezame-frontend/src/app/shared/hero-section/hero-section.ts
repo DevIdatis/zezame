@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthModalService } from '../../core/services/auth-modal.service';
 import { FloatingShapes } from '../floating-shapes/floating-shapes';
 import { LucideAngularModule, Play, ArrowRight, CircleCheck } from 'lucide-angular';
 
@@ -9,10 +10,11 @@ import { LucideAngularModule, Play, ArrowRight, CircleCheck } from 'lucide-angul
   styleUrl: './hero-section.scss',
 })
 export class HeroSection {
+  readonly modal = inject(AuthModalService);
   Play = Play;
   ArrowRight = ArrowRight;
   CircleCheck = CircleCheck;
-  benefits: string[] = ['Sin tarjeta de crédito', 'Configura en 2 minutos', 'Soporte 24/7'];
+  benefits: string[] = ['Plan gratuito sin tarjeta', 'Listo en minutos', 'Informes exportables'];
 
   days: string[] = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 

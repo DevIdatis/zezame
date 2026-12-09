@@ -1,0 +1,277 @@
+<div class="min-h-screen bg-background">
+  <header class="border-b border-border">
+    <div class="container mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <a routerLink="/main" class="flex items-center gap-2 text-sm text-muted-foreground hover:text-coral">
+        <lucide-icon [img]="icons.ArrowLeft" class="w-4 h-4"></lucide-icon>
+        Volver a {{ info.brand }}
+      </a>
+      <nav aria-label="Documentos legales" class="flex flex-wrap gap-4 text-sm">
+        @for (d of docs; track d[0]) {
+          <a
+            [routerLink]="['/legal', d[0]]"
+            class="hover:text-coral"
+            [class.font-semibold]="doc() === d[0]"
+            [attr.aria-current]="doc() === d[0] ? 'page' : null"
+            >{{ d[1] }}</a
+          >
+        }
+      </nav>
+    </div>
+  </header>
+
+  <main class="container mx-auto px-6 py-12 max-w-3xl legal-text">
+    @if (draft) {
+      <div role="note" class="mb-8 flex gap-3 rounded-xl border border-yellow bg-yellow/10 p-4 text-sm">
+        <lucide-icon [img]="icons.TriangleAlert" class="w-5 h-5 shrink-0 text-yellow"></lucide-icon>
+        <p>
+          <strong>Borrador pendiente de revisión.</strong> Este texto está pendiente de completar con los datos del
+          titular y de revisión jurídica. Los campos entre corchetes se sustituirán por los datos definitivos.
+        </p>
+      </div>
+    }
+
+    <h1 class="text-3xl md:text-4xl font-bold font-display mb-2">{{ title() }}</h1>
+    <p class="text-sm text-muted-foreground mb-10">Última actualización: {{ info.lastUpdated }}</p>
+
+    @switch (doc()) {
+      <!-- ===================== AVISO LEGAL ===================== -->
+      @case ('aviso-legal') {
+        <h2>1. Titular del sitio web</h2>
+        <p>
+          En cumplimiento del artículo 10 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio
+          electrónico (LSSI), se informa de que este sitio web y el servicio {{ info.brand }} son titularidad de:
+        </p>
+        <ul>
+          <li>Titular: {{ info.companyName }}</li>
+          <li>NIF: {{ info.taxId }}</li>
+          <li>Domicilio: {{ info.address }}</li>
+          <li>Datos registrales: {{ info.registry }}</li>
+          <li>Email de contacto: {{ info.contactEmail }}</li>
+        </ul>
+
+        <h2>2. Objeto</h2>
+        <p>
+          {{ info.brand }} es una aplicación web de control horario y registro de horas por proyecto para equipos. El uso
+          del servicio por parte de organizaciones y sus usuarios se rige por los
+          <a routerLink="/legal/terminos">Términos y condiciones</a>, y el tratamiento de datos personales por la
+          <a routerLink="/legal/privacidad">Política de privacidad</a>.
+        </p>
+
+        <h2>3. Propiedad intelectual e industrial</h2>
+        <p>
+          El software, el diseño, los textos, los logotipos y demás elementos del sitio son titularidad de
+          {{ info.companyName }} o se usan con licencia. No se permite su reproducción, distribución o transformación
+          sin autorización, salvo lo necesario para usar el servicio. Los datos que introducen los clientes son suyos.
+        </p>
+
+        <h2>4. Responsabilidad</h2>
+        <p>
+          El titular procura que la información del sitio sea correcta y que el servicio esté disponible, pero no
+          garantiza la ausencia de interrupciones o errores. No responde de los contenidos de sitios de terceros
+          enlazados desde este sitio.
+        </p>
+
+        <h2>5. Legislación aplicable</h2>
+        <p>Este aviso legal se rige por la legislación española.</p>
+      }
+
+      <!-- ===================== PRIVACIDAD ===================== -->
+      @case ('privacidad') {
+        <p>
+          Esta política explica cómo se tratan los datos personales en el sitio web y en el servicio {{ info.brand }},
+          conforme al Reglamento (UE) 2016/679 (RGPD) y a la Ley Orgánica 3/2018 (LOPDGDD).
+        </p>
+
+        <h2>1. Quién trata tus datos</h2>
+        <p>Debes distinguir dos situaciones:</p>
+        <ul>
+          <li>
+            <strong>Datos de los clientes y de la cuenta</strong> (quien registra la organización, contacto,
+            facturación): el responsable es {{ info.companyName }}, NIF {{ info.taxId }}, {{ info.address }},
+            {{ info.contactEmail }}. Delegado de protección de datos: {{ info.dpo }}.
+          </li>
+          <li>
+            <strong>Datos que cada organización registra sobre su personal</strong> (fichajes, horas, proyectos y
+            tareas): el responsable es la organización cliente, que es el empleador. {{ info.companyName }} los trata
+            como <em>encargado del tratamiento</em> (art. 28 RGPD), solo para prestar el servicio y siguiendo sus
+            instrucciones, en los términos del contrato de encargo incluido en los
+            <a routerLink="/legal/terminos">Términos</a>. Si eres empleado de una organización cliente, dirige tus
+            solicitudes sobre esos datos a tu empresa.
+          </li>
+        </ul>
+
+        <h2>2. Qué datos tratamos</h2>
+        <ul>
+          <li>Identificación y contacto: nombre, email y organización.</li>
+          <li>Credenciales: la contraseña se guarda cifrada con un algoritmo de resumen (nunca en claro).</li>
+          <li>Uso del servicio: rol, proyectos, tareas, registros de tiempo (inicio, fin, pausas y descripción) y el
+            historial de correcciones (quién, cuándo y motivo).</li>
+          <li>Seguridad: intentos fallidos de acceso, sesiones activas y dirección IP para limitar abusos.</li>
+          <li>Facturación (solo planes de pago): plan, plazas y estado de la suscripción. Los datos de la tarjeta los
+            trata directamente Stripe; {{ info.brand }} no los recibe ni los guarda.</li>
+        </ul>
+
+        <h2>3. Para qué y con qué base jurídica</h2>
+        <ul>
+          <li>Prestar el servicio y gestionar la cuenta: ejecución del contrato (art. 6.1.b RGPD).</li>
+          <li>Cobrar las suscripciones y cumplir obligaciones fiscales y contables: ejecución del contrato y obligación
+            legal (art. 6.1.b y 6.1.c).</li>
+          <li>Seguridad del servicio y prevención de accesos indebidos: interés legítimo (art. 6.1.f).</li>
+          <li>Emails de servicio (verificación, invitaciones, recuperación de contraseña): ejecución del contrato. No
+            enviamos comunicaciones comerciales sin tu consentimiento.</li>
+        </ul>
+
+        <h2>4. Cuánto tiempo los conservamos</h2>
+        <ul>
+          <li>Datos de la cuenta y del servicio: mientras la cuenta esté activa. Al terminar el contrato se devuelven o
+            suprimen según indique el cliente, salvo obligación legal de conservarlos.</li>
+          <li>Datos de facturación: durante los plazos legales (hasta 6 años, art. 30 del Código de Comercio).</li>
+          <li>Registros de seguridad: el tiempo imprescindible para su finalidad.</li>
+        </ul>
+        <p>
+          Recuerda que la normativa laboral obliga al empleador a conservar el registro de jornada durante cuatro años
+          (art. 34.9 del Estatuto de los Trabajadores): esa obligación es de la organización cliente.
+        </p>
+
+        <h2>5. A quién se comunican</h2>
+        <p>No vendemos datos. Usamos estos proveedores (encargados del tratamiento) con contrato conforme al RGPD:</p>
+        <ul>
+          <li>Alojamiento de la aplicación y la base de datos: {{ info.hosting }}.</li>
+          <li>Stripe Payments Europe, Ltd. (Irlanda): cobro de suscripciones.</li>
+          <li>Resend (EE. UU.): envío de emails del servicio.</li>
+        </ul>
+        <p>
+          Cuando un proveedor trata datos fuera del Espacio Económico Europeo, la transferencia se ampara en el Marco de
+          Privacidad de Datos UE-EE. UU. o en las cláusulas contractuales tipo de la Comisión Europea.
+        </p>
+
+        <h2>6. Tus derechos</h2>
+        <p>
+          Puedes ejercer los derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad
+          escribiendo a {{ info.contactEmail }}. Si no estás conforme con la respuesta, puedes reclamar ante la Agencia
+          Española de Protección de Datos (www.aepd.es).
+        </p>
+
+        <h2>7. Seguridad</h2>
+        <p>
+          Aplicamos medidas como conexión cifrada (HTTPS), contraseñas protegidas con algoritmo de resumen, sesión en
+          cookie no accesible desde JavaScript, bloqueo temporal ante intentos fallidos de acceso y separación de los
+          datos de cada organización.
+        </p>
+      }
+
+      <!-- ===================== TÉRMINOS ===================== -->
+      @case ('terminos') {
+        <h2>1. Partes y objeto</h2>
+        <p>
+          Estos términos regulan el uso de {{ info.brand }}, servicio prestado por {{ info.companyName }}
+          (NIF {{ info.taxId }}), a la organización que crea una cuenta (el «Cliente») y a los usuarios que esta invita.
+          Al crear una cuenta o aceptar una invitación aceptas estos términos.
+        </p>
+
+        <h2>2. Cuenta y usuarios</h2>
+        <ul>
+          <li>Quien crea la organización es su propietario y responde de las personas que invita y de los roles que les
+            asigna.</li>
+          <li>Cada usuario debe mantener su contraseña en secreto y avisar de cualquier uso no autorizado.</li>
+          <li>El Cliente es responsable de la exactitud de los registros de tiempo y de cumplir sus obligaciones
+            laborales (entre ellas, el registro de jornada).</li>
+        </ul>
+
+        <h2>3. Planes, precios y pago</h2>
+        <ul>
+          <li>Existe un plan gratuito con límite de usuarios y planes de pago con los precios publicados en la web
+            (sin IVA).</li>
+          <li>Los planes de pago se cobran por adelantado cada mes con tarjeta a través de Stripe y se renuevan
+            automáticamente hasta que se cancelan.</li>
+          <li>El Cliente puede cancelar en cualquier momento desde la sección de facturación; la cancelación tiene efecto
+            al final del periodo ya pagado y no da derecho a reembolso de ese periodo, salvo que la ley disponga otra
+            cosa.</li>
+          <li>Los cambios de precio se comunicarán con al menos 30 días de antelación.</li>
+        </ul>
+
+        <h2>4. Uso aceptable</h2>
+        <p>
+          No está permitido usar el servicio para fines ilícitos, intentar acceder a datos de otras organizaciones,
+          sobrecargar o atacar la plataforma, ni revender el servicio sin autorización.
+        </p>
+
+        <h2>5. Datos del Cliente y encargo de tratamiento</h2>
+        <p>
+          Los datos que el Cliente introduce son suyos. Respecto a los datos personales de su personal,
+          {{ info.companyName }} actúa como encargado del tratamiento y se compromete a: tratarlos solo para prestar el
+          servicio y según las instrucciones del Cliente; mantener la confidencialidad; aplicar medidas de seguridad
+          adecuadas; recurrir solo a los subencargados indicados en la
+          <a routerLink="/legal/privacidad">Política de privacidad</a> (informando de cualquier cambio); ayudar al
+          Cliente a atender los derechos de los interesados; notificarle sin dilación las brechas de seguridad; y, al
+          terminar el servicio, devolver o suprimir los datos según elija el Cliente.
+        </p>
+
+        <h2>6. Disponibilidad y soporte</h2>
+        <p>
+          Se procura la máxima disponibilidad, pero puede haber interrupciones por mantenimiento o causas ajenas. El
+          soporte se presta por email en {{ info.contactEmail }}.
+        </p>
+
+        <h2>7. Responsabilidad</h2>
+        <p>
+          Salvo dolo o culpa grave, la responsabilidad de {{ info.companyName }} frente a un Cliente empresa se limita
+          al importe pagado por el Cliente en los doce meses anteriores al hecho que la cause. Nada de lo anterior limita
+          los derechos que la ley reconoce a los consumidores.
+        </p>
+
+        <h2>8. Duración y baja</h2>
+        <p>
+          El contrato dura mientras la cuenta esté activa. El Cliente puede solicitar la baja y la supresión de sus datos
+          escribiendo a {{ info.contactEmail }}. {{ info.companyName }} puede suspender cuentas que incumplan estos
+          términos o impaguen, avisando previamente salvo que la urgencia lo impida.
+        </p>
+
+        <h2>9. Cambios en los términos</h2>
+        <p>Los cambios relevantes se comunicarán por email o en la aplicación con antelación razonable.</p>
+
+        <h2>10. Ley y jurisdicción</h2>
+        <p>
+          Estos términos se rigen por la ley española. Para Clientes empresa, los juzgados competentes son los de
+          {{ info.jurisdiction }}; los consumidores pueden acudir a los de su domicilio.
+        </p>
+      }
+
+      <!-- ===================== COOKIES ===================== -->
+      @case ('cookies') {
+        <p>
+          {{ info.brand }} solo usa cookies y almacenamiento local <strong>técnicos</strong>: los imprescindibles para
+          iniciar sesión y recordar las preferencias que tú eliges. No usamos cookies de analítica, publicidad ni
+          seguimiento, por lo que, conforme al artículo 22.2 de la LSSI, no es necesario pedir tu consentimiento.
+        </p>
+
+        <h2>Qué guardamos en tu navegador</h2>
+        <div class="overflow-x-auto">
+          <table>
+            <thead>
+              <tr><th>Nombre</th><th>Tipo</th><th>Para qué</th><th>Duración</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>zezame_rt</td><td>Cookie propia (HttpOnly, segura)</td><td>Mantener la sesión iniciada</td><td>7 días o hasta cerrar sesión</td></tr>
+              <tr><td>theme</td><td>Almacenamiento local</td><td>Recordar el tema claro u oscuro</td><td>Hasta que lo borres</td></tr>
+              <tr><td>accent, notif_prefs</td><td>Almacenamiento local</td><td>Recordar color de acento y preferencias de la app</td><td>Hasta que lo borres</td></tr>
+              <tr><td>zezame_cookie_notice</td><td>Almacenamiento local</td><td>No volver a mostrar el aviso de cookies</td><td>Hasta que lo borres</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Pagos</h2>
+        <p>
+          Al contratar un plan de pago se te redirige a la página de pago de Stripe, que usa sus propias cookies,
+          necesarias para el pago y la prevención del fraude. Consulta la política de cookies de Stripe.
+        </p>
+
+        <h2>Cómo eliminarlas</h2>
+        <p>
+          Puedes borrar las cookies y el almacenamiento local desde la configuración de tu navegador. Si borras
+          <code>zezame_rt</code> tendrás que volver a iniciar sesión.
+        </p>
+      }
+    }
+  </main>
+</div>

@@ -173,6 +173,15 @@
           </div>
         }
 
+        @if (isSignUp) {
+          <p class="text-xs text-center text-muted-foreground">
+          Al crear la cuenta aceptas los
+          <a href="/legal/terminos" target="_blank" rel="noopener" class="text-coral underline">Términos</a>
+          y la
+          <a href="/legal/privacidad" target="_blank" rel="noopener" class="text-coral underline">Política de privacidad</a>.
+        </p>
+        }
+
         <!-- Submit -->
         <button
           type="submit"

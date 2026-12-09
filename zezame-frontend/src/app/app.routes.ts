@@ -10,6 +10,12 @@ export const routes: Routes = [
   { path: '', redirectTo: '/main', pathMatch: 'full' },
 
   { path: 'main', component: Main },
+  { path: 'legal', redirectTo: '/legal/aviso-legal', pathMatch: 'full' },
+  ...(['aviso-legal', 'privacidad', 'terminos', 'cookies'] as const).map((doc) => ({
+    path: `legal/${doc}`,
+    data: { doc },
+    loadComponent: () => import('./legal/legal-page').then((m) => m.LegalPage),
+  })),
 
   {
     path: 'verify-email',

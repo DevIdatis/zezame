@@ -393,3 +393,29 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* Páginas legales: tipografía de texto largo (Tailwind resetea los estilos base). */
+@layer components {
+  .legal-text h2 {
+    @apply text-xl font-semibold font-display mt-10 mb-3;
+  }
+  .legal-text p {
+    @apply mb-4 leading-relaxed text-foreground/90;
+  }
+  .legal-text ul {
+    @apply list-disc pl-6 mb-4 space-y-2 text-foreground/90;
+  }
+  .legal-text a {
+    @apply text-coral underline underline-offset-2;
+  }
+  .legal-text table {
+    @apply w-full text-sm border border-border mb-4;
+  }
+  .legal-text th,
+  .legal-text td {
+    @apply border border-border px-3 py-2 text-left align-top;
+  }
+  .legal-text th {
+    @apply bg-muted font-semibold;
+  }
+}
