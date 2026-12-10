@@ -13,19 +13,15 @@ import {
   LucideAngularModule,
   Settings as SettingsIcon,
   User,
-  Bell,
   Palette,
   Shield,
   CreditCard,
-  Globe,
   Moon,
   Sun,
   Monitor,
   Check,
   ChevronRight,
-  Mail,
   Lock,
-  Smartphone,
   Briefcase,
   Download,
   UserX,
@@ -39,20 +35,13 @@ import { AuthorizationService } from 'services/authorization.service';
 import { WorkWeekService } from '../../../core/services/work-week.service';
 import { WorkWeekEditor } from '../../../shared/work-week-editor/work-week-editor';
 
-type TabId = 'profile' | 'workweek' | 'notifications' | 'appearance' | 'security' | 'billing';
+type TabId = 'profile' | 'workweek' | 'appearance' | 'security' | 'billing';
 
 interface Tab {
   id: TabId;
   label: string;
   icon: LucideIconData;
   canSee?: boolean;
-}
-
-interface NotificationPrefs {
-  email: boolean;
-  push: boolean;
-  weekly: boolean;
-  mentions: boolean;
 }
 
 @Component({
@@ -75,19 +64,15 @@ export class Settings implements OnInit {
     SettingsIcon,
     Briefcase,
     User,
-    Bell,
     Palette,
     Shield,
     CreditCard,
-    Globe,
     Moon,
     Sun,
     Monitor,
     Check,
     ChevronRight,
-    Mail,
     Lock,
-    Smartphone,
     Download,
     UserX,
   };
@@ -98,7 +83,6 @@ export class Settings implements OnInit {
   readonly tabs: Tab[] = [
     { id: 'profile', label: 'Perfil', icon: User, canSee: true },
     { id: 'workweek', label: 'Jornada', icon: Briefcase, canSee: true },
-    { id: 'notifications', label: 'Notificaciones', icon: Bell, canSee: true },
     { id: 'appearance', label: 'Apariencia', icon: Palette, canSee: true },
     { id: 'security', label: 'Seguridad', icon: Shield, canSee: true },
     { id: 'billing', label: 'Facturación', icon: CreditCard, canSee: this.isOwner() || this.isAdmin() },
@@ -117,7 +101,6 @@ export class Settings implements OnInit {
       return [];
     }
   })();
-  language = signal('');
   savingProfile = signal(false);
   profileSaved = signal(false);
 
@@ -132,61 +115,6 @@ export class Settings implements OnInit {
     { id: 'system', label: 'Sistema', icon: Monitor },
   ];
   theme = this.themeService.theme;
-  readonly accents: { name: string; class: string; ring: string }[] = [
-    { name: 'coral', class: 'bg-coral', ring: 'ring-coral' },
-    { name: 'cyan', class: 'bg-cyan', ring: 'ring-cyan' },
-    { name: 'yellow', class: 'bg-yellow', ring: 'ring-yellow' },
-    { name: 'lime', class: 'bg-lime', ring: 'ring-lime' },
-    { name: 'purple', class: 'bg-purple', ring: 'ring-purple' },
-    { name: 'pink', class: 'bg-pink-400', ring: 'ring-pink-400' },
-  ];
-  accent = signal('coral');
-  accentLabel(name: string): string {
-    const labels: Record<string, string> = {
-      coral: 'coral', cyan: 'cian', yellow: 'amarillo', lime: 'lima', purple: 'morado', pink: 'rosa',
-    };
-    return labels[name] ?? name;
-  }
-
-  // ===== Notificaciones =====
-  notifications = signal<NotificationPrefs>({
-    email: true,
-    push: true,
-    weekly: true,
-    mentions: false,
-  });
-  readonly notificationItems: {
-    id: keyof NotificationPrefs;
-    label: string;
-    description: string;
-    icon: LucideIconData;
-  }[] = [
-    {
-      id: 'email',
-      label: 'Notificaciones por email',
-      description: 'Recibe un resumen diario de tu actividad',
-      icon: Mail,
-    },
-    {
-      id: 'push',
-      label: 'Notificaciones push',
-      description: 'Recibe alertas en tiempo real en tu navegador',
-      icon: Bell,
-    },
-    {
-      id: 'weekly',
-      label: 'Resumen semanal',
-      description: 'Recibe un informe cada lunes con tus estadísticas',
-      icon: Globe,
-    },
-    {
-      id: 'mentions',
-      label: 'Solo menciones',
-      description: 'Solo notificar cuando alguien te mencione',
-      icon: Smartphone,
-    },
-  ];
-
   // ===== Seguridad =====
   showPasswordForm = signal(false);
   private fb = inject(FormBuilder);
@@ -207,7 +135,6 @@ export class Settings implements OnInit {
         this.name.set(p.fullName);
         this.email.set(p.email);
         this.timezone.set(p.timezone ?? '');
-        this.language.set(p.language ?? 'Español');
         this.avatarUrl.set(
           `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(p.id)}&backgroundColor=ffdfbf`,
         );
@@ -216,10 +143,10 @@ export class Settings implements OnInit {
     });
 
     if (this.isBrowser) {
+      // Preferencias de versiones anteriores que no tenían efecto (BL-24): no guardar lo que no se usa.
       try {
-        const notif = localStorage.getItem('notif_prefs');
-        if (notif) this.notifications.set(JSON.parse(notif));
-        this.accent.set(localStorage.getItem('accent') ?? 'coral');
+        localStorage.removeItem('notif_prefs');
+        localStorage.removeItem('accent');
       } catch {
         /* ignore */
       }
@@ -284,7 +211,6 @@ export class Settings implements OnInit {
         fullName: this.name(),
         email: this.email(),
         timezone: this.timezone(),
-        language: this.language(),
       })
       .subscribe({
         next: (p) => {
@@ -307,30 +233,6 @@ export class Settings implements OnInit {
     this.themeService.set(theme);
   }
 
-  setAccent(color: string): void {
-    this.accent.set(color);
-    if (this.isBrowser) {
-      try {
-        localStorage.setItem('accent', color);
-      } catch {
-        /* ignore */
-      }
-    }
-  }
-
-  // ===== Notificaciones =====
-  toggleNotification(id: keyof NotificationPrefs): void {
-    this.notifications.update((n) => ({ ...n, [id]: !n[id] }));
-    if (this.isBrowser) {
-      try {
-        localStorage.setItem('notif_prefs', JSON.stringify(this.notifications()));
-      } catch {
-        /* ignore */
-      }
-    }
-  }
-
-  // ===== Seguridad =====
   // ---------- Tus datos (RGPD) ----------
   readonly exporting = signal(false);
   readonly showLeave = signal(false);

@@ -99,15 +99,6 @@
                 </select>
                 <p class="text-xs text-muted-foreground">Los informes agrupan las horas por días de esta zona.</p>
               </div>
-              <div class="space-y-2">
-                <label for="profile-language" class="text-sm font-medium">Idioma</label>
-                <input id="profile-language"
-                  type="text"
-                  [value]="language()"
-                  (input)="language.set($any($event.target).value)"
-                  class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                />
-              </div>
             </div>
 
             <div class="flex justify-end items-center gap-3">
@@ -126,49 +117,6 @@
         </div>
       }
 
-      <!-- Notificaciones -->
-      @if (activeTab() === 'notifications') {
-        <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
-          <div class="p-6 pb-0">
-            <h2 class="text-xl font-display font-semibold">Preferencias de Notificaciones</h2>
-            <p class="text-sm text-muted-foreground">
-              Elige cómo quieres recibir las notificaciones
-            </p>
-          </div>
-          <div class="p-6 space-y-6">
-            @for (item of notificationItems; track item.id) {
-              <div
-                class="flex items-center justify-between p-4 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
-              >
-                <div class="flex items-center gap-4">
-                  <div class="w-10 h-10 rounded-xl bg-coral/10 flex items-center justify-center">
-                    <lucide-icon [img]="item.icon" class="w-5 h-5 text-coral"></lucide-icon>
-                  </div>
-                  <div>
-                    <p class="font-medium text-foreground">{{ item.label }}</p>
-                    <p class="text-sm text-muted-foreground">{{ item.description }}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  [attr.aria-checked]="!!notifications()[item.id]"
-                  [attr.aria-label]="item.label"
-                  (click)="toggleNotification(item.id)"
-                  class="relative w-11 h-6 rounded-full transition-colors"
-                  [class]="notifications()[item.id] ? 'bg-coral' : 'bg-muted-foreground/30'"
-                >
-                  <span
-                    class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
-                    [class.translate-x-5]="notifications()[item.id]"
-                  ></span>
-                </button>
-              </div>
-            }
-          </div>
-        </div>
-      }
-
       <!-- Apariencia -->
       @if (activeTab() === 'appearance') {
         <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
@@ -178,10 +126,12 @@
           </div>
           <div class="p-6 space-y-6">
             <div>
-              <label class="mb-4 block text-sm font-medium">Selecciona tu tema</label>
-              <div class="grid grid-cols-3 gap-4">
+              <p id="theme-label" class="mb-4 block text-sm font-medium">Selecciona tu tema</p>
+              <div class="grid grid-cols-3 gap-4" role="group" aria-labelledby="theme-label">
                 @for (t of themeOptions; track t.id) {
                   <button
+                    type="button"
+                    [attr.aria-pressed]="theme() === t.id"
                     (click)="setTheme(t.id)"
                     class="p-6 rounded-xl border-2 transition-all duration-200 flex flex-col items-center gap-3"
                     [class]="
@@ -209,23 +159,6 @@
               </div>
             </div>
 
-            <div class="border-t border-border/50"></div>
-
-            <div>
-              <label class="mb-4 block text-sm font-medium">Color de acento</label>
-              <div class="flex items-center gap-3">
-                @for (a of accents; track a.name) {
-                  <button
-                    type="button"
-                    [attr.aria-label]="'Color de acento ' + accentLabel(a.name)"
-                    [attr.aria-pressed]="accent() === a.name"
-                    (click)="setAccent(a.name)"
-                    class="w-10 h-10 rounded-xl hover:scale-110 transition-transform ring-2 ring-offset-2 ring-offset-background"
-                    [class]="a.class + ' ' + (accent() === a.name ? a.ring : 'ring-transparent')"
-                  ></button>
-                }
-              </div>
-            </div>
           </div>
         </div>
       }
