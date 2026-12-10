@@ -8,7 +8,8 @@
 #                   cálculos, seguridad); falla si alguna comprobación falla.
 #                2) pruebas E2E con Playwright (onboarding, temporizador e informes).
 #
-# No usa secretos: la base es de usar y tirar y las contraseñas de prueba se generan en cada ejecución.
+# No usa secretos: la base es de usar y tirar, y las contraseñas de prueba y la clave JWT se
+# generan en cada ejecución.
 name: CI
 
 on:
@@ -117,13 +118,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Contraseña de prueba de esta ejecución
+      - name: Contraseña de prueba y claves de esta ejecución
         run: |
           pw="Qa$(openssl rand -hex 10)Zz9"
           echo "::add-mask::$pw"
           echo "QA_PASSWORD=$pw" >> "$GITHUB_ENV"
           echo "ZEZAME_PLATFORM_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
           echo "E2E_PASSWORD=$pw" >> "$GITHUB_ENV"
+          # La API exige Jwt:Key (en local sale de user-secrets). Clave de usar y tirar.
+          jwt="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt"
+          echo "Jwt__Key=$jwt" >> "$GITHUB_ENV"
 
       - name: Compilar la API y crear el certificado de desarrollo
         working-directory: zezame-backend
