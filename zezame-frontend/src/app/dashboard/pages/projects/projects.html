@@ -22,10 +22,10 @@
   <!-- Stats Row -->
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
     @for (stat of stats(); track stat.label) {
-      <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
-        <div class="p-4 flex items-center gap-4">
+      <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl min-w-0">
+        <div class="p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4">
           <div
-            class="w-12 h-12 rounded-xl flex items-center justify-center"
+            class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-xl flex items-center justify-center"
             [class]="'bg-' + stat.color + '/10'"
           >
             <span class="text-2xl">{{ stat.emoji }}</span>
@@ -41,7 +41,7 @@
 
   <!-- Filters & Search -->
   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       @for (f of filters; track f.key) {
         <button
           (click)="setFilter(f.key)"
@@ -57,8 +57,8 @@
       }
     </div>
 
-    <div class="flex items-center gap-3">
-      <div class="relative">
+    <div class="flex items-center gap-3 w-full sm:w-auto">
+      <div class="relative flex-1 min-w-0 sm:flex-none">
         <lucide-icon
           [img]="icons.Search"
           class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"
@@ -69,7 +69,7 @@
           aria-label="Buscar proyecto"
           [value]="searchQuery()"
           (input)="onSearchInput($any($event.target).value)"
-          class="pl-10 w-56 rounded-xl border border-border/50 bg-card/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
+          class="pl-10 w-full sm:w-56 rounded-xl border border-border/50 bg-card/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
         />
       </div>
       <div class="flex items-center gap-1 bg-muted rounded-lg p-1">

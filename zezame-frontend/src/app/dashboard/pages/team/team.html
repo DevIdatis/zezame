@@ -135,12 +135,12 @@
 
     <!-- Pestañas y búsqueda -->
     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-      <div class="flex items-center gap-1 bg-muted rounded-lg p-1" role="tablist">
+      <div class="flex items-center gap-1 bg-muted rounded-lg p-1 max-w-full overflow-x-auto" role="tablist">
         <button
           role="tab"
           [attr.aria-selected]="tab() === 'members'"
           (click)="tab.set('members')"
-          class="px-4 py-2 rounded-md text-sm font-medium transition-colors"
+          class="shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition-colors"
           [class]="tab() === 'members' ? 'bg-card shadow-sm text-coral' : 'text-muted-foreground hover:text-foreground'"
         >
           Miembros ({{ members().length }})
@@ -150,7 +150,7 @@
             role="tab"
             [attr.aria-selected]="tab() === 'invitations'"
             (click)="tab.set('invitations')"
-            class="px-4 py-2 rounded-md text-sm font-medium transition-colors"
+            class="shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition-colors"
             [class]="tab() === 'invitations' ? 'bg-card shadow-sm text-coral' : 'text-muted-foreground hover:text-foreground'"
           >
             Invitaciones ({{ invitationCounts().all }})
@@ -160,7 +160,7 @@
           role="tab"
           [attr.aria-selected]="tab() === 'corrections'"
           (click)="tab.set('corrections')"
-          class="px-4 py-2 rounded-md text-sm font-medium transition-colors"
+          class="shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition-colors"
           [class]="tab() === 'corrections' ? 'bg-card shadow-sm text-coral' : 'text-muted-foreground hover:text-foreground'"
         >
           Correcciones ({{ correctionsCount() }})
