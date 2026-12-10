@@ -174,6 +174,6 @@ namespace Zezame.Api.Services {
 
         private static MemberDto ToDto(User u, Guid actorId) =>
             new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.IsActive, u.EmailConfirmed, u.CreatedAt, u.Id == actorId,
-                u.TwoFactorEnabledAt is not null);
+                u.TwoFactorEnabledAt is not null, u.AvatarKey);
     }
 }

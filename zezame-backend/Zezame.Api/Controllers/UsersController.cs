@@ -79,7 +79,7 @@ namespace Zezame.Api.Controllers {
         }
 
         private static ProfileDto ToDto(Domain.Entities.User u) =>
-            new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.Timezone, u.Language);
+            new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.Timezone, u.Language, u.AvatarKey);
 
         private Guid UserGuid() {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);

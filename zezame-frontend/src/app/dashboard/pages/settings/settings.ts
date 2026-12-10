@@ -25,8 +25,11 @@ import {
   Briefcase,
   Download,
   UserX,
+  Camera,
+  Trash2,
   LucideIconData,
 } from 'lucide-angular';
+import { avatarProblem, squareAvatar } from '../../../core/avatar-image';
 import { UserService } from 'services/user.service';
 import { AuthService } from 'services/auth.service';
 import { ThemeService, Theme } from 'services/theme.service';
@@ -37,6 +40,7 @@ import { CorrectionsService } from '../../../core/services/corrections.service';
 import { WorkWeekService } from '../../../core/services/work-week.service';
 import { WorkWeekEditor } from '../../../shared/work-week-editor/work-week-editor';
 import { SelectField, type SelectOption } from '../../../shared/form-controls';
+import { UserAvatar } from '../../../shared/user-avatar/user-avatar';
 
 type TabId = 'profile' | 'workweek' | 'appearance' | 'security' | 'billing';
 
@@ -49,7 +53,7 @@ interface Tab {
 
 @Component({
   selector: 'app-settings',
-  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch, SelectField, TwoFactorSettings],
+  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch, SelectField, TwoFactorSettings, UserAvatar],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -79,6 +83,8 @@ export class Settings implements OnInit {
     Lock,
     Download,
     UserX,
+    Camera,
+    Trash2,
   };
 
   activeTab = signal<TabId>('profile');
@@ -117,9 +123,61 @@ export class Settings implements OnInit {
   savingProfile = signal(false);
   profileSaved = signal(false);
 
-  avatarUrl = signal(
-    'https://api.dicebear.com/7.x/avataaars/svg?seed=zezame&backgroundColor=ffdfbf',
-  );
+  // ===== Foto de perfil (BL-34) =====
+  avatarKey = signal<string | null>(null);
+  avatarBusy = signal(false);
+  avatarError = signal<string | null>(null);
+  avatarStatus = signal('');
+
+  async onAvatarFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // permite volver a elegir la misma foto
+    if (!file) return;
+    this.avatarError.set(null);
+    this.avatarStatus.set('');
+    const problem = avatarProblem(file);
+    if (problem) {
+      this.avatarError.set(problem);
+      return;
+    }
+    this.avatarBusy.set(true);
+    let image: Blob;
+    try {
+      image = await squareAvatar(file);
+    } catch {
+      this.avatarBusy.set(false);
+      this.avatarError.set('No se ha podido leer la foto. Prueba con otra.');
+      return;
+    }
+    const ext = image.type === 'image/webp' ? 'webp' : image.type === 'image/jpeg' ? 'jpg' : 'png';
+    this.userService.uploadAvatar(image, `foto.${ext}`).subscribe({
+      next: ({ avatarKey }) => this.setAvatar(avatarKey, 'Foto de perfil actualizada.'),
+      error: (err) => {
+        this.avatarBusy.set(false);
+        this.avatarError.set(err?.error?.message ?? 'No se ha podido subir la foto.');
+      },
+    });
+  }
+
+  removeAvatar(): void {
+    this.avatarError.set(null);
+    this.avatarBusy.set(true);
+    this.userService.removeAvatar().subscribe({
+      next: () => this.setAvatar(null, 'Foto quitada: se verán tus iniciales.'),
+      error: (err) => {
+        this.avatarBusy.set(false);
+        this.avatarError.set(err?.error?.message ?? 'No se ha podido quitar la foto.');
+      },
+    });
+  }
+
+  private setAvatar(key: string | null, status: string): void {
+    this.avatarBusy.set(false);
+    this.avatarKey.set(key);
+    this.avatarStatus.set(status);
+    this.auth.patchUser({ avatarKey: key });
+  }
 
   // ===== Apariencia =====
   readonly themeOptions: { id: Theme; label: string; icon: LucideIconData }[] = [
@@ -148,9 +206,7 @@ export class Settings implements OnInit {
         this.name.set(p.fullName);
         this.email.set(p.email);
         this.timezone.set(p.timezone ?? '');
-        this.avatarUrl.set(
-          `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(p.id)}&backgroundColor=ffdfbf`,
-        );
+        this.avatarKey.set(p.avatarKey ?? null);
       },
       error: (err) => console.error('Error cargando perfil:', err),
     });

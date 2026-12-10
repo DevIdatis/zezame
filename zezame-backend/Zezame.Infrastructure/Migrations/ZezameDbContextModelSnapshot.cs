@@ -946,6 +946,11 @@ namespace Zezame.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("anonymizedat");
 
+                    b.Property<string>("AvatarKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("avatarkey");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1059,6 +1064,40 @@ namespace Zezame.Infrastructure.Migrations
                     b.HasIndex("OrganizationId");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("Zezame.Domain.Entities.UserAvatar", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("contenttype");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("createdat");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("userid");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("user_avatars", (string)null);
                 });
 
             modelBuilder.Entity("Zezame.Domain.Entities.UserToken", b =>

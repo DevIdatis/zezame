@@ -132,11 +132,7 @@
         class="p-4 rounded-2xl bg-gradient-to-br from-coral/30 via-yellow/15 to-cyan/30 border border-border/50"
       >
         <div class="flex items-center gap-3">
-          <img
-            [src]="user().avatar"
-            [alt]="user().name"
-            class="w-12 h-12 rounded-xl border-2 border-coral/30"
-          />
+          <app-user-avatar [name]="user().name" [avatarKey]="user().avatarKey" [size]="48" decorative class="rounded-xl border-2 border-coral/30" />
           <div>
             <p class="font-semibold text-foreground">{{ user().name }}</p>
             <p class="text-xs text-muted-foreground">{{ user().roleLabel }}</p>
@@ -175,11 +171,9 @@
           <h5 class="font-medium text-foreground">{{ user().organization }}</h5>
         </div>
         <app-notification-bell></app-notification-bell>
-        <img
-          [src]="user().avatar"
-          [alt]="user().name"
-          class="w-10 h-10 rounded-xl border-2 border-coral/30 cursor-pointer hover:scale-105 transition-transform"
-        />
+        <a routerLink="/dashboard/settings" class="rounded-xl hover:scale-105 transition-transform" [attr.aria-label]="'Tu perfil: ' + user().name">
+          <app-user-avatar [name]="user().name" [avatarKey]="user().avatarKey" [size]="40" decorative class="rounded-xl border-2 border-coral/30" />
+        </a>
       </div>
     </header>
 

@@ -161,12 +161,12 @@ namespace Zezame.Api.Services {
 
             return entries
                 .Where(e => e.User != null)
-                .GroupBy(e => new { e.UserId, e.User.FullName })
+                .GroupBy(e => new { e.UserId, e.User.FullName, e.User.AvatarKey })
                 .Select(g => {
                     var workSec = g.Where(e => e.Type == EntryType.Work).Sum(Sec);
                     var breakSec = g.Where(e => e.Type == EntryType.Break).Sum(Sec);
                     var firstName = g.Key.FullName.Split(' ')[0];
-                    return new TeamMemberDto(g.Key.FullName, firstName, Durations.ToHours(workSec), Durations.ToHours(breakSec));
+                    return new TeamMemberDto(g.Key.FullName, firstName, Durations.ToHours(workSec), Durations.ToHours(breakSec), g.Key.AvatarKey);
                 })
                 .OrderByDescending(m => m.Hours)
                 .ToList();

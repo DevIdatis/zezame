@@ -43,6 +43,7 @@ namespace Zezame.Api.Services {
                 user.FailedLoginAttempts = 0;
                 user.LockoutEndsAt = null;
                 TwoFactorService.Clear(user);
+                user.AvatarKey = null;
                 user.Timezone = null;
                 user.Language = null;
                 user.WorkWeekMinutes = null;

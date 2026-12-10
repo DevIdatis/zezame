@@ -174,6 +174,6 @@ namespace Zezame.Api.Services {
             );
         }
         private static UserOrgDto MapToDtoUser(User n)
-            => new(n.Id, n.Email, n.FullName, n.Role);
+            => new(n.Id, n.Email, n.FullName, n.Role, n.AvatarKey);
     }
 }

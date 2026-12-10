@@ -40,6 +40,8 @@ namespace Zezame.Domain.Entities {
         public DateTime? TwoFactorEnabledAt { get; set; }
         public long? TwoFactorLastStep { get; set; }
         public string[] TwoFactorRecoveryCodes { get; set; } = [];
+        // BL-34: clave de la foto de perfil (UserAvatar.Key); null = iniciales.
+        public string? AvatarKey { get; set; }
         public string? Timezone { get; set; }
         public string? Language { get; set; }
         // Jornada propia (lunes..domingo, minutos). Null = hereda la de la organización.

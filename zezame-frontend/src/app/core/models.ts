@@ -15,6 +15,8 @@ export interface TokenResponse {
   expires: string;
   /** Ya no llega en el cuerpo: la API lo pone en una cookie HttpOnly. */
   refreshToken?: string | null;
+  /** Usuario de la sesión (la API lo envía siempre; opcional para respuestas antiguas). */
+  user?: { avatarKey?: string | null } | null;
 }
 /** BL-32: el login pide el código de la app de autenticación. */
 export interface TwoFactorChallenge {
@@ -48,6 +50,8 @@ export interface User {
   role: OrganizationRole;
   /** Administrador de plataforma (sin organización). Solo para la interfaz: la API lo comprueba en BD. */
   isPlatformAdmin?: boolean;
+  /** BL-34: clave de la foto de perfil; null = iniciales. */
+  avatarKey?: string | null;
 }
 
 export interface UserOrgDto {
@@ -57,7 +61,8 @@ export interface UserOrgDto {
   organizationId?: string;
   organizationName?: string;
   role: OrganizationRole;
-  avatar?: string;
+  /** BL-34: clave de la foto de perfil; null = iniciales. */
+  avatarKey?: string | null;
 }
 
 export type AssignableRole = 'Employee' | 'Manager' | 'Admin';
@@ -103,6 +108,8 @@ export interface Member {
   isCurrentUser: boolean;
   /** BL-32: verificación en dos pasos activada. */
   twoFactorEnabled?: boolean;
+  /** BL-34: clave de la foto de perfil; null = iniciales. */
+  avatarKey?: string | null;
 }
 
 /** Resultado de una baja (RGPD): anonimizada ya o nombre conservado hasta retainUntil. */
@@ -367,6 +374,7 @@ export interface WeeklyPoint {
 export interface TeamMember {
   name: string;
   avatar: string;
+  avatarKey?: string | null;
   hours: number;
   breakHours: number;
 }
@@ -379,6 +387,7 @@ export interface Profile {
   role: string;
   timezone: string | null;
   language: string | null;
+  avatarKey?: string | null;
 }
 
 export interface UpdateProfileRequest {

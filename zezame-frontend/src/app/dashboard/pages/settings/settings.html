@@ -47,17 +47,54 @@
           </div>
           <div class="p-6 space-y-6">
             <!-- Avatar -->
-            <div class="flex items-center gap-6">
-              <div class="relative">
-                <img
-                  [src]="avatarUrl()"
-                  alt="avatar"
-                  class="w-24 h-24 rounded-2xl border-4 border-coral/30"
-                />
-              </div>
-              <div>
-                <h3 class="font-semibold text-foreground">{{ name() }}</h3>
-                <p class="text-sm text-muted-foreground">{{ email() }}</p>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+              <app-user-avatar [name]="name()" [avatarKey]="avatarKey()" [size]="96" decorative
+                class="rounded-2xl border-4 border-coral/30" data-testid="profile-avatar" />
+              <div class="min-w-0 space-y-2">
+                <div>
+                  <h3 class="font-semibold text-foreground truncate">{{ name() }}</h3>
+                  <p class="text-sm text-muted-foreground truncate">{{ email() }}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <!-- El input queda accesible (foco con teclado) aunque se pinte como botón. -->
+                  <label
+                    class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-card text-sm font-medium cursor-pointer hover:bg-muted transition-colors focus-within:ring-2 focus-within:ring-coral/50"
+                    [class.opacity-60]="avatarBusy()"
+                  >
+                    <lucide-icon [img]="icons.Camera" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+                    {{ avatarKey() ? 'Cambiar foto' : 'Subir foto' }}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      class="sr-only"
+                      aria-describedby="avatar-help"
+                      [disabled]="avatarBusy()"
+                      (change)="onAvatarFile($event)"
+                      data-testid="avatar-input"
+                    />
+                  </label>
+                  @if (avatarKey()) {
+                    <button
+                      type="button"
+                      (click)="removeAvatar()"
+                      [disabled]="avatarBusy()"
+                      class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+                    >
+                      <lucide-icon [img]="icons.Trash2" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+                      Quitar foto
+                    </button>
+                  }
+                </div>
+                <p id="avatar-help" class="text-xs text-muted-foreground">
+                  JPG, PNG o WebP. Se recorta en cuadrado desde el centro y se guarda sin la ubicación ni otros datos de la foto.
+                </p>
+                @if (avatarBusy()) {
+                  <p class="text-xs text-muted-foreground" role="status">Guardando la foto…</p>
+                } @else if (avatarError()) {
+                  <p class="text-xs text-coral" role="alert">{{ avatarError() }}</p>
+                } @else {
+                  <p class="text-xs text-lime-700" role="status">{{ avatarStatus() }}</p>
+                }
               </div>
             </div>
 

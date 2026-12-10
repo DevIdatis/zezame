@@ -9,7 +9,9 @@ namespace Zezame.Api.Models.DTOs {
         DateTime CreatedAt,
         bool IsCurrentUser,
         // BL-32: verificación en dos pasos activada.
-        bool TwoFactorEnabled = false
+        bool TwoFactorEnabled = false,
+        // BL-34: clave de la foto de perfil (null = iniciales).
+        string? AvatarKey = null
     );
 
     public record ChangeRoleDto(string Role);

@@ -5,7 +5,8 @@ namespace Zezame.Api.Models.DTOs {
         string FullName,
         string Role,
         string? Timezone,
-        string? Language
+        string? Language,
+        string? AvatarKey = null
     );
 
     public record UpdateProfileDto(

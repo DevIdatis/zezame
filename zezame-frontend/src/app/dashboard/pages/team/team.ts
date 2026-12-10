@@ -39,6 +39,7 @@ import { SelectField, type SelectOption } from '../../../shared/form-controls';
 import { TeamNow } from './components/team-now/team-now';
 import { TeamCorrections } from './components/team-corrections/team-corrections';
 import { CorrectionsService } from '../../../core/services/corrections.service';
+import { UserAvatar } from '../../../shared/user-avatar/user-avatar';
 
 type Tab = 'members' | 'invitations' | 'corrections';
 type InvitationFilter = 'all' | InvitationStatus;
@@ -60,7 +61,7 @@ interface PendingConfirm {
  */
 @Component({
   selector: 'app-team',
-  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor, SelectField, TeamNow, TeamCorrections],
+  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor, SelectField, TeamNow, TeamCorrections, UserAvatar],
   templateUrl: './team.html',
 })
 export class Team implements OnInit {
@@ -240,14 +241,6 @@ export class Team implements OnInit {
     return this.authorization.canManageRole(i.role);
   }
 
-  initials(name: string): string {
-    return name
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]!.toUpperCase())
-      .join('');
-  }
 
   // ---------- Miembros ----------
 

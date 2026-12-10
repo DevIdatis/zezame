@@ -196,12 +196,7 @@
               [class.opacity-60]="!m.isActive"
             >
               <div class="flex items-center gap-3 flex-1 min-w-0">
-                <div
-                  class="w-11 h-11 shrink-0 rounded-full bg-gradient-to-br from-coral to-yellow text-white font-semibold flex items-center justify-center"
-                  aria-hidden="true"
-                >
-                  {{ initials(m.fullName) }}
-                </div>
+                <app-user-avatar [name]="m.fullName" [avatarKey]="m.avatarKey" [size]="44" decorative class="rounded-full" />
                 <div class="min-w-0">
                   <p class="font-medium truncate flex items-center gap-2">
                     {{ m.fullName }}

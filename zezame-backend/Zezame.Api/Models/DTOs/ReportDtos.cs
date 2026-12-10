@@ -39,7 +39,7 @@ namespace Zezame.Api.Models.DTOs {
     /// <summary>Horas de la semana y objetivo según la jornada de la persona (días de la semana dentro del mes).</summary>
     public record WeeklyPointDto(string Week, double Hours, double Target);
 
-    public record TeamMemberDto(string Name, string Avatar, double Hours, double BreakHours);
+    public record TeamMemberDto(string Name, string Avatar, double Hours, double BreakHours, string? AvatarKey = null);
 }
 
 namespace Zezame.Api.Models.DTOs {

@@ -164,10 +164,10 @@ export class AuthService {
 
   private handleAuth(res: TokenResponse): void {
     this.accessToken = res.token;
-    this.setUserFromToken(res.token);
+    this.setUserFromToken(res.token, res.user?.avatarKey ?? null);
   }
 
-  private setUserFromToken(token: string): void {
+  private setUserFromToken(token: string, avatarKey: string | null = null): void {
     try {
       const payload = decodeJwtPayload(token) as any;
       this.user$.next({
@@ -178,6 +178,7 @@ export class AuthService {
         organizationName: payload.org_name,
         role: Number(payload.role) as OrganizationRole,
         isPlatformAdmin: payload.is_platform_admin === 'true',
+        avatarKey,
       });
     } catch {
       this.user$.next(null);

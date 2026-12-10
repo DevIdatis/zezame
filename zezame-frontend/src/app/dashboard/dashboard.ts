@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import {
   LucideAngularModule,
   Clock,
@@ -24,6 +24,7 @@ import { User } from '../core/models';
 import { AuthorizationService } from 'services/authorization.service';
 import { NotificationBell } from './components/notification-bell/notification-bell';
 import { OrganizationRole } from '../core/enum/organization-role.enum';
+import { UserAvatar } from '../shared/user-avatar/user-avatar';
 
 interface NavItem {
   icon: LucideIconData;
@@ -36,14 +37,14 @@ interface NavItem {
 interface UserCard {
   name: string;
   email: string;
-  avatar: string;
+  avatarKey: string | null;
   roleLabel: string;
   organization: string;
 }
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterOutlet, LucideAngularModule, NotificationBell],
+  imports: [RouterOutlet, RouterLink, LucideAngularModule, NotificationBell, UserAvatar],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -97,12 +98,10 @@ export class Dashboard {
     const u = this.currentUser();
     const name = u?.fullName ?? 'Usuario';
     const organization = u?.organizationName ?? 'Sin organización';
-    // Avatar generado con dicebear a partir del id (opaco), no del nombre/email
-    const seed = u?.id ?? name;
     return {
       name,
       email: u?.email ?? '',
-      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=ffdfbf`,
+      avatarKey: u?.avatarKey ?? null,
       roleLabel: u ? (Dashboard.ROLE_LABELS[u.role] ?? '') : '',
       organization,
     };

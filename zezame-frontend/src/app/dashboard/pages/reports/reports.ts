@@ -29,6 +29,7 @@ import {
   WeeklyPoint,
 } from '../../../core/models';
 import { formatHoursHm } from '../../../core/time-format';
+import { UserAvatar } from '../../../shared/user-avatar/user-avatar';
 
 interface StatCard {
   label: string;
@@ -57,7 +58,7 @@ const PALETTE = [
 
 @Component({
   selector: 'app-reports',
-  imports: [LucideAngularModule, RouterLink],
+  imports: [LucideAngularModule, RouterLink, UserAvatar],
   templateUrl: './reports.html',
   styleUrl: './reports.scss',
 })
@@ -178,9 +179,6 @@ export class Reports implements OnInit {
     return Math.round((hours / this.dailyMax()) * 100);
   }
 
-  avatarUrl(seed: string): string {
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=ffdfbf`;
-  }
 
   // CSV con «;» y duraciones H:MM: es lo que Excel en español abre en columnas y suma como tiempo.
   exportCsv(): void {

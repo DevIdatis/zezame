@@ -247,6 +247,7 @@ builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 builder.Services.AddScoped<IActivityRepository, ActivityRepository>();
 builder.Services.AddScoped<ITimeEntryRepository, TimeEntryRepository>();
 builder.Services.AddScoped<ITimeCorrectionRequestRepository, TimeCorrectionRequestRepository>();
+builder.Services.AddScoped<IAvatarRepository, AvatarRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IUserTokenRepository, UserTokenRepository>();
 builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();
@@ -299,6 +300,7 @@ builder.Services.AddScoped<CorrectionService>();
 // BL-32: verificación en dos pasos (TOTP).
 builder.Services.AddSingleton<Zezame.Api.Security.TwoFactorSecretProtector>();
 builder.Services.AddScoped<TwoFactorService>();
+builder.Services.AddScoped<AvatarService>();
 builder.Services.AddScoped<WorkWeekService>();
 builder.Services.AddScoped<NotificationService>();
 

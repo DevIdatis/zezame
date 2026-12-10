@@ -24,6 +24,8 @@ namespace Zezame.Infrastructure.Repositories {
                 .Where(a => a.AssignedToId == userId &&
                             (a.Status == ActivityStatus.Todo || a.Status == ActivityStatus.InProgress))
                 .ExecuteUpdateAsync(s => s.SetProperty(a => a.AssignedToId, (Guid?)null).SetProperty(a => a.UpdatedAt, now));
+            // BL-34: la foto de perfil no forma parte del registro de jornada.
+            await db.UserAvatars.Where(a => a.UserId == userId).ExecuteDeleteAsync();
             // BL-30: sus correcciones pendientes ya no se van a revisar.
             await db.TimeCorrectionRequests.IgnoreQueryFilters()
                 .Where(r => r.UserId == userId && r.Status == TimeCorrectionRequest.Pending)

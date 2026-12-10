@@ -338,7 +338,7 @@ namespace Zezame.Api.Services {
                 CreatedAt = DateTime.UtcNow
             });
 
-            var userDto = new UserDto(user.Id, user.Email, user.FullName, user.Role.ToString());
+            var userDto = new UserDto(user.Id, user.Email, user.FullName, user.Role.ToString(), user.AvatarKey);
             return new TokenDto(accessToken, expires, rawRefresh, userDto);
         }
 

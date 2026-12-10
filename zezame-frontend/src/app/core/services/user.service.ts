@@ -21,6 +21,17 @@ export class UserService {
     return this.http.post<void>(`${this.api}/auth/change-password`, body);
   }
 
+  /** BL-34: sube la foto de perfil (ya recortada y reducida). Devuelve su nueva clave. */
+  uploadAvatar(image: Blob, fileName: string): Observable<{ avatarKey: string }> {
+    const form = new FormData();
+    form.append('file', image, fileName);
+    return this.http.put<{ avatarKey: string }>(`${this.api}/users/me/avatar`, form);
+  }
+
+  removeAvatar(): Observable<void> {
+    return this.http.delete<void>(`${this.api}/users/me/avatar`);
+  }
+
   /** Mis datos personales en JSON (portabilidad, art. 20 RGPD). */
   exportMyData(): Observable<Blob> {
     return this.http.get(`${this.api}/users/me/export`, { responseType: 'blob' });
