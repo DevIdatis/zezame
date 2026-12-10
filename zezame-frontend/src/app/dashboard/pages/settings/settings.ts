@@ -39,6 +39,7 @@ import { ErrorModalService } from 'services/error-modal.service';
 import { AuthorizationService } from 'services/authorization.service';
 import { TwoFactorSettings } from './components/two-factor-settings/two-factor-settings';
 import { NotificationSettings } from './components/notification-settings/notification-settings';
+import { BirthdaySettings } from './components/birthday-settings/birthday-settings';
 import { CorrectionsService } from '../../../core/services/corrections.service';
 import { WorkWeekService } from '../../../core/services/work-week.service';
 import { WorkWeekEditor } from '../../../shared/work-week-editor/work-week-editor';
@@ -56,7 +57,7 @@ interface Tab {
 
 @Component({
   selector: 'app-settings',
-  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch, SelectField, TwoFactorSettings, UserAvatar, NotificationSettings],
+  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch, SelectField, TwoFactorSettings, UserAvatar, NotificationSettings, BirthdaySettings],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })

@@ -53,6 +53,9 @@ namespace Zezame.Api.Services {
                     user.Timezone,
                     user.Language,
                     workWeekMinutes = user.WorkWeekMinutes,
+                    // BL-38: es un dato que diste tú, así que se incluye en tu copia (no en informes).
+                    birthday = user.BirthdayMonth is int bm && user.BirthdayDay is int bd ? $"{bd:00}/{bm:00}" : null,
+                    user.BirthdayConsentAt,
                     user.CreatedAt,
                 },
                 organization = org is null ? null : new { org.Name },

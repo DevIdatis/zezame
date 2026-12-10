@@ -593,3 +593,20 @@ export interface OrganizationWorkWeek {
   days: number[];
   weeklyMinutes: number;
 }
+
+/** BL-38: cumpleaños (solo día y mes), compartido con la organización con consentimiento. */
+export interface Birthday {
+  month: number | null;
+  day: number | null;
+  consentAt: string | null;
+}
+
+export interface UpcomingBirthday {
+  userId: string;
+  fullName: string;
+  avatarKey: string | null;
+  month: number;
+  day: number;
+  daysUntil: number;
+  isMe: boolean;
+}

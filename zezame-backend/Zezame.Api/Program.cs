@@ -288,6 +288,11 @@ if (!builder.Environment.IsEnvironment("Testing"))
 builder.Services.AddScoped<ForgottenTimerService>();
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<ForgottenTimerJob>();
+// BL-38: cumpleaños del equipo (felicitación en la campana, cada hora; no en los tests).
+builder.Services.AddScoped<BirthdayService>();
+builder.Services.AddScoped<BirthdayGreetingService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<BirthdayJob>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ActivityService>();
 builder.Services.AddScoped<TimeService>();

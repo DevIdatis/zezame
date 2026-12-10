@@ -48,6 +48,8 @@ namespace Zezame.Api.Services {
                 user.Language = null;
                 user.WorkWeekMinutes = null;
                 user.EmailNotifications = null;
+                user.BirthdayMonth = user.BirthdayDay = null;
+                user.BirthdayConsentAt = null;
 
                 if (!hasRecords || anonymizeNow) {
                     user.FullName = AnonymizedName;

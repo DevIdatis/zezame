@@ -1,0 +1,19 @@
+@if (items().length) {
+  <section class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-6" aria-labelledby="birthdays-title">
+    <h3 id="birthdays-title" class="text-xl font-display font-semibold flex items-center gap-2 mb-4">
+      <lucide-icon [img]="icons.Cake" class="w-5 h-5 text-coral" aria-hidden="true"></lucide-icon>
+      Cumpleaños esta semana
+    </h3>
+    <ul class="flex flex-wrap gap-3">
+      @for (b of items(); track b.userId) {
+        <li class="flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2" [class.ring-2]="b.daysUntil === 0" [class.ring-coral]="b.daysUntil === 0">
+          <app-user-avatar [name]="b.fullName" [avatarKey]="b.avatarKey" [size]="36" decorative class="rounded-lg" />
+          <div>
+            <p class="text-sm font-medium text-foreground">{{ b.isMe ? 'Tú' : b.fullName }}</p>
+            <p class="text-xs text-muted-foreground">{{ when(b) }}</p>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+}

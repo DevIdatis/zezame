@@ -9,6 +9,9 @@ namespace Zezame.Domain.Interfaces {
         Task<User?> GetByIdWithProjectsAsync(Guid id);
         Task<IEnumerable<User>> GetAllByOrganization(Guid orgId);
 
+        /// <summary>BL-38: personas activas con cumpleaños indicado (de todas las organizaciones).</summary>
+        Task<IReadOnlyList<User>> GetWithBirthdayAsync();
+
         /// <summary>Usuario por id solo si pertenece a la organización indicada.</summary>
         Task<User?> GetInOrganizationAsync(Guid organizationId, Guid userId);
 

@@ -28,6 +28,7 @@ import { ErrorModalService } from '../../../core/services/error-modal.service';
 import { apiErrorMessage } from '../../../core/api-error';
 import { browserTimeZone } from '../../../core/time-zone.interceptor';
 import { RecentItem, localToday, panelData, panelWindow } from './panel-data';
+import { UpcomingBirthdays } from './components/upcoming-birthdays/upcoming-birthdays';
 import { WorkWeekService, weekdayIndex } from '../../../core/services/work-week.service';
 import { BreakdownPeriod, BreakDownDialog } from './components/break-down-dialog/break-down-dialog';
 import {
@@ -56,7 +57,7 @@ export function forgottenElapsed(seconds: number): string {
 
 @Component({
   selector: 'app-timer',
-  imports: [HoursHmPipe, LucideAngularModule, BreakDownDialog, AssignActivityDialog, RouterLink],
+  imports: [HoursHmPipe, LucideAngularModule, BreakDownDialog, AssignActivityDialog, RouterLink, UpcomingBirthdays],
   templateUrl: './timer.html',
   styleUrl: './timer.scss',
 })

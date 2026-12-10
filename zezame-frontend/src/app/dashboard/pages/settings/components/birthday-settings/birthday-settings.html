@@ -1,0 +1,61 @@
+<div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
+  <div class="p-6 border-b border-border">
+    <h3 class="text-xl font-display font-semibold flex items-center gap-2">
+      <lucide-icon [img]="icons.Cake" class="w-5 h-5 text-coral" aria-hidden="true"></lucide-icon>
+      Cumpleaños
+    </h3>
+    <p class="text-sm text-muted-foreground mt-1" id="birthday-help">
+      Opcional. Solo el día y el mes, sin el año. Lo ven las personas de tu organización, que recibirán un aviso
+      en la campana ese día. No aparece en informes ni exportaciones del equipo.
+    </p>
+  </div>
+  <div class="p-6 space-y-4">
+    @if (loaded()) {
+      <div class="grid grid-cols-2 gap-4 max-w-md">
+        <div class="space-y-2">
+          <label class="text-sm font-medium" for="birthday-day">Día</label>
+          <app-select inputId="birthday-day" placeholder="Día" [options]="dayOptions()" [(value)]="day" />
+        </div>
+        <div class="space-y-2">
+          <label class="text-sm font-medium" for="birthday-month">Mes</label>
+          <app-select inputId="birthday-month" placeholder="Mes" [options]="monthOptions" [value]="month()" (valueChange)="setMonth($event)" />
+        </div>
+      </div>
+      <label class="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          class="mt-0.5 h-4 w-4 accent-coral"
+          [checked]="consent()"
+          (change)="consent.set($any($event.target).checked)"
+          aria-describedby="birthday-help"
+        />
+        <span>Acepto que las personas de mi organización vean mi cumpleaños.</span>
+      </label>
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          (click)="save()"
+          [disabled]="!canSave()"
+          class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
+        >
+          {{ busy() ? 'Guardando…' : 'Guardar cumpleaños' }}
+        </button>
+        @if (saved()) {
+          <button
+            type="button"
+            (click)="remove()"
+            [disabled]="busy()"
+            class="border border-border bg-card px-4 py-2 rounded-lg text-sm font-medium hover:bg-muted transition-colors"
+          >
+            Quitar mi cumpleaños
+          </button>
+        }
+      </div>
+    }
+    @if (error()) {
+      <p class="text-sm text-coral" role="alert">{{ error() }}</p>
+    } @else {
+      <p class="text-sm text-lime-700 empty:hidden" role="status">{{ status() }}</p>
+    }
+  </div>
+</div>

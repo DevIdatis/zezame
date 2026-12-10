@@ -961,6 +961,18 @@ namespace Zezame.Infrastructure.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("avatarkey");
 
+                    b.Property<DateTime?>("BirthdayConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("birthdayconsentat");
+
+                    b.Property<int?>("BirthdayDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("birthdayday");
+
+                    b.Property<int?>("BirthdayMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("birthdaymonth");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
