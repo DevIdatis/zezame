@@ -34,6 +34,10 @@ Requisitos: Docker, .NET 8, Node 22, Python 3.10+.
    npx playwright test
    ```
 
+   Si ya tienes la API en marcha, Playwright la reutiliza: arráncala con
+   `RateLimiting__AuthPermitLimit=200` o más, porque las pruebas inician sesión muchas veces
+   seguidas y el límite por defecto (10 por minuto) acaba en 429.
+
    La contraseña de las cuentas de prueba se genera en cada ejecución (o `E2E_PASSWORD`).
    Informe HTML: `npx playwright show-report`.
 

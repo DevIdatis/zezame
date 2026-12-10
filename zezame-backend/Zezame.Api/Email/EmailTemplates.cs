@@ -67,7 +67,7 @@ namespace Zezame.Api.Email {
         public static string RoleLabel(OrganizationRole role) => role switch {
             OrganizationRole.Owner => "Propietario",
             OrganizationRole.Admin => "Administrador",
-            OrganizationRole.Manager => "Manager",
+            OrganizationRole.Manager => "Responsable",
             _ => "Empleado"
         };
 

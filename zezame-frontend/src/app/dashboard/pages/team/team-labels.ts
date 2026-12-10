@@ -12,7 +12,7 @@ export const ROLE_INFO: Record<MemberRole, { label: string; description: string;
     badge: 'bg-purple/15 text-purple',
   },
   Manager: {
-    label: 'Manager',
+    label: 'Responsable',
     description: 'Crea y gestiona proyectos, actividades y su equipo.',
     badge: 'bg-cyan/15 text-cyan',
   },

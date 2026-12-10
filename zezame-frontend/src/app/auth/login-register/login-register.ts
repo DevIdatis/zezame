@@ -74,8 +74,8 @@ export class LoginRegister implements OnChanges {
         next: () => this.router.navigate(['/dashboard']),
         error: (e) =>
           this.errorModal.open({
-            title: 'Error al realizar el login',
-            message: e.error.message ?? 'Revisa tu conexión',
+            title: 'No se pudo iniciar sesión',
+            message: e.error?.message ?? 'Revisa tu conexión e inténtalo de nuevo.',
           }),
       });
     } else {
@@ -91,8 +91,8 @@ export class LoginRegister implements OnChanges {
         next: () => this.router.navigate(['/dashboard']),
         error: (e) =>
           this.errorModal.open({
-            title: 'Error al realizar el registro',
-            message: e.error.message ?? 'Revisa tu conexión',
+            title: 'No se pudo crear la cuenta',
+            message: e.error?.message ?? 'Revisa tu conexión e inténtalo de nuevo.',
           }),
       });
     }

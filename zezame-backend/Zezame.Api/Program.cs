@@ -84,10 +84,15 @@ builder.Services.AddControllers();
 // GlobalExceptionMiddleware ({ statusCode, message, traceId }) más el detalle por campo.
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o => {
     o.InvalidModelStateResponseFactory = ctx => {
+        // BL-26: los errores de lectura del JSON (model binding) llegan de ASP.NET en inglés.
         var errors = ctx.ModelState
             .Where(kv => kv.Value?.Errors.Count > 0)
-            .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
-        var first = errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Datos no válidos.";
+            .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors
+                .Select(e => Zezame.Api.Validation.SpanishValidation.Translate(kv.Key, e)).Distinct().ToArray());
+        // Si hay un error concreto de un campo, se muestra ese y no el genérico de «falta el cuerpo»
+        // que ASP.NET añade cuando no puede leer el JSON.
+        const string missingBody = Zezame.Api.Validation.SpanishValidation.MissingBody;
+        var first = errors.Values.SelectMany(v => v).OrderBy(m => m == missingBody ? 1 : 0).FirstOrDefault() ?? "Datos no válidos.";
         return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new {
             statusCode = 400,
             message = first,
@@ -97,6 +102,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o => {
     };
 });
 
+Zezame.Api.Validation.SpanishValidation.Configure();
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
