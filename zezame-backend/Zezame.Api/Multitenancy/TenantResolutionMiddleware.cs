@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Zezame.Api.Security;
 using Zezame.Domain.Interfaces;
 using Zezame.Infrastructure.Persistence;
 
@@ -33,10 +34,17 @@ namespace Zezame.Api.Multitenancy {
                 return;
             }
 
+            // BL-36: el token pertenece a una sesión; si se cerró (logout, cambio de contraseña,
+            // «cerrar las demás sesiones», desactivación) el token deja de valer al momento.
+            // Los tokens sin sesión son anteriores a BL-36 y caducan solos en 15 minutos.
+            var sessionId = SessionClaims.Of(principal);
+            var now = DateTime.UtcNow;
             var state = await db.Users
                 .AsNoTracking()
                 .Where(u => u.Id == userId)
                 .Select(u => new {
+                    SessionOpen = sessionId == null || db.RefreshTokens.Any(t =>
+                        t.UserId == userId && t.SessionId == sessionId && t.RevokedAt == null && t.ExpiresAt > now),
                     u.IsActive,
                     u.Role,
                     u.OrganizationId,
@@ -47,6 +55,17 @@ namespace Zezame.Api.Multitenancy {
 
             if (state is null || !state.IsActive) {
                 await RejectAsync(context, "La cuenta está desactivada o no existe.");
+                return;
+            }
+            if (!state.SessionOpen) {
+                // Cerrar sesión con un token ya revocado no es un error: se deja pasar sin usuario
+                // para que la API borre la cookie igualmente.
+                if (context.Request.Path.StartsWithSegments("/api/auth/logout")) {
+                    context.User = new ClaimsPrincipal(new ClaimsIdentity());
+                    await next(context);
+                    return;
+                }
+                await RejectAsync(context, "La sesión se ha cerrado. Vuelve a iniciar sesión.");
                 return;
             }
             if (state.OrganizationId is not null && !state.OrganizationActive) {

@@ -198,6 +198,9 @@ namespace Zezame.Infrastructure.Persistence {
             modelBuilder.Entity<RefreshToken>()
                 .HasIndex(rt => rt.TokenHash)
                 .IsUnique();
+            // BL-36: cada petición comprueba que su sesión sigue abierta.
+            modelBuilder.Entity<RefreshToken>()
+                .HasIndex(rt => new { rt.SessionId, rt.UserId });
 
             // IsActive por defecto true: las filas existentes quedan activas al migrar.
             modelBuilder.Entity<User>().Property(u => u.IsActive).HasDefaultValue(true);

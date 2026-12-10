@@ -262,6 +262,37 @@
             <!-- BL-32: verificación en dos pasos -->
             <app-two-factor-settings />
 
+            <!-- BL-36: sesiones abiertas en otros dispositivos -->
+            <div class="p-4 rounded-xl bg-muted/50">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-4">
+                  <div class="w-10 h-10 shrink-0 rounded-xl bg-cyan/10 flex items-center justify-center">
+                    <lucide-icon [img]="icons.MonitorSmartphone" class="w-5 h-5 text-cyan" aria-hidden="true"></lucide-icon>
+                  </div>
+                  <div>
+                    <p class="font-medium text-foreground">Otros dispositivos</p>
+                    <p class="text-sm text-muted-foreground" id="sessions-help">
+                      Si iniciaste sesión en un ordenador que no es tuyo o perdiste el móvil, ciérrala desde aquí. Esta sesión sigue abierta.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  (click)="logoutOthers()"
+                  [disabled]="closingSessions()"
+                  aria-describedby="sessions-help"
+                  class="shrink-0 border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors"
+                >
+                  {{ closingSessions() ? 'Cerrando…' : 'Cerrar las demás sesiones' }}
+                </button>
+              </div>
+              @if (sessionsError()) {
+                <p class="mt-3 text-sm text-coral" role="alert">{{ sessionsError() }}</p>
+              } @else {
+                <p class="mt-3 text-sm text-lime-700 empty:hidden" role="status">{{ sessionsStatus() }}</p>
+              }
+            </div>
+
             <!-- Tus datos (RGPD): portabilidad y supresión -->
             <div class="p-4 rounded-xl bg-muted/50">
               <div class="flex items-center justify-between gap-4">

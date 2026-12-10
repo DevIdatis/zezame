@@ -184,9 +184,12 @@ namespace Zezame.Api.Services {
             var stored = await _refreshTokens.GetByTokenHashAsync(HashToken(rawRefreshToken))
                 ?? throw new UnauthorizedAccessException("Token de refresco no válido");
 
-            // Reutilización de un token ya revocado: posible robo -> revocar todos.
+            // Reutilización de un token ya rotado: posible robo -> revocar todos. Uno cerrado
+            // (logout, «cerrar las demás sesiones», cambio de contraseña) solo se rechaza: el
+            // dispositivo que lo intenta renovar no debe tumbar las sesiones que siguen abiertas.
             if (stored.IsRevoked) {
-                await _refreshTokens.RevokeAllActiveForUserAsync(stored.UserId, DateTime.UtcNow);
+                if (stored.Rotated)
+                    await _refreshTokens.RevokeAllActiveForUserAsync(stored.UserId, DateTime.UtcNow);
                 throw new UnauthorizedAccessException("Token de refresco no válido");
             }
             if (stored.IsExpired)
@@ -195,24 +198,35 @@ namespace Zezame.Api.Services {
             var user = stored.User;
             await EnsureActiveAsync(user);
 
-            // Rotación: revocar el token usado y emitir uno nuevo.
+            // Rotación dentro de la misma sesión: primero el token nuevo y después se revoca
+            // el usado, para que la sesión no quede ni un instante sin token activo (BL-36).
+            var issued = await IssueTokensAsync(user, stored.SessionId);
             stored.RevokedAt = DateTime.UtcNow;
+            stored.Rotated = true;
             await _refreshTokens.UpdateAsync(stored);
-
-            return await IssueTokensAsync(user);
+            return issued;
         }
 
-        public async Task LogoutAsync(string rawRefreshToken) {
-            if (string.IsNullOrWhiteSpace(rawRefreshToken)) return;
-
-            var stored = await _refreshTokens.GetByTokenHashAsync(HashToken(rawRefreshToken));
-            if (stored != null && !stored.IsRevoked) {
-                stored.RevokedAt = DateTime.UtcNow;
-                await _refreshTokens.UpdateAsync(stored);
+        /// <summary>
+        /// Cierra la sesión de este dispositivo: la del token de refresco y, si la petición
+        /// trae un access token, la suya. Su access token deja de valer al momento (BL-36).
+        /// </summary>
+        public async Task LogoutAsync(string? rawRefreshToken, Guid? userId = null, Guid? sessionId = null) {
+            var now = DateTime.UtcNow;
+            if (!string.IsNullOrWhiteSpace(rawRefreshToken)) {
+                var stored = await _refreshTokens.GetByTokenHashAsync(HashToken(rawRefreshToken));
+                if (stored != null)
+                    await _refreshTokens.RevokeSessionAsync(stored.UserId, stored.SessionId, now);
             }
+            if (userId is Guid uid && sessionId is Guid sid)
+                await _refreshTokens.RevokeSessionAsync(uid, sid, now);
         }
 
-        public async Task ChangePasswordAsync(Guid userId, ChangePasswordDto dto) {
+        /// <summary>BL-36: cierra la sesión en los demás dispositivos; esta sigue abierta.</summary>
+        public Task LogoutOtherSessionsAsync(Guid userId, Guid? currentSessionId)
+            => _refreshTokens.RevokeAllActiveForUserAsync(userId, DateTime.UtcNow, currentSessionId);
+
+        public async Task ChangePasswordAsync(Guid userId, ChangePasswordDto dto, Guid? currentSessionId = null) {
             var user = await _users.GetByIdAsync(userId)
                 ?? throw new UnauthorizedAccessException("Usuario no encontrado");
 
@@ -222,8 +236,9 @@ namespace Zezame.Api.Services {
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
             await _users.UpdateAsync(user);
 
-            // Cambiar la contraseña invalida el resto de sesiones del usuario.
-            await _refreshTokens.RevokeAllActiveForUserAsync(userId, DateTime.UtcNow);
+            // Cambiar la contraseña invalida el resto de sesiones del usuario (también sus
+            // access tokens, BL-36); la de este dispositivo sigue abierta.
+            await _refreshTokens.RevokeAllActiveForUserAsync(userId, DateTime.UtcNow, currentSessionId);
         }
 
         public async Task VerifyEmailAsync(string rawToken) {
@@ -321,18 +336,20 @@ namespace Zezame.Api.Services {
             }
         }
 
-        public async Task<TokenDto> IssueTokensAsync(User user) {
+        public async Task<TokenDto> IssueTokensAsync(User user, Guid? sessionId = null) {
+            var session = sessionId ?? Guid.NewGuid();
             // El nombre de la organización viaja en el JWT (solo para mostrar). Se
             // resuelve aquí si la navegación no está cargada; null para Platform Admin.
             var orgName = user.Organization?.Name;
             if (orgName is null && user.OrganizationId is Guid orgId)
                 orgName = (await _orgs.GetByIdAsync(orgId))?.Name;
 
-            var (accessToken, expires) = CreateAccessToken(user, orgName ?? string.Empty);
+            var (accessToken, expires) = CreateAccessToken(user, orgName ?? string.Empty, session);
 
             var rawRefresh = GenerateRefreshTokenRaw();
             await _refreshTokens.AddAsync(new RefreshToken {
                 UserId = user.Id,
+                SessionId = session,
                 TokenHash = HashToken(rawRefresh),
                 ExpiresAt = DateTime.UtcNow.AddDays(RefreshDays),
                 CreatedAt = DateTime.UtcNow
@@ -342,7 +359,7 @@ namespace Zezame.Api.Services {
             return new TokenDto(accessToken, expires, rawRefresh, userDto);
         }
 
-        private (string token, DateTime expires) CreateAccessToken(User user, string organizationName) {
+        private (string token, DateTime expires) CreateAccessToken(User user, string organizationName, Guid sessionId) {
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_cfg["Jwt:Key"]!));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
@@ -354,7 +371,8 @@ namespace Zezame.Api.Services {
                 new Claim("role", ((int)user.Role).ToString()),
                 new Claim("org_id", user.OrganizationId?.ToString() ?? string.Empty),
                 new Claim("org_name", organizationName),
-                new Claim("is_platform_admin", user.IsPlatformAdmin ? "true" : "false")
+                new Claim("is_platform_admin", user.IsPlatformAdmin ? "true" : "false"),
+                new Claim(SessionClaims.Type, sessionId.ToString())
             };
 
             var expires = DateTime.UtcNow.AddMinutes(AccessMinutes);

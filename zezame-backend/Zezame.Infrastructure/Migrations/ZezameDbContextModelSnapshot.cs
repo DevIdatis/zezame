@@ -574,6 +574,14 @@ namespace Zezame.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revokedat");
 
+                    b.Property<bool>("Rotated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("rotated");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sessionid");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -594,6 +602,8 @@ namespace Zezame.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("SessionId", "UserId");
 
                     b.ToTable("refreshtokens");
                 });

@@ -28,6 +28,7 @@ import {
   Camera,
   Trash2,
   Bell,
+  MonitorSmartphone,
   LucideIconData,
 } from 'lucide-angular';
 import { avatarProblem, squareAvatar } from '../../../core/avatar-image';
@@ -88,6 +89,7 @@ export class Settings implements OnInit {
     UserX,
     Camera,
     Trash2,
+    MonitorSmartphone,
   };
 
   activeTab = signal<TabId>('profile');
@@ -203,6 +205,27 @@ export class Settings implements OnInit {
     { validators: passwordsMatch('newPassword', 'confirmPassword') },
   );
   changingPassword = signal(false);
+
+  // ===== Sesiones en otros dispositivos (BL-36) =====
+  closingSessions = signal(false);
+  sessionsStatus = signal('');
+  sessionsError = signal<string | null>(null);
+
+  logoutOthers(): void {
+    this.closingSessions.set(true);
+    this.sessionsError.set(null);
+    this.sessionsStatus.set('');
+    this.auth.logoutOtherSessions().subscribe({
+      next: () => {
+        this.closingSessions.set(false);
+        this.sessionsStatus.set('Listo: se ha cerrado la sesión en todos tus demás dispositivos.');
+      },
+      error: () => {
+        this.closingSessions.set(false);
+        this.sessionsError.set('No se han podido cerrar las demás sesiones. Inténtalo de nuevo.');
+      },
+    });
+  }
 
   ngOnInit(): void {
     // Enlaces directos a una pestaña (p. ej. desde un email: ?tab=notifications).
@@ -405,7 +428,7 @@ export class Settings implements OnInit {
           this.passwordForm.reset();
           this.errorModal.open({
             title: 'Contraseña actualizada',
-            message: 'Tu contraseña se ha cambiado correctamente.',
+            message: 'Tu contraseña se ha cambiado y se ha cerrado la sesión en tus demás dispositivos.',
             tone: 'success',
           });
         },

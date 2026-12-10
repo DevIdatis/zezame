@@ -114,4 +114,25 @@ describe('Settings', () => {
     expect(f.componentInstance.activeTab()).toBe('notifications');
     expect((f.nativeElement as HTMLElement).querySelector('app-notification-settings')).not.toBeNull();
   });
+
+  it('cierra la sesión en los demás dispositivos y lo confirma (BL-36)', () => {
+    const http = TestBed.inject(HttpTestingController);
+    component.setTab('security');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = Array.from(el.querySelectorAll('button')).find((b) => b.textContent!.includes('Cerrar las demás sesiones'))!;
+    button.click();
+    fixture.detectChanges();
+    expect(button.disabled).toBeTrue();
+    const req = http.expectOne((r) => r.url.endsWith('/auth/logout-others'));
+    expect(req.request.method).toBe('POST');
+    req.flush(null);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('se ha cerrado la sesión en todos tus demás dispositivos');
+
+    button.click();
+    http.expectOne((r) => r.url.endsWith('/auth/logout-others')).flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain('No se han podido cerrar');
+  });
 });

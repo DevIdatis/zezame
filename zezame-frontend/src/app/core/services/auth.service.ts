@@ -124,6 +124,11 @@ export class AuthService {
     this.forceLogout();
   }
 
+  /** BL-36: cierra la sesión en los demás dispositivos; esta sigue abierta. */
+  logoutOtherSessions(): Observable<void> {
+    return this.http.post<void>(`${this.api}/auth/logout-others`, null, { headers: CSRF_HEADERS });
+  }
+
   /** Cierre local (sesión caducada o refresco fallido): limpia y redirige. */
   forceLogout(): void {
     this.clearSession();
