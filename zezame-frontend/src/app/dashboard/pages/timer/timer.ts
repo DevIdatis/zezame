@@ -23,20 +23,17 @@ import { ProjectService } from 'services/project.service';
 import { distinctUntilChanged, Subject, takeUntil } from 'rxjs';
 import { EntryType, Project, TimeEntry } from '../../../core/models';
 import { formatSecondsHm } from '../../../core/time-format';
+import { ReportService } from '../../../core/services/report.service';
+import { ErrorModalService } from '../../../core/services/error-modal.service';
+import { apiErrorMessage } from '../../../core/api-error';
+import { browserTimeZone } from '../../../core/time-zone.interceptor';
+import { RecentItem, localToday, panelData, panelWindow } from './panel-data';
 import { WorkWeekService, weekdayIndex } from '../../../core/services/work-week.service';
 import { BreakdownPeriod, BreakDownDialog } from './components/break-down-dialog/break-down-dialog';
 import {
   AssignActivityDialog,
   AssignSelection,
 } from './components/assign-activity-dialog/assign-activity-dialog';
-
-interface RecentActivity {
-  id: string;
-  project: string;
-  task: string;
-  duration: string;
-  time: string;
-}
 
 interface Stat {
   label: string;
@@ -60,6 +57,8 @@ export class Timer implements OnInit, OnDestroy {
   protected auth = inject(AuthService);
   private projectService = inject(ProjectService);
   private workWeek = inject(WorkWeekService);
+  private reports = inject(ReportService);
+  private errorModal = inject(ErrorModalService);
 
   private destroy$ = new Subject<void>();
   private intervalId: number | null = null;
@@ -128,7 +127,7 @@ export class Timer implements OnInit, OnDestroy {
   weekWorkSeconds = signal(0);
   monthWorkSeconds = signal(0);
   todayBreakSeconds = signal(0);
-  recentActivity = signal<RecentActivity[]>([]);
+  recentActivity = signal<RecentItem[]>([]);
 
   private readonly currentWork = computed(() => (this.isRunning() ? this.elapsed() : 0));
   private readonly currentBreak = computed(() => (this.status() === 'paused' ? this.elapsed() : 0));
@@ -188,7 +187,6 @@ export class Timer implements OnInit, OnDestroy {
     this.projectService.list().subscribe({
       next: (list) => {
         this.projects.set(list);
-        this.loadTotals();
         if (!this.currentProject() && list.length > 0) {
           this.currentProject.set(list[0]);
         }
@@ -263,29 +261,28 @@ export class Timer implements OnInit, OnDestroy {
     this.loadTotals();
   }
 
-  /** Semana (lunes a domingo), mes natural y actividad reciente de los últimos 7 días. */
-  private loadTotals(): void {
-    const now = new Date();
-    const weekStart = new Date(now);
-    weekStart.setHours(0, 0, 0, 0);
-    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekEnd.getDate() + 7);
-    weekEnd.setMilliseconds(-1);
-
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    monthEnd.setMilliseconds(-1);
-
-    this.time.list(weekStart, weekEnd).subscribe((list) => this.weekWorkSeconds.set(this.closedSeconds(list, EntryType.Work)));
-    this.time.list(monthStart, monthEnd).subscribe((list) => this.monthWorkSeconds.set(this.closedSeconds(list, EntryType.Work)));
-
-    const recentFrom = new Date(now);
-    recentFrom.setHours(0, 0, 0, 0);
-    recentFrom.setDate(recentFrom.getDate() - 6);
-    const todayEnd = new Date(now);
-    todayEnd.setHours(23, 59, 59, 999);
-    this.time.list(recentFrom, todayEnd).subscribe((list) => this.buildRecent(list));
+  /**
+   * Semana (lunes a domingo), mes natural y actividad reciente de los últimos 7 días, con las
+   * mismas cuentas que Reportes (BL-28): una sola consulta al informe por rango, en días
+   * locales de la zona del perfil. Las fechas se calculan primero con la zona del navegador;
+   * si la API responde con otra (la del perfil), se repite una vez con esa.
+   */
+  private loadTotals(zone: string | null = browserTimeZone(), retried = false): void {
+    const today = localToday(zone);
+    const w = panelWindow(today);
+    this.reports.getRange(w.from, w.to).subscribe({
+      next: (report) => {
+        if (!retried && report.timeZone && report.timeZone !== zone) {
+          this.loadTotals(report.timeZone, true);
+          return;
+        }
+        const data = panelData(report, today);
+        this.weekWorkSeconds.set(data.weekSeconds);
+        this.monthWorkSeconds.set(data.monthSeconds);
+        this.recentActivity.set(data.recent);
+      },
+      error: (err) => console.error('Error cargando totales:', err),
+    });
   }
 
   private closedSeconds(list: TimeEntry[], type: EntryType): number {
@@ -298,34 +295,25 @@ export class Timer implements OnInit, OnDestroy {
     return Math.max(0, Math.floor((new Date(e.endTime!).getTime() - new Date(e.startTime).getTime()) / 1000));
   }
 
-  private buildRecent(list: TimeEntry[]): void {
-    const projectName = (id?: string | null) =>
-      (id && this.projects().find((p) => p.id === id)?.name) || 'Sin proyecto';
-    const today = new Date().toDateString();
-    const yesterday = new Date(Date.now() - 86_400_000).toDateString();
-    const dayLabel = (d: Date) =>
-      d.toDateString() === today
-        ? 'Hoy'
-        : d.toDateString() === yesterday
-          ? 'Ayer'
-          : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' });
+  recentDuration(item: RecentItem): string {
+    return this.formatHm(item.minutes * 60);
+  }
 
-    this.recentActivity.set(
-      list
-        .filter((e) => e.type === EntryType.Work && e.endTime)
-        .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
-        .slice(0, 5)
-        .map((e) => {
-          const start = new Date(e.startTime);
-          return {
-            id: e.id,
-            project: projectName(e.projectId),
-            task: e.description || 'Sin descripción',
-            duration: this.formatHm(this.entrySeconds(e)),
-            time: `${dayLabel(start)}, ${start.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`,
-          };
-        }),
-    );
+  /** «Continuar»: arranca el temporizador con el mismo proyecto y la misma tarea. */
+  continueActivity(item: RecentItem): void {
+    if (this.status() !== 'idle') return;
+    this.currentProject.set(this.projects().find((p) => p.id === item.projectId) ?? null);
+    this.currentActivity.set({ id: item.activityId, name: item.task });
+    this.currentTask.set(item.task);
+    this.time
+      .start(item.startDescription ?? undefined, item.projectId ?? undefined, item.activityId ?? undefined)
+      .subscribe({
+        error: (err) =>
+          this.errorModal.open({
+            title: 'No se pudo continuar',
+            message: apiErrorMessage(err, 'No se pudo iniciar el temporizador. Inténtalo de nuevo.'),
+          }),
+      });
   }
 
   openBreakdown(period?: BreakdownPeriod) {

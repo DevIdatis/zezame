@@ -234,9 +234,7 @@
           <p class="text-center text-muted-foreground py-10">Aún no hay registros en los últimos 7 días.</p>
         } @else {
           @for (activity of recentActivity(); track activity.id) {
-            <div
-              class="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors group cursor-pointer"
-            >
+            <div class="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors group">
               <div
                 class="w-10 h-10 rounded-xl bg-gradient-to-br from-coral/20 to-yellow/20 flex items-center justify-center shrink-0"
               >
@@ -248,12 +246,22 @@
                 >
                   {{ activity.task }}
                 </p>
-                <p class="text-sm text-muted-foreground">{{ activity.project }}</p>
+                <p class="text-sm text-muted-foreground truncate">{{ activity.projectName }}</p>
               </div>
               <div class="text-right shrink-0">
-                <p class="font-semibold text-foreground">{{ activity.duration }}</p>
-                <p class="text-xs text-muted-foreground">{{ activity.time }}</p>
+                <p class="font-semibold text-foreground">{{ recentDuration(activity) }}</p>
+                <p class="text-xs text-muted-foreground">{{ activity.when }}</p>
               </div>
+              <button
+                type="button"
+                (click)="continueActivity(activity)"
+                [disabled]="status() !== 'idle'"
+                [attr.aria-label]="'Continuar: ' + activity.task + ' (' + activity.projectName + ')'"
+                [title]="status() !== 'idle' ? 'Detén el temporizador para continuar otra tarea' : 'Continuar con esta tarea'"
+                class="shrink-0 w-9 h-9 rounded-full flex items-center justify-center bg-coral/10 text-coral hover:bg-coral hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-coral/10 disabled:hover:text-coral focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+              >
+                <lucide-icon [img]="icons.Play" aria-hidden="true" class="w-4 h-4"></lucide-icon>
+              </button>
             </div>
           }
         }
