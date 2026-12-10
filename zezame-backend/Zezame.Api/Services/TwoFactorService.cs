@@ -66,7 +66,7 @@ namespace Zezame.Api.Services {
             var codes = NewRecoveryCodes(user);
             await users.UpdateAsync(user);
             await notifications.NotifyAsync(user.Id, "Verificación en dos pasos activada",
-                "A partir de ahora te pediremos un código de tu app de autenticación al iniciar sesión.", NotificationType.Info);
+                "A partir de ahora te pediremos un código de tu app de autenticación al iniciar sesión.", NotificationType.Info, NotificationCategory.Security);
             logger.LogInformation("2FA activada para {UserId}", user.Id);
             return new RecoveryCodesDto(codes);
         }
@@ -80,7 +80,7 @@ namespace Zezame.Api.Services {
             Clear(user);
             await users.UpdateAsync(user);
             await notifications.NotifyAsync(user.Id, "Verificación en dos pasos desactivada",
-                "Ya no se pedirá un código al iniciar sesión. Si no has sido tú, cambia tu contraseña.", NotificationType.Info);
+                "Ya no se pedirá un código al iniciar sesión. Si no has sido tú, cambia tu contraseña.", NotificationType.Info, NotificationCategory.Security);
             logger.LogInformation("2FA desactivada por {UserId}", user.Id);
         }
 
@@ -107,7 +107,7 @@ namespace Zezame.Api.Services {
             if (usedRecovery)
                 await notifications.NotifyAsync(user.Id, "Has usado un código de recuperación",
                     $"Te quedan {user.TwoFactorRecoveryCodes.Length}. Si perdiste el móvil, desactiva y vuelve a activar la verificación en dos pasos.",
-                    NotificationType.Info);
+                    NotificationType.Info, NotificationCategory.Security);
             return true;
         }
 

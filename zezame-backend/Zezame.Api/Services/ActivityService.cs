@@ -59,7 +59,7 @@ namespace Zezame.Api.Services {
                     dto.AssignedToId.Value,
                     "Nueva actividad asignada 📌",
                     $"Se te ha asignado la actividad «{activity.Name}».",
-                    NotificationType.Activity);
+                    NotificationType.Activity, NotificationCategory.Tasks);
             }
 
             // Con proyecto y persona asignada cargados (si no, saldrían «Unknown» y sin nombre).
@@ -104,7 +104,7 @@ namespace Zezame.Api.Services {
                     dto.AssignedToId.Value,
                     "Nueva actividad asignada 📌",
                     $"Se te ha asignado la actividad «{activity.Name}».",
-                    NotificationType.Activity);
+                    NotificationType.Activity, NotificationCategory.Tasks);
             }
             return await DetailedDtoAsync(activityId);
         }

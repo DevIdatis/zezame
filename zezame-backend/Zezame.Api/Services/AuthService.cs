@@ -83,7 +83,7 @@ namespace Zezame.Api.Services {
                 user.Id,
                 "¡Bienvenid@ a Zezame! 🎉",
                 "Tu cuenta está lista. Empieza a fichar tu tiempo y crea tu primer proyecto.",
-                NotificationType.Welcome);
+                NotificationType.Welcome, NotificationCategory.General);
 
             return await IssueTokensAsync(user);
         }

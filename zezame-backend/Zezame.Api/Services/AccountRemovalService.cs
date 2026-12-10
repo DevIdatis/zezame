@@ -47,6 +47,7 @@ namespace Zezame.Api.Services {
                 user.Timezone = null;
                 user.Language = null;
                 user.WorkWeekMinutes = null;
+                user.EmailNotifications = null;
 
                 if (!hasRecords || anonymizeNow) {
                     user.FullName = AnonymizedName;

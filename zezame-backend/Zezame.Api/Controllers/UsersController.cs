@@ -78,6 +78,21 @@ namespace Zezame.Api.Controllers {
             return Ok(ToDto(user));
         }
 
+        // GET/PUT /api/users/me/notification-preferences — qué avisos llegan también por email (BL-35)
+        [HttpGet("me/notification-preferences")]
+        public async Task<ActionResult<Services.NotificationPreferencesDto>> GetNotificationPreferences() {
+            var user = await _users.GetByIdAsync(UserGuid()) ?? throw new NotFoundException("Usuario no encontrado");
+            return Ok(Services.NotificationPreferences.Of(user));
+        }
+
+        [HttpPut("me/notification-preferences")]
+        public async Task<ActionResult<Services.NotificationPreferencesDto>> UpdateNotificationPreferences(Services.NotificationPreferencesDto dto) {
+            var user = await _users.GetByIdAsync(UserGuid()) ?? throw new NotFoundException("Usuario no encontrado");
+            Services.NotificationPreferences.Apply(user, dto);
+            await _users.UpdateAsync(user);
+            return Ok(Services.NotificationPreferences.Of(user));
+        }
+
         private static ProfileDto ToDto(Domain.Entities.User u) =>
             new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.Timezone, u.Language, u.AvatarKey);
 

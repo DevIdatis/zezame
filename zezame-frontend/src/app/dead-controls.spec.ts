@@ -71,10 +71,10 @@ describe('Controles sin función (BL-24)', () => {
     }
   });
 
-  it('Ajustes: no se ofrecen preferencias que no tienen efecto (notificaciones, acento, idioma)', async () => {
+  // Las notificaciones volvieron con BL-35, ya guardadas en la cuenta (ver notification-settings.spec).
+  it('Ajustes: no se ofrecen preferencias que no tienen efecto (acento, idioma, push)', async () => {
     const fixture = await render(Settings);
     const s = fixture.componentInstance;
-    expect(s.tabs.map((t) => t.id)).not.toContain('notifications' as never);
     for (const tab of s.tabs) {
       s.setTab(tab.id);
       fixture.detectChanges();

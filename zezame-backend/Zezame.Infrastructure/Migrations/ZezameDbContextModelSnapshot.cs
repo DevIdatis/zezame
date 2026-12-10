@@ -969,6 +969,10 @@ namespace Zezame.Infrastructure.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("emailconfirmed");
 
+                    b.Property<string[]>("EmailNotifications")
+                        .HasColumnType("text[]")
+                        .HasColumnName("emailnotifications");
+
                     b.Property<int>("FailedLoginAttempts")
                         .HasColumnType("integer")
                         .HasColumnName("failedloginattempts");

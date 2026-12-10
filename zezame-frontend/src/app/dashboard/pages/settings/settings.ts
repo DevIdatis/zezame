@@ -1,7 +1,7 @@
 import { browserTimeZone } from '../../../core/time-zone.interceptor';
 import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   PasswordInput,
@@ -27,6 +27,7 @@ import {
   UserX,
   Camera,
   Trash2,
+  Bell,
   LucideIconData,
 } from 'lucide-angular';
 import { avatarProblem, squareAvatar } from '../../../core/avatar-image';
@@ -36,13 +37,14 @@ import { ThemeService, Theme } from 'services/theme.service';
 import { ErrorModalService } from 'services/error-modal.service';
 import { AuthorizationService } from 'services/authorization.service';
 import { TwoFactorSettings } from './components/two-factor-settings/two-factor-settings';
+import { NotificationSettings } from './components/notification-settings/notification-settings';
 import { CorrectionsService } from '../../../core/services/corrections.service';
 import { WorkWeekService } from '../../../core/services/work-week.service';
 import { WorkWeekEditor } from '../../../shared/work-week-editor/work-week-editor';
 import { SelectField, type SelectOption } from '../../../shared/form-controls';
 import { UserAvatar } from '../../../shared/user-avatar/user-avatar';
 
-type TabId = 'profile' | 'workweek' | 'appearance' | 'security' | 'billing';
+type TabId = 'profile' | 'workweek' | 'notifications' | 'appearance' | 'security' | 'billing';
 
 interface Tab {
   id: TabId;
@@ -53,7 +55,7 @@ interface Tab {
 
 @Component({
   selector: 'app-settings',
-  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch, SelectField, TwoFactorSettings, UserAvatar],
+  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch, SelectField, TwoFactorSettings, UserAvatar, NotificationSettings],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -61,6 +63,7 @@ export class Settings implements OnInit {
   private authorization = inject(AuthorizationService);
   private userService = inject(UserService);
   private auth = inject(AuthService);
+  private route = inject(ActivatedRoute);
   private themeService = inject(ThemeService);
   private errorModal = inject(ErrorModalService);
   private platformId = inject(PLATFORM_ID);
@@ -93,6 +96,7 @@ export class Settings implements OnInit {
   readonly tabs: Tab[] = [
     { id: 'profile', label: 'Perfil', icon: User, canSee: true },
     { id: 'workweek', label: 'Jornada', icon: Briefcase, canSee: true },
+    { id: 'notifications', label: 'Notificaciones', icon: Bell, canSee: true },
     { id: 'appearance', label: 'Apariencia', icon: Palette, canSee: true },
     { id: 'security', label: 'Seguridad', icon: Shield, canSee: true },
     { id: 'billing', label: 'Facturación', icon: CreditCard, canSee: this.isOwner() || this.isAdmin() },
@@ -201,6 +205,10 @@ export class Settings implements OnInit {
   changingPassword = signal(false);
 
   ngOnInit(): void {
+    // Enlaces directos a una pestaña (p. ej. desde un email: ?tab=notifications).
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    if (tab && this.tabs.some((t) => t.id === tab && t.canSee)) this.setTab(tab as TabId);
+
     this.userService.getMe().subscribe({
       next: (p) => {
         this.name.set(p.fullName);

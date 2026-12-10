@@ -80,6 +80,26 @@ namespace Zezame.Api.Email {
             return new OutgoingEmail(to, $"¿Sigues trabajando? Llevas {elapsed} {what}", html, text);
         }
 
+        /// <summary>BL-35: aviso de la campana enviado también por email.</summary>
+        public static OutgoingEmail Notification(string to, string userName, string title, string message, string url,
+            bool canTurnOff, string settingsUrl) {
+            var footnote = canTurnOff
+                ? "Recibes este correo porque lo tienes activado en Ajustes › Notificaciones. Puedes desactivarlo cuando quieras."
+                : "Es un aviso de seguridad de tu cuenta: te lo enviamos siempre. Si no has sido tú, cambia tu contraseña.";
+            var html = Layout(
+                accent: "#FF7A59, #FFB85C",
+                icon: "🔔",
+                title: title,
+                body: $@"<p style='margin:0 0 16px 0;'>Hola, <strong>{Enc(userName)}</strong>.</p>
+                         <p style='margin:0 0 16px 0;'>{Enc(message)}</p>",
+                buttonLabel: "Abrir Zezame",
+                url: url,
+                footnote: Enc(footnote));
+            var text = $"Hola, {userName}.\n{message}\n\n{url}\n\n{footnote}" +
+                       (canTurnOff ? $"\nAjustes: {settingsUrl}" : "");
+            return new OutgoingEmail(to, title, html, text);
+        }
+
         public static string RoleLabel(OrganizationRole role) => role switch {
             OrganizationRole.Owner => "Propietario",
             OrganizationRole.Admin => "Administrador",

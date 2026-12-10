@@ -40,6 +40,8 @@ namespace Zezame.Domain.Entities {
         public DateTime? TwoFactorEnabledAt { get; set; }
         public long? TwoFactorLastStep { get; set; }
         public string[] TwoFactorRecoveryCodes { get; set; } = [];
+        // BL-35: categorías de aviso que también se envían por email; null = las de por defecto.
+        public string[]? EmailNotifications { get; set; }
         // BL-34: clave de la foto de perfil (UserAvatar.Key); null = iniciales.
         public string? AvatarKey { get; set; }
         public string? Timezone { get; set; }

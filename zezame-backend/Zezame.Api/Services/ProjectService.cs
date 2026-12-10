@@ -102,7 +102,7 @@ namespace Zezame.Api.Services {
                 userId,
                 "Te han añadido a un proyecto 👥",
                 $"Ahora formas parte del proyecto «{project.Name}».",
-                NotificationType.Project);
+                NotificationType.Project, NotificationCategory.Tasks);
         }
 
         public async Task<IEnumerable<UserOrgDto>> GetMembersSameOrganization(Guid userId) {
@@ -139,7 +139,7 @@ namespace Zezame.Api.Services {
                 userId,
                 "Te han quitado de un proyecto",
                 "Ya no formas parte del proyecto.",
-                NotificationType.Project);
+                NotificationType.Project, NotificationCategory.Tasks);
         }
 
         private static ProjectDto MapToDto(Project p, string ownerName) {

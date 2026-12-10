@@ -98,4 +98,20 @@ describe('Settings', () => {
       expect(el().querySelector('[role="alert"]')!.textContent).toContain('más de 2 MB');
     });
   });
+
+  it('abre la pestaña que indica el enlace (?tab=notifications, BL-35)', async () => {
+    TestBed.resetTestingModule();
+    const { ActivatedRoute, convertToParamMap } = await import('@angular/router');
+    await TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [
+        ...testProviders,
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ tab: 'notifications' }) } } },
+      ],
+    }).compileComponents();
+    const f = TestBed.createComponent(Settings);
+    f.detectChanges();
+    expect(f.componentInstance.activeTab()).toBe('notifications');
+    expect((f.nativeElement as HTMLElement).querySelector('app-notification-settings')).not.toBeNull();
+  });
 });

@@ -73,7 +73,7 @@ namespace Zezame.Api.Services {
             if (actor.Id == entry.UserId) return;
             await _notifications.NotifyAsync(entry.UserId, "Se ha corregido tu registro de tiempo",
                 $"{actor.FullName} ha {verb} tu registro del {entry.StartTime:dd/MM/yyyy}. Puedes ver el motivo en el historial.",
-                NotificationType.Info);
+                NotificationType.Info, NotificationCategory.Corrections);
         }
 
         // ===== Correcciones (BL-11) y su aprobación (BL-30) =====

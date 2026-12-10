@@ -144,6 +144,10 @@
       }
 
       <!-- Apariencia -->
+      @if (activeTab() === 'notifications') {
+        <app-notification-settings />
+      }
+
       @if (activeTab() === 'appearance') {
         <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
           <div class="p-6 pb-0">

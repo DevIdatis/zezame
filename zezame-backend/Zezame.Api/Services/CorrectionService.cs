@@ -225,7 +225,7 @@ namespace Zezame.Api.Services {
             };
             foreach (var reviewerId in await ReviewersOfAsync(requester))
                 await notifications.NotifyAsync(reviewerId, "Corrección pendiente de aprobar",
-                    $"{requester.FullName} pide {what}. Revísala en Equipo › Correcciones.", NotificationType.Info);
+                    $"{requester.FullName} pide {what}. Revísala en Equipo › Correcciones.", NotificationType.Info, NotificationCategory.Corrections);
             return new CorrectionOutcome(null, (await ToVmsAsync([request]))[0]);
         }
 
@@ -251,7 +251,7 @@ namespace Zezame.Api.Services {
                 approved
                     ? $"{reviewer.FullName} ha aprobado tu corrección{(comment is null ? "" : $": «{comment}»")}."
                     : $"{reviewer.FullName} ha rechazado tu corrección: «{comment}».",
-                NotificationType.Info);
+                NotificationType.Info, NotificationCategory.Corrections);
             return (await ToVmsAsync([request]))[0];
         }
 

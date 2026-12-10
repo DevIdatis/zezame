@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AccountRemoval, ChangePasswordRequest, Profile, UpdateProfileRequest } from '../models';
+import { AccountRemoval, ChangePasswordRequest, NotificationPreferences, Profile, UpdateProfileRequest } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class UserService {
@@ -19,6 +19,15 @@ export class UserService {
 
   changePassword(body: ChangePasswordRequest): Observable<void> {
     return this.http.post<void>(`${this.api}/auth/change-password`, body);
+  }
+
+  /** BL-35: qué avisos llegan también por email. */
+  getNotificationPreferences(): Observable<NotificationPreferences> {
+    return this.http.get<NotificationPreferences>(`${this.api}/users/me/notification-preferences`);
+  }
+
+  updateNotificationPreferences(body: NotificationPreferences): Observable<NotificationPreferences> {
+    return this.http.put<NotificationPreferences>(`${this.api}/users/me/notification-preferences`, body);
   }
 
   /** BL-34: sube la foto de perfil (ya recortada y reducida). Devuelve su nueva clave. */

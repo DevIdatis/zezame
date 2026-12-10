@@ -390,6 +390,14 @@ export interface Profile {
   avatarKey?: string | null;
 }
 
+/** BL-35: avisos que llegan también por email (seguridad, siempre). */
+export interface NotificationPreferences {
+  timer: boolean;
+  corrections: boolean;
+  tasks: boolean;
+  team: boolean;
+}
+
 export interface UpdateProfileRequest {
   fullName?: string;
   email?: string;

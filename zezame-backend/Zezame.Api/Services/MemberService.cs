@@ -59,7 +59,7 @@ namespace Zezame.Api.Services {
                 await users.UpdateAsync(target);
                 await notifications.NotifyAsync(target.Id, "Tu rol ha cambiado",
                     $"Ahora tu rol en la organización es {Email.EmailTemplates.RoleLabel(newRole)}.",
-                    NotificationType.Info);
+                    NotificationType.Info, NotificationCategory.Team);
             }
             return ToDto(target, actorId);
         }
@@ -74,7 +74,7 @@ namespace Zezame.Api.Services {
                 await users.UpdateAsync(target);
                 await notifications.NotifyAsync(target.Id, "Verificación en dos pasos desactivada",
                     $"{actor.FullName} ha quitado tu verificación en dos pasos. Vuelve a activarla en Ajustes › Seguridad.",
-                    NotificationType.Info);
+                    NotificationType.Info, NotificationCategory.Security);
             }
             return ToDto(target, actorId);
         }
@@ -143,7 +143,7 @@ namespace Zezame.Api.Services {
             });
 
             await notifications.NotifyAsync(newOwnerId, "Ahora eres el propietario 👑",
-                $"{actor.FullName} te ha transferido la propiedad de la organización.", NotificationType.Info);
+                $"{actor.FullName} te ha transferido la propiedad de la organización.", NotificationType.Info, NotificationCategory.Team);
         }
 
         // ===================== Helpers =====================

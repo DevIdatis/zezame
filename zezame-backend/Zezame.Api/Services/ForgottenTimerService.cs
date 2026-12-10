@@ -54,7 +54,8 @@ namespace Zezame.Api.Services {
                     : $"Llevas {elapsed} con el temporizador en marcha. Si se te olvidó pararlo, detenlo y corrige la hora de fin desde el calendario.";
                 await notifications.NotifyAsync(user.Id, Title, message, NotificationType.Activity);
 
-                try {
+                // BL-35: el email solo si la persona lo quiere (por defecto, sí).
+                if (NotificationPreferences.WantsEmail(user, NotificationCategory.Timer)) try {
                     await email.SendAsync(EmailTemplates.ForgottenTimer(user.Email, user.FullName, elapsed, paused, $"{FrontendUrl}/dashboard"));
                 } catch (Exception ex) {
                     // El aviso en la aplicación ya está guardado; el email es un extra.
