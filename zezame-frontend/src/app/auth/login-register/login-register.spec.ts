@@ -117,4 +117,59 @@ describe('Login', () => {
       expect(el().querySelector('#auth-email')).not.toBeNull();
     });
   });
+
+  describe('varias organizaciones (BL-37)', () => {
+    let http: HttpTestingController;
+    let navigate: jasmine.Spy;
+    const el = () => fixture.nativeElement as HTMLElement;
+
+    beforeEach(() => {
+      http = TestBed.inject(HttpTestingController);
+      navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      component.isOpen = true;
+      component.form.patchValue({ email: 'ana@example.test', password: 'cualquiera' });
+      component.submit();
+      http.expectOne((r) => r.url.endsWith('/auth/login')).flush({
+        organizationRequired: true,
+        organizations: [
+          { organizationId: 'o1', organizationName: 'Gestoría Núñez', role: 'Owner' },
+          { organizationId: 'o2', organizationName: 'Cliente Peñalver', role: 'Employee' },
+        ],
+      });
+      fixture.detectChanges();
+    });
+
+    it('pregunta en qué organización entra sin abrir sesión', () => {
+      expect(navigate).not.toHaveBeenCalled();
+      expect(el().textContent).toContain('¿En qué organización entras?');
+      const options = Array.from(el().querySelectorAll<HTMLButtonElement>('button[id^="login-org-"]'));
+      const label = (b: HTMLElement) =>
+        Array.from(b.querySelectorAll('span'), (s) => s.textContent!.trim()).join(' · ');
+      expect(options.map(label)).toEqual(['Gestoría Núñez · Propietario', 'Cliente Peñalver · Empleado']);
+      expect(el().querySelector('#auth-email')).toBeNull();
+    });
+
+    it('repite el login con la organización elegida y entra', () => {
+      el().querySelector<HTMLButtonElement>('#login-org-1')!.click();
+      const req = http.expectOne((r) => r.url.endsWith('/auth/login'));
+      expect(req.request.body).toEqual({ email: 'ana@example.test', password: 'cualquiera', organizationId: 'o2' });
+      req.flush({ token: 'jwt', expires: '2026-12-10T12:00:00Z', user: null });
+      expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+      expect(component.organizations).toBeNull();
+    });
+
+    it('si esa organización pide el código, sigue con la verificación en dos pasos', () => {
+      component.chooseOrganization('o1');
+      http.expectOne((r) => r.url.endsWith('/auth/login')).flush({ twoFactorRequired: true, challenge: 'reto-2' });
+      fixture.detectChanges();
+      expect(el().textContent).toContain('Verificación en dos pasos');
+      expect(el().textContent).not.toContain('¿En qué organización entras?');
+    });
+
+    it('«Volver» regresa a la contraseña', () => {
+      component.backToPassword();
+      fixture.detectChanges();
+      expect(el().querySelector('#auth-email')).not.toBeNull();
+    });
+  });
 });

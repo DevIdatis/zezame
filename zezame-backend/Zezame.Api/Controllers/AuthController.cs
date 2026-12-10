@@ -48,10 +48,24 @@ namespace Zezame.Api.Controllers {
         // sesión se obtiene en login/2fa con el código.
         [HttpPost("login")]
         public async Task<ActionResult> Login(LoginDto dto) {
-            var outcome = await _auth.LoginAsync(dto);
-            return outcome.Tokens is not null
-                ? Session(outcome.Tokens).Result!
-                : Ok(new TwoFactorRequiredDto(true, outcome.TwoFactorChallenge!));
+            return Outcome(await _auth.LoginAsync(dto));
+        }
+
+        // Sesión, reto de dos pasos o (BL-37) { organizationRequired: true, organizations }.
+        private ActionResult Outcome(LoginOutcome outcome) {
+            if (outcome.Tokens is not null) return Session(outcome.Tokens).Result!;
+            if (outcome.Organizations is not null) return Ok(new OrganizationChoiceRequiredDto(true, outcome.Organizations));
+            return Ok(new TwoFactorRequiredDto(true, outcome.TwoFactorChallenge!));
+        }
+
+        // BL-37: pasa a la cuenta enlazada de otra organización (mismo email y contraseña).
+        // Si esa cuenta tiene verificación en dos pasos responde con el reto, como el login.
+        [Authorize]
+        [HttpPost("switch-organization")]
+        public async Task<ActionResult> SwitchOrganization(SwitchOrganizationDto dto) {
+            var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+                ?? throw new UnauthorizedAccessException("No se encontró el UserId en los claims");
+            return Outcome(await _auth.SwitchOrganizationAsync(Guid.Parse(claim.Value), SessionClaims.Of(User), dto.OrganizationId));
         }
 
         [HttpPost("login/2fa")]

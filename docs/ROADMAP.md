@@ -33,8 +33,9 @@ de la interfaz de React a Angular, ya cerrada.
 - Reenviar genera un token nuevo, invalida el anterior y renueva la caducidad. Hay que esperar 60 s entre envíos.
 - No puede haber dos invitaciones pendientes y vigentes para el mismo email en la misma organización.
 - Límite de plazas: ver `docs/ARCHITECTURE.md` §Plazas. La concurrencia se controla con un bloqueo de fila por organización.
-- La aceptación es transaccional y vuelve a comprobar el estado, la organización activa, el email libre y las plazas.
-- Modelo de organización única (decisión D1): un email que ya tiene cuenta no puede ser invitado.
+- La aceptación es transaccional y vuelve a comprobar el estado, la organización activa, que el email no sea ya miembro y las plazas.
+- ~~Modelo de organización única (decisión D1)~~. Desde BL-37, un email con cuenta en otra organización sí
+  puede ser invitado y acepta con su contraseña actual (cuentas enlazadas, ver `docs/ARCHITECTURE.md`).
 - Si el email no se puede enviar, la invitación se guarda igualmente y la API devuelve `emailSent: false`.
 - Frontend: página **Equipo** (miembros, invitaciones con filtros por estado, plazas, invitar, reenviar,
   revocar, cambiar rol, desactivar, transferir propiedad) y pantalla de aceptación con vista previa.

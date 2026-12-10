@@ -4,13 +4,23 @@ using static Zezame.Api.Models.AuthDtos;
 
 namespace Zezame.Api.Validation {
     /// <summary>Política de contraseña reutilizable entre registro y cambio de contraseña.</summary>
-    internal static class PasswordRules {
+    public static class PasswordRules {
         public static IRuleBuilderOptions<T, string> Password<T>(this IRuleBuilder<T, string> rule) =>
             rule.NotEmpty().WithMessage("La contraseña es obligatoria.")
                 .MinimumLength(8).WithMessage("La contraseña debe tener al menos 8 caracteres.")
                 .Matches("[A-Z]").WithMessage("La contraseña debe incluir al menos una mayúscula.")
                 .Matches("[a-z]").WithMessage("La contraseña debe incluir al menos una minúscula.")
                 .Matches("[0-9]").WithMessage("La contraseña debe incluir al menos un número.");
+
+        /// <summary>Primer incumplimiento de la política (null si la cumple), para validar en servicios.</summary>
+        public static string? FirstError(string? password) {
+            if (string.IsNullOrEmpty(password)) return "La contraseña es obligatoria.";
+            if (password.Length < 8) return "La contraseña debe tener al menos 8 caracteres.";
+            if (!password.Any(char.IsAsciiLetterUpper)) return "La contraseña debe incluir al menos una mayúscula.";
+            if (!password.Any(char.IsAsciiLetterLower)) return "La contraseña debe incluir al menos una minúscula.";
+            if (!password.Any(char.IsAsciiDigit)) return "La contraseña debe incluir al menos un número.";
+            return null;
+        }
     }
 
     public class RegisterDtoValidator : AbstractValidator<RegisterDto> {

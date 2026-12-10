@@ -16,8 +16,8 @@ namespace Zezame.Infrastructure.Configurations {
                   .HasMaxLength(120)
                   .IsRequired();
 
-            entity.HasIndex(e => e.Email)
-                  .IsUnique();
+            // BL-37: no es único (cuentas enlazadas, una por organización; ver ZezameDbContext).
+            entity.HasIndex(e => e.Email);
 
             entity.Property(e => e.PasswordHash)
                   .HasMaxLength(256)

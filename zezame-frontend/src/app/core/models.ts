@@ -3,6 +3,31 @@ import { OrganizationRole } from './enum/organization-role.enum';
 export interface LoginRequest {
   email: string;
   password: string;
+  /** BL-37: organización elegida cuando el email tiene cuenta en varias. */
+  organizationId?: string;
+}
+
+/** BL-37: organización en la que el email tiene cuenta (rol: Owner, Admin, Manager o Employee). */
+export interface OrganizationChoice {
+  organizationId: string;
+  organizationName: string;
+  role: string;
+}
+
+/** BL-37: la contraseña es correcta, pero hay que elegir organización para entrar. */
+export interface OrganizationChoiceRequired {
+  organizationRequired: true;
+  organizations: OrganizationChoice[];
+}
+
+export function isOrganizationChoice(value: unknown): value is OrganizationChoiceRequired {
+  return !!value && typeof value === 'object' && (value as OrganizationChoiceRequired).organizationRequired === true;
+}
+
+/** BL-37: organizaciones enlazadas de la sesión actual (selector del panel). */
+export interface LinkedOrganization extends OrganizationChoice {
+  current: boolean;
+  twoFactor: boolean;
 }
 export interface RegisterRequest {
   email: string;
@@ -95,6 +120,8 @@ export interface InvitationPreview {
   role: AssignableRole;
   status: InvitationStatus;
   expiresAt: string;
+  /** BL-37: el email ya tiene cuenta en otra organización (se acepta con la contraseña actual). */
+  hasAccount?: boolean;
 }
 
 export interface Member {

@@ -132,8 +132,30 @@ por campo.
 - El envío es best-effort: un fallo se registra (sin el cuerpo, que lleva el token) y no rompe la
   operación. En invitaciones la API devuelve `emailSent`.
 
-## Modelo de organización única (decisión D1)
+## Varias organizaciones con el mismo email: cuentas enlazadas (BL-37)
 
-Cada usuario pertenece a **una** organización (`User.OrganizationId`). Un email que ya tiene cuenta no
-puede ser invitado a otra. Pasar a pertenencia múltiple (tabla de membresías N:M, selector de
-organización y JWT por organización) queda como evolución futura, si el negocio lo requiere.
+Sustituye a la decisión D1 («un email, una organización»). Cada cuenta (`User`) sigue perteneciendo a
+**una** organización (`User.OrganizationId`), y el tenant, el rol y el estado se siguen leyendo de esa fila
+en cada petición (`TenantResolutionMiddleware`): el aislamiento entre organizaciones no cambia. Lo nuevo es
+que un mismo email puede tener una cuenta en cada organización (índice único `email + organizationid`),
+por ejemplo un consultor o una gestoría que trabaja para varios clientes.
+
+- **Qué comparten las cuentas del email** (`LinkedAccountService`): la contraseña (cambiarla o
+  restablecerla la cambia en todas y cierra sus demás sesiones), el contador de intentos fallidos y el
+  bloqueo, y la verificación del email.
+- **Qué es de cada cuenta:** rol, jornada, registros, avisos, foto, cumpleaños, verificación en dos pasos y
+  baja RGPD. Cada empresa sigue siendo responsable solo de los datos de su cuenta.
+- **Cómo se enlazan:** solo demostrando la contraseña. Aceptar una invitación con un email que ya tiene
+  cuenta, o registrar otra organización con él, pide la contraseña actual (con el bloqueo por intentos).
+  Cambiar el email del perfil a uno que ya existe sigue prohibido, así que nadie puede enlazarse con una
+  cuenta ajena.
+- **No se puede invitar** a quien ya es miembro de la organización (aunque esté desactivado) ni al email de
+  un administrador de la plataforma.
+- **Login:** con varias cuentas utilizables, `POST /api/auth/login` responde
+  `{ organizationRequired: true, organizations }` sin abrir sesión, y el cliente repite la petición con
+  `organizationId`. Las cuentas desactivadas o de organizaciones desactivadas no se ofrecen.
+- **Cambio de organización:** `GET /api/users/me/organizations` lista las cuentas enlazadas y
+  `POST /api/auth/switch-organization` abre la de otra sin volver a escribir la contraseña y cierra la
+  sesión anterior de ese dispositivo. Si la cuenta de destino tiene verificación en dos pasos, responde con
+  su reto (se termina en `login/2fa`). El frontend recarga la app entera tras cambiar, para que no quede en
+  memoria nada de la organización anterior.

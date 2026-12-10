@@ -16,8 +16,10 @@ namespace Zezame.Api.Validation {
     public class AcceptInvitationDtoValidator : AbstractValidator<AcceptInvitationDto> {
         public AcceptInvitationDtoValidator() {
             RuleFor(x => x.Token).NotEmpty().MaximumLength(200);
-            RuleFor(x => x.FullName).NotEmpty().WithMessage("El nombre es obligatorio.").MaximumLength(120);
-            RuleFor(x => x.Password).Password();
+            // BL-37: con cuenta en otra organización basta la contraseña actual (y el nombre es
+            // opcional); para una cuenta nueva el servicio exige nombre y la política completa.
+            RuleFor(x => x.FullName).MaximumLength(120);
+            RuleFor(x => x.Password).NotEmpty().WithMessage("La contraseña es obligatoria.").MaximumLength(200);
         }
     }
 

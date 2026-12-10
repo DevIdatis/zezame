@@ -10,10 +10,20 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LucideAngularModule, Eye, EyeOff, Lock, Mail, Sparkles, X, ShieldCheck } from 'lucide-angular';
+import { LucideAngularModule, Eye, EyeOff, Lock, Mail, Sparkles, X, ShieldCheck, Building } from 'lucide-angular';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
-import { LoginRequest, RegisterRequest, isTwoFactorChallenge } from '../../core/models';
+import {
+  LoginRequest,
+  OrganizationChoice,
+  OrganizationChoiceRequired,
+  RegisterRequest,
+  TokenResponse,
+  TwoFactorChallenge,
+  isOrganizationChoice,
+  isTwoFactorChallenge,
+} from '../../core/models';
+import { roleName } from '../../core/organizations';
 import { AsyncPipe } from '@angular/common';
 import { PasswordInput, PasswordMatch, passwordsMatch, strongPassword } from '../../shared/password-input/password-input';
 import { ErrorModalService } from '../../core/services/error-modal.service';
@@ -38,6 +48,11 @@ export class LoginRegister implements OnChanges {
   Sparkles = Sparkles;
   X = X;
   ShieldCheck = ShieldCheck;
+  Building = Building;
+  readonly roleName = roleName;
+
+  /** BL-37: organizaciones para elegir (null mientras no haga falta). */
+  organizations: OrganizationChoice[] | null = null;
 
   /** BL-32: reto del segundo paso (null mientras se pide la contraseña). */
   challenge: string | null = null;
@@ -81,24 +96,7 @@ export class LoginRegister implements OnChanges {
   submit() {
     if (this.form.invalid) return;
     if (!this.isSignUp) {
-      this.auth.login(this.form.value as LoginRequest).subscribe({
-        next: (res) => {
-          if (isTwoFactorChallenge(res)) {
-            this.challenge = res.challenge;
-            this.code = '';
-            this.codeError = '';
-            this.useRecovery = false;
-            this.focusCode();
-            return;
-          }
-          this.router.navigate(['/dashboard']);
-        },
-        error: (e) =>
-          this.errorModal.open({
-            title: 'No se pudo iniciar sesión',
-            message: e.error?.message ?? 'Revisa tu conexión e inténtalo de nuevo.',
-          }),
-      });
+      this.signIn();
     } else {
       // Cuerpo explícito: la confirmación no viaja a la API.
       const v = this.form.getRawValue();
@@ -117,6 +115,44 @@ export class LoginRegister implements OnChanges {
           }),
       });
     }
+  }
+
+  /** Primer paso del login; con organizationId, el de la organización elegida (BL-37). */
+  private signIn(organizationId?: string): void {
+    const { email, password } = this.form.getRawValue();
+    const body: LoginRequest = { email: email ?? '', password: password ?? '' };
+    if (organizationId) body.organizationId = organizationId;
+    this.auth.login(body).subscribe({
+      next: (res) => this.handleLogin(res),
+      error: (e) =>
+        this.errorModal.open({
+          title: 'No se pudo iniciar sesión',
+          message: e.error?.message ?? 'Revisa tu conexión e inténtalo de nuevo.',
+        }),
+    });
+  }
+
+  private handleLogin(res: TokenResponse | TwoFactorChallenge | OrganizationChoiceRequired): void {
+    if (isOrganizationChoice(res)) {
+      this.organizations = res.organizations;
+      afterNextRender(() => document.getElementById('login-org-0')?.focus(), { injector: this.injector });
+      return;
+    }
+    this.organizations = null;
+    if (isTwoFactorChallenge(res)) {
+      this.challenge = res.challenge;
+      this.code = '';
+      this.codeError = '';
+      this.useRecovery = false;
+      this.focusCode();
+      return;
+    }
+    this.router.navigate(['/dashboard']);
+  }
+
+  /** BL-37: entra en la organización elegida (la contraseña sigue en el formulario). */
+  chooseOrganization(organizationId: string): void {
+    this.signIn(organizationId);
   }
 
   submitCode(): void {
@@ -154,6 +190,7 @@ export class LoginRegister implements OnChanges {
   }
 
   backToPassword(): void {
+    this.organizations = null;
     this.challenge = null;
     this.code = '';
     this.codeError = '';
@@ -164,6 +201,7 @@ export class LoginRegister implements OnChanges {
   }
 
   closeModal(): void {
+    this.organizations = null;
     this.challenge = null;
     this.code = '';
     this.codeError = '';

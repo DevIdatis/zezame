@@ -77,6 +77,34 @@ describe('AuthService (sesión con cookie HttpOnly)', () => {
     expect(user).toBeNull();
     expect(auth.getToken()).toBeNull();
   });
+
+  it('switchOrganization renueva el access token caducado y reintenta una vez (BL-37)', async () => {
+    const auth = await create();
+    http.expectOne(`${environment.apiUrl}/auth/refresh`).flush({ token, expires: '2099-01-01', user: null });
+
+    let result: unknown;
+    auth.switchOrganization('org-2').subscribe((r) => (result = r));
+    const first = http.expectOne(`${environment.apiUrl}/auth/switch-organization`);
+    expect(first.request.body).toEqual({ organizationId: 'org-2' });
+    expect(first.request.withCredentials).toBeTrue();
+    first.flush({ message: 'Sesión no válida.' }, { status: 401, statusText: 'Unauthorized' });
+
+    http.expectOne(`${environment.apiUrl}/auth/refresh`).flush({ token, expires: '2099-01-01', user: null });
+    http.expectOne(`${environment.apiUrl}/auth/switch-organization`).flush({ twoFactorRequired: true, challenge: 'r' });
+    expect(result).toEqual({ twoFactorRequired: true, challenge: 'r' });
+  });
+
+  it('login con varias organizaciones no abre sesión hasta elegir (BL-37)', async () => {
+    const auth = await create();
+    http.expectOne(`${environment.apiUrl}/auth/refresh`).flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    auth.login({ email: 'o@x.com', password: 'x' }).subscribe();
+    http.expectOne(`${environment.apiUrl}/auth/login`).flush({
+      organizationRequired: true,
+      organizations: [{ organizationId: 'a', organizationName: 'A', role: 'Owner' }],
+    });
+    expect(auth.getToken()).toBeNull();
+  });
 });
 
 describe('decodeJwtPayload', () => {
@@ -94,4 +122,5 @@ describe('decodeJwtPayload', () => {
     expect(payload.name).toBe('José Núñez Güell');
     expect(payload.org_name).toBe('Fundación Ñandú');
   });
+
 });
