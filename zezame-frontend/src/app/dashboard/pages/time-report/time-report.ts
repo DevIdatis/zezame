@@ -20,6 +20,7 @@ import { ReportService } from '../../../core/services/report.service';
 import { RangeReport, ReportPerson } from '../../../core/models';
 import { formatMinutesHm } from '../../../core/time-format';
 import { apiErrorMessage } from '../../../core/api-error';
+import { SelectField, DatePicker, type SelectOption } from '../../../shared/form-controls';
 
 type PeriodId = 'today' | 'thisWeek' | 'lastWeek' | 'thisMonth' | 'lastMonth' | 'thisQuarter' | 'thisYear' | 'custom';
 
@@ -65,7 +66,7 @@ export function periodRange(id: Exclude<PeriodId, 'custom'>, today = new Date())
  */
 @Component({
   selector: 'app-time-report',
-  imports: [LucideAngularModule, RouterLink, DatePipe],
+  imports: [LucideAngularModule, RouterLink, DatePipe, SelectField, DatePicker],
   templateUrl: './time-report.html',
 })
 export class TimeReport implements OnInit {
@@ -97,6 +98,13 @@ export class TimeReport implements OnInit {
   readonly exporting = signal<'xlsx' | 'pdf' | null>(null);
 
   readonly canChoosePerson = computed(() => this.people().length > 1);
+  readonly personOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'Yo' },
+    ...this.people().map((p) => ({
+      value: p.id,
+      label: p.fullName + (p.isActive || p.removed ? '' : ' (desactivado)'),
+    })),
+  ]);
 
   readonly cards = computed(() => {
     const r = this.report();

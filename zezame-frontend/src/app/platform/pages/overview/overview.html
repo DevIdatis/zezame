@@ -75,31 +75,20 @@
             class="h-10 w-full sm:w-64 pl-9 pr-3 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-coral/40"
           />
         </label>
-        <label>
-          <span class="sr-only">Estado</span>
-          <select
-            [value]="filters().status"
-            (change)="setStatus($any($event.target).value)"
-            class="h-10 px-3 rounded-xl border border-border bg-background text-sm"
-          >
-            <option value="all">Todos los estados</option>
-            <option value="active">Activas</option>
-            <option value="suspended">Suspendidas</option>
-          </select>
-        </label>
-        <label>
-          <span class="sr-only">Plan</span>
-          <select
-            [value]="filters().plan"
-            (change)="setPlan($any($event.target).value)"
-            class="h-10 px-3 rounded-xl border border-border bg-background text-sm"
-          >
-            <option value="">Todos los planes</option>
-            <option value="free">Gratis</option>
-            <option value="starter">Starter</option>
-            <option value="business">Business</option>
-          </select>
-        </label>
+        <app-select
+          class="w-48"
+          ariaLabel="Estado"
+          [options]="statusOptions"
+          [value]="filters().status"
+          (valueChange)="setStatus($event)"
+        />
+        <app-select
+          class="w-48"
+          ariaLabel="Plan"
+          [options]="planOptions"
+          [value]="filters().plan"
+          (valueChange)="setPlan($event)"
+        />
       </div>
     </div>
 

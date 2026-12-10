@@ -18,8 +18,11 @@ test('informe por persona y fechas muestra el resultado conocido y exporta a Exc
 
   await loginViaUi(page, account.email);
   await page.goto('/dashboard/reports/detail');
-  await page.getByLabel('Desde').fill('2026-11-01');
-  await page.getByLabel('Hasta').fill('2026-11-30');
+  // Campo de fecha propio (BL-27): se escribe dd/mm/aaaa y se confirma con Intro.
+  await page.getByLabel('Desde').fill('01/11/2026');
+  await page.getByLabel('Desde').press('Enter');
+  await page.getByLabel('Hasta').fill('30/11/2026');
+  await page.getByLabel('Hasta').press('Enter');
 
   // 675 min = 11:15 en 3 días; media 3:45.
   const main = page.getByRole('main');

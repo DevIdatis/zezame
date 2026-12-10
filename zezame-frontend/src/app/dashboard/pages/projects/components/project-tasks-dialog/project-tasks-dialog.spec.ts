@@ -6,7 +6,7 @@ import { ActivityService } from '../../../../../core/services/activity.service';
 import { ProjectService } from 'services/project.service';
 import { AuthService } from 'services/auth.service';
 import { AuthorizationService } from 'services/authorization.service';
-import { Activity, Project } from '../../../../../core/models';
+import { ACTIVITY_STATUS_LABELS, Activity, Project } from '../../../../../core/models';
 
 const project = { id: 'p1', name: 'Campaña', emoji: null } as Project;
 const task = (over: Partial<Activity>): Activity => ({
@@ -59,9 +59,12 @@ describe('ProjectTasksDialog', () => {
     activities.setStatus.and.returnValue(of(task({ id: 'a', name: 'Diseñar', status: 'Done' })));
     let changed = 0;
     fixture.componentInstance.changed.subscribe(() => changed++);
-    const select = fixture.nativeElement.querySelector('select[aria-label="Estado de Diseñar"]') as HTMLSelectElement;
-    select.value = 'Done';
-    select.dispatchEvent(new Event('change'));
+    const select = fixture.nativeElement.querySelector('[role=combobox][aria-label="Estado de Diseñar"]') as HTMLElement;
+    select.click();
+    fixture.detectChanges();
+    const done = Array.from(fixture.nativeElement.querySelectorAll('[role=option]') as NodeListOf<HTMLElement>)
+      .find((o) => o.textContent?.trim() === ACTIVITY_STATUS_LABELS.Done)!;
+    done.click();
     fixture.detectChanges();
     expect(activities.setStatus).toHaveBeenCalledWith('a', 'Done');
     expect(changed).toBe(1);
@@ -93,8 +96,8 @@ describe('ProjectTasksDialog', () => {
     manager = false;
     await setup([task({ id: 'mine', name: 'Mía', assignedToId: 'me' }), task({ id: 'other', name: 'Ajena', assignedToId: 'u2' })]);
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('select[aria-label="Estado de Mía"]')).not.toBeNull();
-    expect(el.querySelector('select[aria-label="Estado de Ajena"]')).toBeNull();
+    expect(el.querySelector('[role=combobox][aria-label="Estado de Mía"]')).not.toBeNull();
+    expect(el.querySelector('[role=combobox][aria-label="Estado de Ajena"]')).toBeNull();
     expect(el.querySelector('[aria-label^="Editar"]')).toBeNull();
     expect(el.querySelector('[aria-label^="Borrar"]')).toBeNull();
     expect(text()).not.toContain('Nueva tarea');

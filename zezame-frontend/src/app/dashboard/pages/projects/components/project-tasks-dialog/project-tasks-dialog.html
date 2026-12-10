@@ -60,17 +60,12 @@
             <div class="grid sm:grid-cols-2 gap-3">
               <div class="space-y-1">
                 <label for="task-assignee" class="text-sm font-medium">Asignada a</label>
-                <select
-                  id="task-assignee"
+                <app-select
+                  inputId="task-assignee"
+                  [options]="assigneeOptions()"
                   [value]="draft().assignedToId"
-                  (change)="setDraft('assignedToId', $any($event.target).value)"
-                  class="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm"
-                >
-                  <option value="">Sin asignar</option>
-                  @for (m of assignees(); track m.id) {
-                    <option [value]="m.id" [selected]="m.id === draft().assignedToId">{{ m.name }}</option>
-                  }
-                </select>
+                  (valueChange)="setDraft('assignedToId', $event)"
+                />
               </div>
               <div class="space-y-1">
                 <label for="task-estimate" class="text-sm font-medium">Estimación (horas)</label>
@@ -142,17 +137,15 @@
                 </div>
 
                 @if (canChangeStatus(t)) {
-                  <select
-                    [attr.aria-label]="'Estado de ' + t.name"
+                  <app-select
+                    class="w-36"
+                    size="sm"
+                    [ariaLabel]="'Estado de ' + t.name"
+                    [options]="statusOptions"
                     [value]="t.status"
                     [disabled]="busyId() === t.id"
-                    (change)="setStatus(t, $any($event.target).value)"
-                    class="h-8 px-2 rounded-lg border border-border bg-background text-xs"
-                  >
-                    @for (s of statuses; track s) {
-                      <option [value]="s" [selected]="s === t.status">{{ statusLabel[s] }}</option>
-                    }
-                  </select>
+                    (valueChange)="setStatus(t, $any($event))"
+                  />
                 } @else {
                   <span class="text-xs px-2 py-1 rounded-full bg-muted">{{ label(t.status) }}</span>
                 }

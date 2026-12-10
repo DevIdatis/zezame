@@ -74,12 +74,7 @@
             </div>
             <div class="space-y-1.5">
               <label for="project-deadline" class="text-sm font-medium">Fecha límite</label>
-              <input id="project-deadline"
-                type="date"
-                [value]="deadline()"
-                (input)="deadline.set($any($event.target).value)"
-                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-              />
+              <app-date-picker inputId="project-deadline" [clearable]="true" [(value)]="deadline" />
             </div>
           </div>
 

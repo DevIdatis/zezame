@@ -2,10 +2,11 @@ import { Component, EventEmitter, Input, Output, inject, signal } from '@angular
 import { LucideAngularModule, X, FolderPlus } from 'lucide-angular';
 import { ProjectService } from 'services/project.service';
 import { Project } from '../../../../../core/models';
+import { DatePicker } from '../../../../../shared/form-controls';
 
 @Component({
   selector: 'app-project-form-dialog',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, DatePicker],
   templateUrl: './project-form-dialog.html',
   styleUrl: './project-form-dialog.scss',
 })

@@ -33,6 +33,7 @@ import { InviteDialog } from './components/invite-dialog/invite-dialog';
 import { WorkWeekService } from '../../../core/services/work-week.service';
 import { WorkWeekEditor, minutesLabel } from '../../../shared/work-week-editor/work-week-editor';
 import { INVITATION_STATUS_INFO, ROLE_INFO } from './team-labels';
+import { SelectField, type SelectOption } from '../../../shared/form-controls';
 
 type Tab = 'members' | 'invitations';
 type InvitationFilter = 'all' | InvitationStatus;
@@ -54,7 +55,7 @@ interface PendingConfirm {
  */
 @Component({
   selector: 'app-team',
-  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor],
+  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor, SelectField],
   templateUrl: './team.html',
 })
 export class Team implements OnInit {
@@ -88,6 +89,9 @@ export class Team implements OnInit {
   readonly canAdminister = computed(() => this.authorization.canManageUsers());
   readonly isOwner = computed(() => this.authorization.isOwner());
   readonly assignableRoles = computed(() => this.authorization.assignableRoles());
+  readonly roleOptions = computed<SelectOption[]>(() =>
+    this.assignableRoles().map((r) => ({ value: r, label: ROLE_INFO[r].label })),
+  );
 
   readonly filteredMembers = computed(() => {
     const q = this.search().trim().toLowerCase();

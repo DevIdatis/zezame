@@ -15,6 +15,7 @@ import { TimeService } from '../../../../../core/services/time.service';
 import { ProjectService } from 'services/project.service';
 import { DayEntry, EntryAudit, Project } from '../../../../../core/models';
 import { apiErrorMessage } from '../../../../../core/api-error';
+import { SelectField, DatePicker, TimeInput, type SelectOption } from '../../../../../shared/form-controls';
 
 /** HH:mm local de una fecha ISO. */
 function localTime(iso: string): string {
@@ -35,7 +36,7 @@ function localDate(iso: string): string {
  */
 @Component({
   selector: 'app-entry-form-dialog',
-  imports: [LucideAngularModule, DatePipe],
+  imports: [LucideAngularModule, DatePipe, SelectField, DatePicker, TimeInput],
   templateUrl: './entry-form-dialog.html',
   styleUrl: './entry-form-dialog.scss',
 })
@@ -60,6 +61,10 @@ export class EntryFormDialog implements OnChanges {
   projectId = signal('');
   reason = signal('');
   projects = signal<Project[]>([]);
+  readonly projectOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'Sin proyecto' },
+    ...this.projects().map((p) => ({ value: p.id, label: p.name })),
+  ]);
   saving = signal(false);
   error = signal('');
   confirmDelete = signal(false);

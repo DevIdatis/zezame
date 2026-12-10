@@ -34,6 +34,7 @@ import { ErrorModalService } from 'services/error-modal.service';
 import { AuthorizationService } from 'services/authorization.service';
 import { WorkWeekService } from '../../../core/services/work-week.service';
 import { WorkWeekEditor } from '../../../shared/work-week-editor/work-week-editor';
+import { SelectField, type SelectOption } from '../../../shared/form-controls';
 
 type TabId = 'profile' | 'workweek' | 'appearance' | 'security' | 'billing';
 
@@ -46,7 +47,7 @@ interface Tab {
 
 @Component({
   selector: 'app-settings',
-  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch],
+  imports: [LucideAngularModule, RouterLink, WorkWeekEditor, ReactiveFormsModule, PasswordInput, PasswordMatch, SelectField],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -101,6 +102,15 @@ export class Settings implements OnInit {
       return [];
     }
   })();
+  /** Opciones de zona horaria; si la guardada no está en la lista del navegador, se añade. */
+  readonly timeZoneOptions = computed<SelectOption[]>(() => {
+    const current = this.timezone();
+    const zones = current && !this.timeZones.includes(current) ? [current, ...this.timeZones] : this.timeZones;
+    return [
+      { value: '', label: 'Automática' + (this.browserZone ? ` (${this.browserZone})` : '') },
+      ...zones.map((z) => ({ value: z, label: z })),
+    ];
+  });
   savingProfile = signal(false);
   profileSaved = signal(false);
 

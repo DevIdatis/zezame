@@ -62,6 +62,13 @@ jobs:
           cache: npm
           cache-dependency-path: zezame-frontend/package-lock.json
       - run: npm ci
+      # BL-27: los formularios usan app-select, app-date-picker y app-time-input.
+      - name: Sin controles nativos de select, fecha u hora
+        run: |
+          if grep -rnE '<select|type="(date|time|datetime-local|month|week)"' src/app --include=*.html; then
+            echo "::error::Usa app-select, app-date-picker o app-time-input (src/app/shared/form-controls)."
+            exit 1
+          fi
       # Ubuntu 24.04 restringe los espacios de nombres que usa el sandbox de Chrome.
       - name: Permitir el sandbox de Chrome
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

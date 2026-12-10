@@ -16,6 +16,7 @@ import {
   UpdateActivityRequest,
   UserOrgDto,
 } from '../../../../../core/models';
+import { SelectField, type SelectOption } from '../../../../../shared/form-controls';
 
 const STATUS_ORDER: ActivityStatus[] = ['InProgress', 'Todo', 'Done', 'Cancelled'];
 
@@ -36,7 +37,7 @@ const EMPTY_DRAFT: Draft = { name: '', description: '', assignedToId: '', estima
  */
 @Component({
   selector: 'app-project-tasks-dialog',
-  imports: [LucideAngularModule, ConfirmDialog],
+  imports: [LucideAngularModule, ConfirmDialog, SelectField],
   templateUrl: './project-tasks-dialog.html',
 })
 export class ProjectTasksDialog {
@@ -54,6 +55,7 @@ export class ProjectTasksDialog {
   readonly icons = { X, Plus, Pencil, Trash2, Check, Clock, UserIcon };
   readonly statuses = STATUS_ORDER;
   readonly statusLabel = ACTIVITY_STATUS_LABELS;
+  readonly statusOptions: SelectOption[] = STATUS_ORDER.map((s) => ({ value: s, label: ACTIVITY_STATUS_LABELS[s] }));
 
   readonly tasks = signal<Activity[]>([]);
   readonly members = signal<UserOrgDto[]>([]);
@@ -147,6 +149,10 @@ export class ProjectTasksDialog {
       list.push({ id: current.assignedToId, name: current.assignedToName ?? 'Persona asignada' });
     return list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
   });
+  readonly assigneeOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'Sin asignar' },
+    ...this.assignees().map((m) => ({ value: m.id, label: m.name })),
+  ]);
 
   /** «1,5» → 90 minutos; vacío → null; valor no válido → NaN. */
   private estimateMinutes(): number | null {

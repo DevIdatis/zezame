@@ -38,32 +38,17 @@
         <div class="space-y-4">
           <div class="space-y-1.5">
             <label for="entry-date" class="text-sm font-medium">Fecha</label>
-            <input id="entry-date"
-              type="date"
-              [value]="dateStr()"
-              (input)="dateStr.set($any($event.target).value)"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
-            />
+            <app-date-picker inputId="entry-date" [(value)]="dateStr" />
           </div>
 
           <div class="grid grid-cols-2 gap-4">
             <div class="space-y-1.5">
               <label for="entry-start" class="text-sm font-medium">Inicio</label>
-              <input id="entry-start"
-                type="time"
-                [value]="start()"
-                (input)="start.set($any($event.target).value)"
-                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
-              />
+              <app-time-input inputId="entry-start" [(value)]="start" />
             </div>
             <div class="space-y-1.5">
               <label for="entry-end" class="text-sm font-medium">Fin</label>
-              <input id="entry-end"
-                type="time"
-                [value]="end()"
-                (input)="end.set($any($event.target).value)"
-                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
-              />
+              <app-time-input inputId="entry-end" [(value)]="end" />
             </div>
           </div>
 
@@ -74,15 +59,7 @@
           @if (!isBreak()) {
           <div class="space-y-1.5">
             <label for="entry-project" class="text-sm font-medium">Proyecto</label>
-            <select id="entry-project"
-              (change)="projectId.set($any($event.target).value)"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
-            >
-              <option value="" [selected]="!projectId()">Sin proyecto</option>
-              @for (p of projects(); track p.id) {
-                <option [value]="p.id" [selected]="p.id === projectId()">{{ p.name }}</option>
-              }
-            </select>
+            <app-select inputId="entry-project" [options]="projectOptions()" [(value)]="projectId" />
           </div>
           }
 
