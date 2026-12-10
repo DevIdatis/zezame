@@ -42,7 +42,9 @@ namespace Zezame.Api.Services {
         }
 
         public async Task<IEnumerable<ProjectDto>> GetProjectsAsync(Guid userId, ProjectStatus? status = null) {
-            var projects = await _projects.GetAllWithStatsAsync(userId, status);
+            var user = await _users.GetByIdAsync(userId) ?? throw new UnauthorizedException();
+            var seesAll = user.Role is OrganizationRole.Admin or OrganizationRole.Owner;
+            var projects = await _projects.GetAllWithStatsAsync(userId, status, seesAll);
             return projects.Select(p => MapToDto(p, p.Owner?.FullName ?? "Unknown"));
         }
 
@@ -100,7 +102,7 @@ namespace Zezame.Api.Services {
                 userId,
                 "Te han añadido a un proyecto 👥",
                 $"Ahora formas parte del proyecto «{project.Name}».",
-                NotificationType.Project);
+                NotificationType.Project, NotificationCategory.Tasks);
         }
 
         public async Task<IEnumerable<UserOrgDto>> GetMembersSameOrganization(Guid userId) {
@@ -137,15 +139,18 @@ namespace Zezame.Api.Services {
                 userId,
                 "Te han quitado de un proyecto",
                 "Ya no formas parte del proyecto.",
-                NotificationType.Project);
+                NotificationType.Project, NotificationCategory.Tasks);
         }
 
         private static ProjectDto MapToDto(Project p, string ownerName) {
-            var totalMinutes = p.TimeEntries?.Sum(te => te.DurationMin ?? 0) ?? 0;
-            var hours = Math.Round(totalMinutes / 60.0, 1);
+            var totalSeconds = p.TimeEntries?
+                .Where(te => te.Type == EntryType.Work && !te.IsDeleted)
+                .Sum(Durations.Seconds) ?? 0;
+            var hours = Durations.ToHours(totalSeconds);
 
-            var tasksTotal = p.Activities?.Count ?? 0;
-            var tasksCompleted = p.Activities?.Count(a => a.Status == ActivityStatus.Done) ?? 0;
+            // Las tareas canceladas no cuentan para el progreso (ni en el total ni como hechas).
+            var tasksTotal = p.Activities?.Count(a => !a.IsDeleted && a.Status != ActivityStatus.Cancelled) ?? 0;
+            var tasksCompleted = p.Activities?.Count(a => !a.IsDeleted && a.Status == ActivityStatus.Done) ?? 0;
             var progress = tasksTotal > 0
                 ? (int)Math.Round((double)tasksCompleted / tasksTotal * 100)
                 : 0;
@@ -169,6 +174,6 @@ namespace Zezame.Api.Services {
             );
         }
         private static UserOrgDto MapToDtoUser(User n)
-            => new(n.Id, n.Email, n.FullName, n.Role);
+            => new(n.Id, n.Email, n.FullName, n.Role, n.AvatarKey);
     }
 }

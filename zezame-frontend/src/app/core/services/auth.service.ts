@@ -15,7 +15,7 @@ import {
 } from 'rxjs';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { LoginRequest, RegisterRequest, TokenResponse, User } from '../models';
+import { LoginRequest, RegisterRequest, TokenResponse, TwoFactorChallenge, User, isTwoFactorChallenge } from '../models';
 import { isPlatformBrowser } from '@angular/common';
 import { OrganizationRole } from '../enum/organization-role.enum';
 
@@ -23,6 +23,19 @@ import { OrganizationRole } from '../enum/organization-role.enum';
 const CSRF_HEADERS = new HttpHeaders({ 'X-Requested-With': 'XMLHttpRequest' });
 /** Claves de versiones anteriores, que guardaban los tokens en localStorage. */
 const LEGACY_KEYS = ['token', 'expires', 'refreshToken'];
+
+/**
+ * Decodifica el payload de un JWT respetando UTF-8.
+ * `atob` devuelve bytes como caracteres Latin-1, así que «José» salía como «JosÃ©»;
+ * hay que pasar esos bytes por TextDecoder.
+ */
+export function decodeJwtPayload(token: string): unknown {
+  const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder('utf-8').decode(bytes));
+}
 
 /**
  * Sesión del usuario.
@@ -67,10 +80,24 @@ export class AuthService {
     this.restoreSession();
   }
 
-  login(body: LoginRequest): Observable<TokenResponse> {
+  /** Con verificación en dos pasos devuelve el reto: la sesión llega con loginTwoFactor. */
+  login(body: LoginRequest): Observable<TokenResponse | TwoFactorChallenge> {
     this.loading$.next(true);
     return this.http
-      .post<TokenResponse>(`${this.api}/auth/login`, body, { withCredentials: true })
+      .post<TokenResponse | TwoFactorChallenge>(`${this.api}/auth/login`, body, { withCredentials: true })
+      .pipe(
+        tap((res) => {
+          if (!isTwoFactorChallenge(res)) this.handleAuth(res);
+        }),
+        tap({ finalize: () => this.loading$.next(false) }),
+      );
+  }
+
+  /** BL-32: segundo paso del login (código de la app o de recuperación). */
+  loginTwoFactor(challenge: string, code: string): Observable<TokenResponse> {
+    this.loading$.next(true);
+    return this.http
+      .post<TokenResponse>(`${this.api}/auth/login/2fa`, { challenge, code }, { withCredentials: true })
       .pipe(
         tap((res) => this.handleAuth(res)),
         tap({ finalize: () => this.loading$.next(false) }),
@@ -95,6 +122,11 @@ export class AuthService {
         .subscribe({ next: () => {}, error: () => {} });
     }
     this.forceLogout();
+  }
+
+  /** BL-36: cierra la sesión en los demás dispositivos; esta sigue abierta. */
+  logoutOtherSessions(): Observable<void> {
+    return this.http.post<void>(`${this.api}/auth/logout-others`, null, { headers: CSRF_HEADERS });
   }
 
   /** Cierre local (sesión caducada o refresco fallido): limpia y redirige. */
@@ -137,12 +169,12 @@ export class AuthService {
 
   private handleAuth(res: TokenResponse): void {
     this.accessToken = res.token;
-    this.setUserFromToken(res.token);
+    this.setUserFromToken(res.token, res.user?.avatarKey ?? null);
   }
 
-  private setUserFromToken(token: string): void {
+  private setUserFromToken(token: string, avatarKey: string | null = null): void {
     try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as any;
+      const payload = decodeJwtPayload(token) as any;
       this.user$.next({
         id: payload.sub || payload.nameidentifier,
         email: payload.email,
@@ -151,6 +183,7 @@ export class AuthService {
         organizationName: payload.org_name,
         role: Number(payload.role) as OrganizationRole,
         isPlatformAdmin: payload.is_platform_admin === 'true',
+        avatarKey,
       });
     } catch {
       this.user$.next(null);

@@ -10,6 +10,7 @@ import { provideClientHydration, withEventReplay } from '@angular/platform-brows
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { authTokenInterceptor } from './core/auth-token.interceptor';
 import { authErrorInterceptor } from './core/auth-error.interceptor';
+import { timeZoneInterceptor } from './core/time-zone.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -17,6 +18,6 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
     provideClientHydration(withEventReplay()),
-    provideHttpClient(withInterceptors([authTokenInterceptor, authErrorInterceptor]), withFetch()),
+    provideHttpClient(withInterceptors([authTokenInterceptor, timeZoneInterceptor, authErrorInterceptor]), withFetch()),
   ],
 };

@@ -1,4 +1,33 @@
 <div class="space-y-8">
+  <!-- BL-31: temporizador olvidado -->
+  @if (forgotten()) {
+    <div role="alert" class="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border-2 border-yellow bg-yellow/15 p-5">
+      <div class="flex-1">
+        <p class="font-display font-semibold text-lg">¿Se te olvidó el temporizador?</p>
+        <p class="text-sm text-muted-foreground">
+          Llevas {{ forgottenLabel() }} {{ status() === 'paused' ? 'en pausa' : 'con el temporizador en marcha' }}.
+          Si ya terminaste, detenlo y corrige la hora de fin desde el
+          <a routerLink="/dashboard/calendar" class="text-coral underline">calendario</a>.
+        </p>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <button
+          type="button"
+          (click)="keepRunning()"
+          class="px-4 py-2 rounded-lg font-semibold border-2 border-border bg-card hover:border-primary transition-all"
+        >
+          Sigo trabajando
+        </button>
+        <button
+          type="button"
+          (click)="stop()"
+          class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-coral to-yellow text-white hover:opacity-90 transition-all"
+        >
+          Detener ahora
+        </button>
+      </div>
+    </div>
+  }
   <!-- Timer Section -->
   <div
     class="bg-gradient-to-br from-card via-card to-coral/50 border border-border rounded-xl overflow-hidden relative shadow-sm"
@@ -54,6 +83,9 @@
         <!-- Timer controls -->
         <div class="flex items-center gap-4">
           <button
+            type="button"
+            aria-label="Detener"
+            title="Detener"
             (click)="stop()"
             [disabled]="status() === 'idle'"
             class="w-14 h-14 rounded-2xl border-2 border-border hover:border-coral hover:bg-coral/10 flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"
@@ -66,6 +98,9 @@
             @case ('idle') {
               <!-- Empezar trabajo -->
               <button
+                type="button"
+                aria-label="Empezar"
+                title="Empezar"
                 (click)="start()"
                 class="w-20 h-20 rounded-3xl shadow-xl transition-all duration-300 hover:scale-105 flex items-center justify-center bg-gradient-to-br from-coral to-yellow hover:shadow-yellow/30"
               >
@@ -76,6 +111,9 @@
             @case ('working') {
               <!-- Pausar (está trabajando) -->
               <button
+                type="button"
+                aria-label="Pausar"
+                title="Pausar"
                 (click)="pause()"
                 class="w-20 h-20 rounded-3xl shadow-xl transition-all duration-300 hover:scale-105 flex items-center justify-center bg-gradient-to-br from-coral to-orange-500 hover:shadow-orange/30"
               >
@@ -86,6 +124,9 @@
             @case ('paused') {
               <!-- Reanudar (está en pausa) -->
               <button
+                type="button"
+                aria-label="Reanudar"
+                title="Reanudar"
                 (click)="resume()"
                 class="w-20 h-20 rounded-3xl shadow-xl transition-all duration-300 hover:scale-105 flex items-center justify-center bg-gradient-to-br from-green-500 to-emerald-500 hover:shadow-green/30"
               >
@@ -120,7 +161,10 @@
           } -->
 
           <button
+            type="button"
             (click)="openAssign()"
+            aria-label="Elegir tarea o proyecto"
+            title="Elegir tarea o proyecto"
             class="w-14 h-14 rounded-2xl border-2 border-border hover:border-cyan hover:bg-cyan/10 flex items-center justify-center transition-all"
           >
             <lucide-icon [img]="icons.Plus" class="w-5 h-5"></lucide-icon>
@@ -158,6 +202,8 @@
     }
   </div>
 
+  <app-upcoming-birthdays />
+
   <div class="grid lg:grid-cols-2 gap-6">
     <!-- Projects -->
     <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
@@ -166,9 +212,9 @@
           <lucide-icon [img]="icons.Target" class="w-5 h-5 text-coral"></lucide-icon>
           Proyectos Activos
         </h3>
-        <button class="text-sm text-coral hover:underline flex items-center">
+        <a routerLink="/dashboard/projects" class="text-sm text-coral hover:underline flex items-center">
           Ver todos <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4 ml-1"></lucide-icon>
-        </button>
+        </a>
       </div>
       <div class="px-6 pb-6 space-y-4">
         @if (projects().length === 0) {
@@ -187,7 +233,7 @@
                     {{ project.name }}
                   </span>
                 </div>
-                <span class="text-sm text-muted-foreground">{{ project.hours }}h</span>
+                <span class="text-sm text-muted-foreground">{{ project.hours | hm }}</span>
               </div>
               <div class="relative h-2 bg-muted rounded-full overflow-hidden">
                 <div
@@ -210,18 +256,16 @@
           <lucide-icon [img]="icons.Sparkles" class="w-5 h-5 text-yellow"></lucide-icon>
           Actividad Reciente
         </h3>
-        <button class="text-sm text-coral hover:underline flex items-center">
+        <a routerLink="/dashboard/calendar" class="text-sm text-coral hover:underline flex items-center">
           Ver todo <lucide-icon [img]="icons.ChevronRight" class="w-4 h-4 ml-1"></lucide-icon>
-        </button>
+        </a>
       </div>
       <div class="px-6 pb-6 space-y-3">
-        @if (mockRecentActivity.length === 0) {
-          <p class="text-center text-muted-foreground py-10">No hay actividad reciente.</p>
+        @if (recentActivity().length === 0) {
+          <p class="text-center text-muted-foreground py-10">Aún no hay registros en los últimos 7 días.</p>
         } @else {
-          @for (activity of mockRecentActivity; track activity.id) {
-            <div
-              class="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors group cursor-pointer"
-            >
+          @for (activity of recentActivity(); track activity.id) {
+            <div class="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors group">
               <div
                 class="w-10 h-10 rounded-xl bg-gradient-to-br from-coral/20 to-yellow/20 flex items-center justify-center shrink-0"
               >
@@ -233,12 +277,22 @@
                 >
                   {{ activity.task }}
                 </p>
-                <p class="text-sm text-muted-foreground">{{ activity.project }}</p>
+                <p class="text-sm text-muted-foreground truncate">{{ activity.projectName }}</p>
               </div>
               <div class="text-right shrink-0">
-                <p class="font-semibold text-foreground">{{ activity.duration }}</p>
-                <p class="text-xs text-muted-foreground">{{ activity.time }}</p>
+                <p class="font-semibold text-foreground">{{ recentDuration(activity) }}</p>
+                <p class="text-xs text-muted-foreground">{{ activity.when }}</p>
               </div>
+              <button
+                type="button"
+                (click)="continueActivity(activity)"
+                [disabled]="status() !== 'idle'"
+                [attr.aria-label]="'Continuar: ' + activity.task + ' (' + activity.projectName + ')'"
+                [title]="status() !== 'idle' ? 'Detén el temporizador para continuar otra tarea' : 'Continuar con esta tarea'"
+                class="shrink-0 w-9 h-9 rounded-full flex items-center justify-center bg-coral/10 text-coral hover:bg-coral hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-coral/10 disabled:hover:text-coral focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+              >
+                <lucide-icon [img]="icons.Play" aria-hidden="true" class="w-4 h-4"></lucide-icon>
+              </button>
             </div>
           }
         }
@@ -251,7 +305,11 @@
     class="p-6 rounded-2xl bg-gradient-to-r from-cyan/20 via-yellow/40 to-white/50 border border-border text-center"
   >
     <p class="text-lg font-medium text-foreground">
-      🎯 Meta del día: <span class="text-coral font-bold">{{ goalHours }} horas</span> - Llevas
+      @if (goalSeconds() === 0) {
+        🌴 Hoy no tienes jornada prevista - Llevas
+      } @else {
+        🎯 Meta del día: <span class="text-coral font-bold">{{ goalLabel() }}</span> - Llevas
+      }
       <span class="text-lime font-bold">{{ workedTodayLabel() }}</span>
     </p>
     <div class="w-full max-w-md mx-auto mt-4 h-3 bg-muted rounded-full overflow-hidden">
@@ -260,7 +318,9 @@
         [style.width.%]="goalProgress()"
       ></div>
     </div>
-    @if (goalRemainingLabel(); as remaining) {
+    @if (goalSeconds() === null || goalSeconds() === 0) {
+      <p class="text-sm text-muted-foreground mt-2">Tu jornada la define tu organización en Ajustes y Equipo.</p>
+    } @else if (goalRemainingLabel(); as remaining) {
       <p class="text-sm text-muted-foreground mt-2">
         ¡Solo te faltan {{ remaining }} para alcanzar tu meta! 🚀
       </p>

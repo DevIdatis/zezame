@@ -10,6 +10,7 @@ using System.Threading.RateLimiting;
 using Zezame.Api.Email;
 using Zezame.Api.Hubs;
 using Zezame.Api.Middleware;
+using Zezame.Api.Monitoring;
 using Zezame.Api.Multitenancy;
 using Zezame.Api.Services;
 using Zezame.Api.Services.Interfaces;
@@ -26,7 +27,33 @@ builder.WebHost.ConfigureKestrel(o => {
     o.Limits.MaxRequestBodySize = builder.Configuration.GetValue("Limits:MaxRequestBodyBytes", 1_048_576L);
 });
 
+// En producción, logs en JSON de una línea: los agregadores (Loki, CloudWatch, Datadog…)
+// los indexan por campos y se pueden crear alertas, p. ej. por el evento EmailDeliveryFailed.
+if (builder.Environment.IsProduction()) {
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(o => {
+        o.IncludeScopes = false;
+        o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+        o.UseUtcTimestamp = true;
+    });
+}
+
+// Detrás de un proxy inverso (nginx, Traefik, un balanceador…) la IP de la conexión es la del
+// proxy: sin esto, todos los usuarios comparten el límite de peticiones y los logs no sirven.
+// Solo se confía en X-Forwarded-For/Proto de los proxies indicados (ReverseProxy:KnownProxies,
+// IPs, o ReverseProxy:KnownNetworks, redes CIDR, separadas por comas).
+var forwardedOptions = ReverseProxySettings.Build(builder.Configuration);
+
 var frontendUrl = builder.Configuration["FrontendUrl"] ?? "http://localhost:4200";
+
+// Los enlaces de los emails (recuperar contraseña, invitaciones, verificación) se construyen
+// con FrontendUrl. En producción, un valor ausente o local genera enlaces que no abren nada.
+if (builder.Environment.IsProduction() &&
+    (!Uri.TryCreate(frontendUrl, UriKind.Absolute, out var frontendUri) || frontendUri.IsLoopback ||
+     frontendUri.Scheme != Uri.UriSchemeHttps))
+    throw new InvalidOperationException(
+        "En Production 'FrontendUrl' (FRONTEND_URL) debe ser la URL pública https del frontend; " +
+        "si no, los enlaces de los emails apuntan a una dirección que no existe.");
 
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException(
@@ -57,10 +84,15 @@ builder.Services.AddControllers();
 // GlobalExceptionMiddleware ({ statusCode, message, traceId }) más el detalle por campo.
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o => {
     o.InvalidModelStateResponseFactory = ctx => {
+        // BL-26: los errores de lectura del JSON (model binding) llegan de ASP.NET en inglés.
         var errors = ctx.ModelState
             .Where(kv => kv.Value?.Errors.Count > 0)
-            .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
-        var first = errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Datos no válidos.";
+            .ToDictionary(kv => kv.Key, kv => kv.Value!.Errors
+                .Select(e => Zezame.Api.Validation.SpanishValidation.Translate(kv.Key, e)).Distinct().ToArray());
+        // Si hay un error concreto de un campo, se muestra ese y no el genérico de «falta el cuerpo»
+        // que ASP.NET añade cuando no puede leer el JSON.
+        const string missingBody = Zezame.Api.Validation.SpanishValidation.MissingBody;
+        var first = errors.Values.SelectMany(v => v).OrderBy(m => m == missingBody ? 1 : 0).FirstOrDefault() ?? "Datos no válidos.";
         return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new {
             statusCode = 400,
             message = first,
@@ -70,6 +102,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o => {
     };
 });
 
+Zezame.Api.Validation.SpanishValidation.Configure();
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
@@ -191,10 +224,21 @@ if (emailOptions.Provider.Equals("Resend", StringComparison.OrdinalIgnoreCase)) 
     builder.Services.AddHttpClient<ResendClient>();
     builder.Services.Configure<ResendClientOptions>(o => o.ApiToken = resendKey);
     builder.Services.AddTransient<IResend, ResendClient>();
-    builder.Services.AddScoped<IEmailSender, ResendEmailSender>();
+    builder.Services.AddScoped<ResendEmailSender>();
+    builder.Services.AddScoped<IEmailSender>(sp => new MonitoredEmailSender(
+        sp.GetRequiredService<ResendEmailSender>(),
+        sp.GetRequiredService<EmailDeliveryMonitor>(),
+        sp.GetRequiredService<ILogger<MonitoredEmailSender>>()));
 } else {
     builder.Services.AddScoped<IEmailSender, LogEmailSender>();
 }
+
+// Monitorización: estado de los envíos de email y comprobaciones de salud (/health/*).
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<EmailDeliveryMonitor>();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpoints.ReadyTag])
+    .AddCheck<EmailHealthCheck>("email", tags: [HealthEndpoints.ReadyTag]);
 
 // Repositorios
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -202,6 +246,8 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 builder.Services.AddScoped<IActivityRepository, ActivityRepository>();
 builder.Services.AddScoped<ITimeEntryRepository, TimeEntryRepository>();
+builder.Services.AddScoped<ITimeCorrectionRequestRepository, TimeCorrectionRequestRepository>();
+builder.Services.AddScoped<IAvatarRepository, AvatarRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IUserTokenRepository, UserTokenRepository>();
 builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();
@@ -232,10 +278,35 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<SeatService>();
 builder.Services.AddScoped<PlatformService>();
 builder.Services.AddScoped<MemberService>();
+builder.Services.AddScoped<AccountRemovalService>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<IAccountRemovalRepository, AccountRemovalRepository>();
+// Anonimiza a diario las bajas cuyo plazo de conservación terminó (no en los tests).
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<RetentionAnonymizationJob>();
+// BL-31: aviso de temporizador olvidado (cada 10 min; no en los tests).
+builder.Services.AddScoped<ForgottenTimerService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<ForgottenTimerJob>();
+// BL-38: cumpleaños del equipo (felicitación en la campana, cada hora; no en los tests).
+builder.Services.AddScoped<BirthdayService>();
+builder.Services.AddScoped<BirthdayGreetingService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<BirthdayJob>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ActivityService>();
 builder.Services.AddScoped<TimeService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<TimeAccessService>();
+builder.Services.AddScoped<RequestTimeZone>();
+builder.Services.AddScoped<RangeReportService>();
+builder.Services.AddScoped<TeamStatusService>();
+builder.Services.AddScoped<CorrectionService>();
+// BL-32: verificación en dos pasos (TOTP).
+builder.Services.AddSingleton<Zezame.Api.Security.TwoFactorSecretProtector>();
+builder.Services.AddScoped<TwoFactorService>();
+builder.Services.AddScoped<AvatarService>();
+builder.Services.AddScoped<WorkWeekService>();
 builder.Services.AddScoped<NotificationService>();
 
 builder.Services.AddHttpContextAccessor();
@@ -244,6 +315,11 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+if (forwardedOptions is not null)
+    app.UseForwardedHeaders(forwardedOptions);
+
+LogProductionWarnings(app, forwardedOptions is not null);
 
 // El middleware de excepciones va primero para envolver toda la tubería.
 app.UseMiddleware<GlobalExceptionMiddleware>();
@@ -270,8 +346,26 @@ app.UseRateLimiter();
 
 app.MapHub<TimeHub>("/timeHub");
 app.MapControllers();
+app.MapZezameHealth();
 
 app.Run();
+
+// Configuración que no impide arrancar pero conviene revisar antes de abrir al público.
+static void LogProductionWarnings(WebApplication app, bool proxyConfigured) {
+    if (!app.Environment.IsProduction()) return;
+    var cfg = app.Configuration;
+    if (!proxyConfigured)
+        app.Logger.LogWarning("ReverseProxy no configurado: si la API está detrás de un proxy, el límite de peticiones " +
+                              "y los logs verán la IP del proxy. Define ReverseProxy__KnownProxies o ReverseProxy__KnownNetworks.");
+    if (string.IsNullOrWhiteSpace(cfg["TwoFactor:EncryptionKey"]))
+        app.Logger.LogWarning("TwoFactor:EncryptionKey no definida: los secretos de la verificación en dos pasos se cifran con " +
+                              "una clave derivada de Jwt:Key; cambiar Jwt:Key obligaría a todos a volver a activarla.");
+    var stripeKey = cfg["Stripe:SecretKey"] ?? cfg["ApiKeys:Stripe"];
+    if (string.IsNullOrWhiteSpace(stripeKey) || string.IsNullOrWhiteSpace(cfg["Stripe:WebhookSecret"]))
+        app.Logger.LogWarning("Stripe sin SecretKey o WebhookSecret: los planes de pago no funcionarán.");
+    else if (stripeKey.StartsWith("sk_test_", StringComparison.Ordinal))
+        app.Logger.LogWarning("Stripe usa una clave de PRUEBAS (sk_test_) en Production: no se cobrará de verdad.");
+}
 
 // Visible para WebApplicationFactory en los tests de integración.
 public partial class Program { }

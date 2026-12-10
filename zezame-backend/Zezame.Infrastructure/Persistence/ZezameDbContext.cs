@@ -21,6 +21,9 @@ namespace Zezame.Infrastructure.Persistence {
         public DbSet<Plan> Plans => Set<Plan>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
         public DbSet<PlatformAuditLog> PlatformAuditLogs => Set<PlatformAuditLog>();
+        public DbSet<TimeEntryAudit> TimeEntryAudits => Set<TimeEntryAudit>();
+        public DbSet<TimeCorrectionRequest> TimeCorrectionRequests => Set<TimeCorrectionRequest>();
+        public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
 
         public ZezameDbContext(DbContextOptions<ZezameDbContext> options, ITenantContext tenant)
             : base(options) {
@@ -76,6 +79,10 @@ namespace Zezame.Infrastructure.Persistence {
             modelBuilder.Entity<Activity>().HasQueryFilter(
                 e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
             modelBuilder.Entity<TimeEntry>().HasQueryFilter(
+                e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
+            modelBuilder.Entity<TimeEntryAudit>().HasQueryFilter(
+                e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
+            modelBuilder.Entity<TimeCorrectionRequest>().HasQueryFilter(
                 e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
 
             // Índices únicos
@@ -191,6 +198,9 @@ namespace Zezame.Infrastructure.Persistence {
             modelBuilder.Entity<RefreshToken>()
                 .HasIndex(rt => rt.TokenHash)
                 .IsUnique();
+            // BL-36: cada petición comprueba que su sesión sigue abierta.
+            modelBuilder.Entity<RefreshToken>()
+                .HasIndex(rt => new { rt.SessionId, rt.UserId });
 
             // IsActive por defecto true: las filas existentes quedan activas al migrar.
             modelBuilder.Entity<User>().Property(u => u.IsActive).HasDefaultValue(true);
@@ -252,6 +262,41 @@ namespace Zezame.Infrastructure.Persistence {
             audit.Property(a => a.Reason).HasMaxLength(500);
             audit.HasIndex(a => new { a.OrganizationId, a.CreatedAt });
             audit.HasIndex(a => a.CreatedAt);
+
+            // Historial de cambios en registros de tiempo (BL-11). Sin FKs, como la auditoría
+            // de plataforma: debe sobrevivir al registro borrado y a cambios del actor.
+            var timeAudit = modelBuilder.Entity<TimeEntryAudit>();
+            timeAudit.Property(a => a.ActorName).HasMaxLength(200).IsRequired();
+            timeAudit.Property(a => a.Action).HasMaxLength(30).IsRequired();
+            timeAudit.Property(a => a.Reason).HasMaxLength(500);
+            timeAudit.Property(a => a.Before).HasMaxLength(2000);
+            timeAudit.Property(a => a.After).HasMaxLength(2000);
+            timeAudit.HasIndex(a => new { a.TimeEntryId, a.CreatedAt });
+            timeAudit.HasIndex(a => new { a.OrganizationId, a.UserId, a.CreatedAt });
+            timeAudit.Property(a => a.ApprovedByName).HasMaxLength(200);
+
+            // Correcciones pendientes de aprobación (BL-30). Sin FKs por la misma razón.
+            var correction = modelBuilder.Entity<TimeCorrectionRequest>();
+            correction.ToTable("time_correction_requests");
+            correction.Property(r => r.Kind).HasMaxLength(10).IsRequired();
+            correction.Property(r => r.Status).HasMaxLength(12).IsRequired();
+            correction.Property(r => r.Description).HasMaxLength(1000);
+            correction.Property(r => r.Before).HasMaxLength(2000);
+            correction.Property(r => r.Reason).HasMaxLength(500);
+            correction.Property(r => r.ReviewComment).HasMaxLength(500);
+            correction.HasIndex(r => new { r.OrganizationId, r.Status, r.CreatedAt });
+            correction.HasIndex(r => new { r.UserId, r.CreatedAt });
+            correction.HasIndex(r => r.TimeEntryId);
+
+            // Fotos de perfil (BL-34). Se leen sin sesión por su clave: sin filtro de tenant.
+            // Sin FK a users (como las demás tablas con filtro): la baja borra la foto.
+            var avatar = modelBuilder.Entity<UserAvatar>();
+            avatar.ToTable("user_avatars");
+            avatar.HasKey(a => a.Key);
+            avatar.Property(a => a.Key).HasMaxLength(40);
+            avatar.Property(a => a.ContentType).HasMaxLength(20).IsRequired();
+            avatar.HasIndex(a => a.UserId).IsUnique();
+            modelBuilder.Entity<User>().Property(u => u.AvatarKey).HasMaxLength(40);
         }
 
         // ===== Planes y suscripciones (Fase 7) =====

@@ -59,10 +59,11 @@ namespace Zezame.Api.Services {
                     dto.AssignedToId.Value,
                     "Nueva actividad asignada 📌",
                     $"Se te ha asignado la actividad «{activity.Name}».",
-                    NotificationType.Activity);
+                    NotificationType.Activity, NotificationCategory.Tasks);
             }
 
-            return MapToDto(activity);
+            // Con proyecto y persona asignada cargados (si no, saldrían «Unknown» y sin nombre).
+            return await DetailedDtoAsync(activity.Id);
         }
 
         public async Task<IEnumerable<ActivityDto>> GetMyActivitiesAsync(Guid userId) {
@@ -77,6 +78,83 @@ namespace Zezame.Api.Services {
             return activities.Select(MapToDto);
         }
 
+        // ===== Edición, estado y borrado (BL-20) =====
+
+        /// <summary>Edita nombre, descripción, emoji, persona asignada y estimación. Solo quien gestiona el proyecto.</summary>
+        public async Task<ActivityDto> UpdateAsync(Guid userId, Guid activityId, UpdateActivityDto dto) {
+            var activity = await LoadForWriteAsync(userId, activityId);
+            await _auth.EnsureCanManageProjectAsync(userId, activity.ProjectId);
+
+            var previousAssignee = activity.AssignedToId;
+            if (dto.AssignedToId.HasValue && dto.AssignedToId != previousAssignee) {
+                var assignee = await _users.GetInOrganizationAsync(activity.OrganizationId, dto.AssignedToId.Value);
+                if (assignee is null || !assignee.IsActive)
+                    throw new NotFoundException("Usuario asignado no encontrado");
+            }
+
+            activity.Name = dto.Name.Trim();
+            activity.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+            activity.Emoji = string.IsNullOrWhiteSpace(dto.Emoji) ? null : dto.Emoji;
+            activity.AssignedToId = dto.AssignedToId;
+            activity.EstimatedMinutes = dto.EstimatedMinutes;
+            await _activities.UpdateAsync(activity);
+
+            if (dto.AssignedToId.HasValue && dto.AssignedToId != previousAssignee && dto.AssignedToId != userId) {
+                await _notifications.NotifyAsync(
+                    dto.AssignedToId.Value,
+                    "Nueva actividad asignada 📌",
+                    $"Se te ha asignado la actividad «{activity.Name}».",
+                    NotificationType.Activity, NotificationCategory.Tasks);
+            }
+            return await DetailedDtoAsync(activityId);
+        }
+
+        /// <summary>
+        /// Cambia el estado. Puede quien gestiona el proyecto y también la persona asignada
+        /// (para marcar su tarea en curso o hecha).
+        /// </summary>
+        public async Task<ActivityDto> UpdateStatusAsync(Guid userId, Guid activityId, UpdateActivityStatusDto dto) {
+            var status = Validation.ActivityStatuses.Parse(dto.Status)
+                ?? throw new InvalidOperationException("Estado no válido: usa Todo, InProgress, Done o Cancelled.");
+            var activity = await LoadForWriteAsync(userId, activityId);
+            if (activity.AssignedToId != userId)
+                await _auth.EnsureCanManageProjectAsync(userId, activity.ProjectId);
+
+            activity.Status = status;
+            await _activities.UpdateAsync(activity);
+            return await DetailedDtoAsync(activityId);
+        }
+
+        /// <summary>
+        /// Borra (lógicamente) la tarea. Si ya tiene horas registradas no se borra, para no
+        /// dejar registros sin tarea en los informes: se pide cancelarla.
+        /// </summary>
+        public async Task DeleteAsync(Guid userId, Guid activityId) {
+            var activity = await LoadForWriteAsync(userId, activityId);
+            await _auth.EnsureCanManageProjectAsync(userId, activity.ProjectId);
+            if (await _activities.HasTimeEntriesAsync(activityId))
+                throw new ConflictException("La tarea tiene horas registradas: márcala como cancelada en lugar de borrarla.");
+            await _activities.DeleteAsync(activityId);
+        }
+
+        // Tarea sin navegaciones ni seguimiento (para modificar y guardar solo esa fila).
+        // Sin acceso al proyecto → 404, igual que con tareas de otra organización.
+        private async Task<Activity> LoadForWriteAsync(Guid userId, Guid activityId) {
+            var activity = await _activities.GetByIdAsync(activityId)
+                ?? throw new NotFoundException("Tarea no encontrada");
+            if (activity.AssignedToId != userId) {
+                try {
+                    await _auth.EnsureCanAccessProjectAsync(userId, activity.ProjectId);
+                } catch (NotFoundException) {
+                    throw new NotFoundException("Tarea no encontrada");
+                }
+            }
+            return activity;
+        }
+
+        private async Task<ActivityDto> DetailedDtoAsync(Guid activityId)
+            => MapToDto(await _activities.GetDetailedAsync(activityId) ?? throw new NotFoundException("Tarea no encontrada"));
+
         private static ActivityDto MapToDto(Activity a) => new(
             a.Id,
             a.Name,
@@ -87,8 +165,9 @@ namespace Zezame.Api.Services {
             a.Project?.Name ?? "Unknown",
             a.AssignedTo?.FullName,
             a.EstimatedMinutes,
-            a.TimeEntries?.Sum(te => te.DurationMin),
-            a.CreatedAt
+            a.TimeEntries is null ? null : Durations.ToMinutes(a.TimeEntries.Where(te => te.Type == EntryType.Work && !te.IsDeleted).Sum(Durations.Seconds)),
+            a.CreatedAt,
+            a.AssignedToId
         );
     }
 }

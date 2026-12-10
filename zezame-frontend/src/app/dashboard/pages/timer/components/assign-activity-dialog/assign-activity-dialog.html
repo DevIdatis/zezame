@@ -4,8 +4,12 @@
     (click)="close()"
   >
     <div
-      class="relative max-w-3xl w-full mx-4 p-0 overflow-hidden border border-border/50 bg-card/95 backdrop-blur-xl rounded-2xl shadow-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="assign-title"
+      class="relative max-w-3xl w-full mx-4 p-0 overflow-hidden border border-border/50 bg-card/95 backdrop-blur-xl rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto"
       (click)="$event.stopPropagation()"
+      (keydown.escape)="close()"
     >
       <div class="relative">
         <div
@@ -16,6 +20,7 @@
         <button
           type="button"
           class="absolute top-4 right-4 z-10 text-muted-foreground hover:text-foreground transition-colors"
+          aria-label="Cerrar"
           (click)="close()"
         >
           <lucide-icon [img]="X" class="w-5 h-5"></lucide-icon>
@@ -30,12 +35,53 @@
               <lucide-icon [img]="Sparkles" class="w-6 h-6 text-white"></lucide-icon>
             </div>
             <div>
-              <h2 class="text-2xl font-display font-semibold">Asociar al tiempo</h2>
+              <h2 id="assign-title" class="text-2xl font-display font-semibold">Asociar al tiempo</h2>
               <p class="text-sm text-muted-foreground">
-                Elige el proyecto y la actividad para tu sesión
+                Elige una de tus tareas, o un proyecto y su tarea
               </p>
             </div>
           </div>
+
+          @if (error()) {
+            <p role="alert" class="mt-4 text-sm text-coral bg-coral/10 rounded-lg px-3 py-2">{{ error() }}</p>
+          }
+
+          <!-- Mis tareas (asignadas a mí, pendientes o en curso) -->
+          @if (myTasks().length > 0) {
+            <div class="mt-6">
+              <p
+                class="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-3 flex items-center gap-2"
+              >
+                <lucide-icon [img]="User" class="w-3.5 h-3.5"></lucide-icon> Mis tareas
+              </p>
+              <div class="grid sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-2">
+                @for (a of myTasks(); track a.id) {
+                  <button
+                    type="button"
+                    (click)="selectMyTask(a)"
+                    [attr.aria-pressed]="a.id === selectedActivityId()"
+                    class="w-full flex items-center gap-3 p-3 rounded-xl border transition-all text-left"
+                    [class]="
+                      a.id === selectedActivityId()
+                        ? 'bg-gradient-to-r from-cyan/10 to-lime/10 border-cyan/40 shadow-sm'
+                        : 'bg-muted/40 border-transparent hover:bg-muted/60'
+                    "
+                  >
+                    <span class="text-xl">{{ a.emoji || '📌' }}</span>
+                    <span class="flex-1 min-w-0">
+                      <span class="block font-medium text-foreground truncate">{{ a.name }}</span>
+                      <span class="block text-xs text-muted-foreground truncate">
+                        {{ a.projectName }} · {{ statusLabel(a) }}
+                      </span>
+                    </span>
+                    @if (a.id === selectedActivityId()) {
+                      <lucide-icon [img]="Check" class="w-4 h-4 text-cyan"></lucide-icon>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          }
 
           <div class="mt-6 grid md:grid-cols-2 gap-6">
             <!-- Projects -->
@@ -48,7 +94,9 @@
               <div class="space-y-2 max-h-72 overflow-y-auto pr-2">
                 @for (p of projects; track p.id) {
                   <button
+                    type="button"
                     (click)="selectProject(p.id)"
+                    [attr.aria-pressed]="p.id === selectedProjectId()"
                     class="w-full flex items-center gap-3 p-3 rounded-xl border transition-all text-left"
                     [class]="
                       p.id === selectedProjectId()
@@ -71,7 +119,7 @@
               <p
                 class="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-3 flex items-center gap-2"
               >
-                <lucide-icon [img]="Sparkles" class="w-3.5 h-3.5"></lucide-icon> Actividades
+                <lucide-icon [img]="Sparkles" class="w-3.5 h-3.5"></lucide-icon> Tareas del proyecto
               </p>
               <div class="relative mb-3">
                 <lucide-icon
@@ -80,7 +128,8 @@
                 ></lucide-icon>
                 <input
                   type="text"
-                  placeholder="Buscar actividad..."
+                  placeholder="Buscar tarea..."
+                  aria-label="Buscar tarea del proyecto"
                   [value]="search()"
                   (input)="onSearchInput($any($event.target).value)"
                   class="ms-2 pl-9 w-full rounded-xl bg-muted/40 border border-border/50 py-2 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
@@ -89,16 +138,21 @@
               <div class="space-y-2 max-h-52 overflow-y-auto pr-2">
                 @if (loadingActivities()) {
                   <p class="text-sm text-muted-foreground text-center py-6">
-                    Cargando actividades...
+                    Cargando tareas...
                   </p>
+                } @else if (!selectedProjectId()) {
+                  <p class="text-sm text-muted-foreground text-center py-6">Elige un proyecto.</p>
                 } @else if (filtered().length === 0) {
                   <p class="text-sm text-muted-foreground text-center py-6">
-                    Sin actividades. Crea una nueva abajo 👇
+                    {{ search() ? 'Ninguna tarea coincide.' : 'Este proyecto no tiene tareas abiertas.' }}
+                    {{ canCreate() ? 'Crea una abajo 👇' : '' }}
                   </p>
                 }
                 @for (a of filtered(); track a.id) {
                   <button
-                    (click)="selectActivity(a.id)"
+                    type="button"
+                    (click)="selectActivity(a)"
+                    [attr.aria-pressed]="a.id === selectedActivityId()"
                     class="w-full flex items-center gap-3 p-3 rounded-xl border transition-all text-left"
                     [class]="
                       a.id === selectedActivityId()
@@ -116,16 +170,50 @@
               </div>
 
               <div class="mt-3 p-3 rounded-xl bg-muted/40 border border-dashed border-border/60">
-                <p class="text-xs text-muted-foreground mb-2 flex items-center gap-1">
-                  <lucide-icon [img]="Plus" class="w-3 h-3"></lucide-icon> O crea una nueva
-                </p>
-                <input
-                  type="text"
-                  placeholder="Ej: Reunión de planning"
-                  [value]="customActivity()"
-                  (input)="onCustomInput($any($event.target).value)"
-                  class="w-full rounded-xl bg-background/60 border border-border/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                />
+                @if (canCreate() && selectedProject(); as sp) {
+                  <label for="assign-new" class="text-xs text-muted-foreground mb-2 flex items-center gap-1">
+                    <lucide-icon [img]="Plus" class="w-3 h-3"></lucide-icon> Nueva tarea en {{ sp.name }}
+                  </label>
+                  <div class="flex gap-2">
+                    <input
+                      id="assign-new"
+                      type="text"
+                      maxlength="120"
+                      placeholder="Ej: Reunión de planning"
+                      [value]="customActivity()"
+                      (input)="onCustomInput($any($event.target).value)"
+                      (keydown.enter)="createTask()"
+                      class="flex-1 min-w-0 rounded-xl bg-background/60 border border-border/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
+                    />
+                    <button
+                      type="button"
+                      (click)="createTask()"
+                      [disabled]="!customActivity().trim() || creating()"
+                      class="px-3 rounded-xl text-sm font-semibold bg-cyan/15 text-foreground hover:bg-cyan/25 disabled:opacity-40"
+                    >
+                      {{ creating() ? 'Creando…' : 'Crear tarea' }}
+                    </button>
+                  </div>
+                  <p class="mt-1.5 text-xs text-muted-foreground">
+                    Se crea asignada a ti. Si prefieres no crearla, pulsa «Asociar al tiempo» y quedará como nota.
+                  </p>
+                } @else {
+                  <label for="assign-new" class="text-xs text-muted-foreground mb-2 flex items-center gap-1">
+                    <lucide-icon [img]="Plus" class="w-3 h-3"></lucide-icon> O describe lo que vas a hacer
+                  </label>
+                  <input
+                    id="assign-new"
+                    type="text"
+                    maxlength="120"
+                    placeholder="Ej: Reunión de planning"
+                    [value]="customActivity()"
+                    (input)="onCustomInput($any($event.target).value)"
+                    class="w-full rounded-xl bg-background/60 border border-border/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
+                  />
+                  <p class="mt-1.5 text-xs text-muted-foreground">
+                    Se guarda como nota del registro, sin crear tarea.
+                  </p>
+                }
               </div>
             </div>
           </div>
@@ -133,7 +221,9 @@
           <!-- Footer -->
           <div class="mt-6 flex items-center justify-between gap-4 pt-4 border-t border-border/50">
             <div class="text-sm text-muted-foreground min-w-0 truncate">
-              @if (selectedProject(); as sp) {
+              @if (selectedActivity(); as sa) {
+                Tarea: <span class="font-medium text-foreground">{{ sa.name }}</span> · {{ sa.projectName }}
+              } @else if (selectedProject(); as sp) {
                 Proyecto: <span class="font-medium text-foreground">{{ sp.name }}</span>
               }
             </div>

@@ -23,6 +23,11 @@ namespace Zezame.Infrastructure.Repositories {
                 .ThenInclude(pm => pm.Project)
                 .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted);
 
+        public async Task<IReadOnlyList<User>> GetWithBirthdayAsync()
+            => await _dbSet.AsNoTracking()
+                .Where(u => u.BirthdayMonth != null && u.BirthdayDay != null && u.IsActive && u.RemovedAt == null && u.OrganizationId != null)
+                .ToListAsync();
+
         public async Task<IEnumerable<User>> GetAllByOrganization(Guid orgId)
             => await _dbSet
                 .AsNoTracking()

@@ -35,6 +35,23 @@ namespace Zezame.Api.Controllers {
             return Ok(activities);
         }
 
+        // PUT /api/activities/{id} — editar (quien gestiona el proyecto)
+        [HttpPut("{id:guid}")]
+        public async Task<ActionResult<ActivityDto>> Update(Guid id, UpdateActivityDto dto)
+            => Ok(await _activityService.UpdateAsync(GetCurrentUserId(), id, dto));
+
+        // PATCH /api/activities/{id}/status { status } — gestión del proyecto o la persona asignada
+        [HttpPatch("{id:guid}/status")]
+        public async Task<ActionResult<ActivityDto>> UpdateStatus(Guid id, UpdateActivityStatusDto dto)
+            => Ok(await _activityService.UpdateStatusAsync(GetCurrentUserId(), id, dto));
+
+        // DELETE /api/activities/{id} — 409 si tiene horas registradas (cancelarla en su lugar)
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Delete(Guid id) {
+            await _activityService.DeleteAsync(GetCurrentUserId(), id);
+            return NoContent();
+        }
+
         private Guid GetCurrentUserId() {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
             if (claim == null)

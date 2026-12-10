@@ -5,7 +5,7 @@ import { authTokenInterceptor } from '../auth-token.interceptor';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { testProviders } from '../../../testing/test-providers';
 import { environment } from '../../../environments/environment';
-import { AuthService } from './auth.service';
+import { AuthService, decodeJwtPayload } from './auth.service';
 
 /** JWT sin firmar, suficiente para que el servicio lea los claims. */
 function fakeJwt(claims: Record<string, unknown>): string {
@@ -76,5 +76,22 @@ describe('AuthService (sesión con cookie HttpOnly)', () => {
     http.expectOne(`${environment.apiUrl}/auth/refresh`).flush({ message: 'no' }, { status: 401, statusText: 'Unauthorized' });
     expect(user).toBeNull();
     expect(auth.getToken()).toBeNull();
+  });
+});
+
+describe('decodeJwtPayload', () => {
+  /** Codifica como un servidor real: JSON en UTF-8 y base64url sin relleno. */
+  function utf8Jwt(claims: Record<string, unknown>): string {
+    const bytes = new TextEncoder().encode(JSON.stringify(claims));
+    const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return `eyJhbGciOiJub25lIn0.${b64}.x`;
+  }
+
+  it('conserva tildes, eñes y diéresis (antes salía «JosÃ©»)', () => {
+    const payload = decodeJwtPayload(
+      utf8Jwt({ name: 'José Núñez Güell', org_name: 'Fundación Ñandú' }),
+    ) as { name: string; org_name: string };
+    expect(payload.name).toBe('José Núñez Güell');
+    expect(payload.org_name).toBe('Fundación Ñandú');
   });
 });

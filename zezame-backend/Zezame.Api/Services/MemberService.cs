@@ -22,13 +22,15 @@ namespace Zezame.Api.Services {
         IUnitOfWork unitOfWork,
         SeatService seats,
         ITenantContext tenant,
-        NotificationService notifications) {
+        NotificationService notifications,
+        AccountRemovalService removal) {
 
         public async Task<IEnumerable<MemberDto>> ListAsync(Guid actorId) {
             var orgId = RequireOrganization();
             await RequireActorAsync(orgId, actorId);
             var members = await users.GetAllByOrganization(orgId);
             return members
+                .Where(u => u.RemovedAt is null)
                 .OrderByDescending(u => u.IsActive)
                 .ThenByDescending(u => u.Role)
                 .ThenBy(u => u.FullName)
@@ -57,7 +59,22 @@ namespace Zezame.Api.Services {
                 await users.UpdateAsync(target);
                 await notifications.NotifyAsync(target.Id, "Tu rol ha cambiado",
                     $"Ahora tu rol en la organización es {Email.EmailTemplates.RoleLabel(newRole)}.",
-                    NotificationType.Info);
+                    NotificationType.Info, NotificationCategory.Team);
+            }
+            return ToDto(target, actorId);
+        }
+
+        /// <summary>BL-32: misma jerarquía que para cambiar el rol (nunca al propietario).</summary>
+        public async Task<MemberDto> ResetTwoFactorAsync(Guid actorId, Guid targetId) {
+            var orgId = RequireOrganization();
+            var actor = await RequireActorAsync(orgId, actorId);
+            var target = await RequireManageableTargetAsync(orgId, actor, targetId);
+            if (target.TwoFactorEnabledAt is not null || target.TwoFactorPendingSecret is not null) {
+                TwoFactorService.Clear(target);
+                await users.UpdateAsync(target);
+                await notifications.NotifyAsync(target.Id, "Verificación en dos pasos desactivada",
+                    $"{actor.FullName} ha quitado tu verificación en dos pasos. Vuelve a activarla en Ajustes › Seguridad.",
+                    NotificationType.Info, NotificationCategory.Security);
             }
             return ToDto(target, actorId);
         }
@@ -93,6 +110,17 @@ namespace Zezame.Api.Services {
             });
         }
 
+        /// <summary>
+        /// Baja definitiva (RGPD). Mismas reglas de jerarquía que desactivar. Con registros horarios,
+        /// el nombre se conserva 4 años salvo que se pida anonimizar ya (anonymizeNow).
+        /// </summary>
+        public async Task<AccountRemovalDto> RemoveAsync(Guid actorId, Guid targetId, bool anonymizeNow) {
+            var orgId = RequireOrganization();
+            var actor = await RequireActorAsync(orgId, actorId);
+            var target = await RequireManageableTargetAsync(orgId, actor, targetId);
+            return await removal.RemoveAsync(target, anonymizeNow);
+        }
+
         public async Task TransferOwnershipAsync(Guid actorId, Guid newOwnerId) {
             var orgId = RequireOrganization();
             var actor = await RequireActorAsync(orgId, actorId);
@@ -115,7 +143,7 @@ namespace Zezame.Api.Services {
             });
 
             await notifications.NotifyAsync(newOwnerId, "Ahora eres el propietario 👑",
-                $"{actor.FullName} te ha transferido la propiedad de la organización.", NotificationType.Info);
+                $"{actor.FullName} te ha transferido la propiedad de la organización.", NotificationType.Info, NotificationCategory.Team);
         }
 
         // ===================== Helpers =====================
@@ -134,6 +162,8 @@ namespace Zezame.Api.Services {
             // 404 también para usuarios de otra organización (no se confirma su existencia).
             var target = await users.GetInOrganizationAsync(orgId, targetId)
                 ?? throw new NotFoundException("Usuario no encontrado");
+            if (target.RemovedAt is not null)
+                throw new NotFoundException("Usuario no encontrado");
 
             if (target.Role == OrganizationRole.Owner)
                 throw new ForbiddenException("El propietario de la organización no puede ser modificado.");
@@ -143,6 +173,7 @@ namespace Zezame.Api.Services {
         }
 
         private static MemberDto ToDto(User u, Guid actorId) =>
-            new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.IsActive, u.EmailConfirmed, u.CreatedAt, u.Id == actorId);
+            new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.IsActive, u.EmailConfirmed, u.CreatedAt, u.Id == actorId,
+                u.TwoFactorEnabledAt is not null, u.AvatarKey);
     }
 }

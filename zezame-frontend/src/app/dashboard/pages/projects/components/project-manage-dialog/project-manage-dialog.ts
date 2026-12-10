@@ -5,10 +5,11 @@ import { LucideAngularModule, X, Loader2, Plus } from 'lucide-angular';
 import { Project, User, UserOrgDto } from '../../../../../core/models';
 import { ProjectService } from 'services/project.service';
 import { UserService } from 'services/user.service';
+import { UserAvatar } from '../../../../../shared/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-project-manage-dialog',
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, UserAvatar],
   templateUrl: './project-manage-dialog.html',
   styleUrl: './project-manage-dialog.scss',
 })

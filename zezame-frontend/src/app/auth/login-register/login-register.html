@@ -1,18 +1,26 @@
 @if (isOpen) {
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md">
     <div
-      class="relative sm:max-w-md w-full mx-4 p-0 bg-gradient-to-br from-background via-background to-coral/5 rounded-3xl border border-border/50 shadow-2xl overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="isSignUp ? 'Crear cuenta' : 'Iniciar sesión'"
+      (keydown.escape)="closeModal()"
+      class="relative sm:max-w-md w-full mx-4 p-0 bg-gradient-to-br from-background via-background to-coral/5 rounded-3xl border border-border/50 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden"
     >
-      <!-- Decorations -->
-      <div
-        class="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-coral/30 to-yellow/30 rounded-full blur-3xl"
-      ></div>
-      <div
-        class="absolute -bottom-20 -left-20 w-40 h-40 bg-gradient-to-br from-cyan/30 to-lime/30 rounded-full blur-3xl"
-      ></div>
+      <!-- Decoraciones: en su propia capa recortada, para que no desplacen el contenido -->
+      <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">
+        <div
+          class="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-coral/30 to-yellow/30 rounded-full blur-3xl"
+        ></div>
+        <div
+          class="absolute -bottom-20 -left-20 w-40 h-40 bg-gradient-to-br from-cyan/30 to-lime/30 rounded-full blur-3xl"
+        ></div>
+      </div>
 
       <!-- Close -->
       <button
+        type="button"
+        aria-label="Cerrar"
         (click)="closeModal()"
         class="absolute top-4 right-4 p-2 rounded-full hover:bg-muted transition-colors"
       >
@@ -54,11 +62,62 @@
         </p>
       </div>
 
+      @if (challenge) {
+        <!-- BL-32: segundo paso del login -->
+        <form (ngSubmit)="submitCode()" class="p-8 pt-4 space-y-5" aria-labelledby="login-2fa-title">
+          <div class="flex items-start gap-3 rounded-xl bg-muted/50 p-4">
+            <lucide-icon [img]="ShieldCheck" class="w-6 h-6 text-cyan shrink-0" aria-hidden="true"></lucide-icon>
+            <div>
+              <p id="login-2fa-title" class="font-semibold">Verificación en dos pasos</p>
+              <p class="text-sm text-muted-foreground">
+                {{ useRecovery ? 'Escribe uno de tus códigos de recuperación (cada uno sirve una sola vez).' : 'Escribe el código de 6 cifras de tu app de autenticación.' }}
+              </p>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <label for="login-2fa-code" class="text-sm font-medium">
+              {{ useRecovery ? 'Código de recuperación' : 'Código' }}
+            </label>
+            <input
+              id="login-2fa-code"
+              name="code"
+              type="text"
+              [attr.inputmode]="useRecovery ? 'text' : 'numeric'"
+              [attr.autocomplete]="useRecovery ? 'off' : 'one-time-code'"
+              [attr.maxlength]="useRecovery ? 11 : 7"
+              [placeholder]="useRecovery ? 'xxxxx-xxxxx' : '123456'"
+              [(ngModel)]="code"
+              [attr.aria-invalid]="codeError ? true : null"
+              [attr.aria-describedby]="codeError ? 'login-2fa-error' : null"
+              class="h-12 w-full rounded-xl border-2 border-border/50 bg-background/50 px-4 text-center text-lg tracking-widest focus:border-coral"
+            />
+            @if (codeError) {
+              <p id="login-2fa-error" role="alert" class="text-sm text-coral">{{ codeError }}</p>
+            }
+          </div>
+          <button
+            type="submit"
+            class="relative w-full h-12 rounded-xl bg-gradient-to-r from-coral via-coral to-yellow text-white font-semibold text-lg shadow-lg shadow-coral/25 transition-all duration-300 disabled:opacity-60"
+          >
+            @if (auth.isLoading$ | async) {
+              <span class="flex items-center justify-center"><span class="btn-loader"></span></span>
+            } @else {
+              Verificar
+            }
+          </button>
+          <div class="flex justify-between text-sm">
+            <button type="button" (click)="backToPassword()" class="text-muted-foreground hover:text-foreground">Volver</button>
+            <button type="button" (click)="toggleRecovery()" class="text-coral font-medium">
+              {{ useRecovery ? 'Usar la app de autenticación' : 'No tengo el móvil: usar un código de recuperación' }}
+            </button>
+          </div>
+        </form>
+      } @else {
       <!-- Form -->
       <form [formGroup]="form" (ngSubmit)="submit()" class="p-8 pt-4 space-y-5">
         @if (isSignUp) {
           <div class="space-y-2">
-            <label class="text-sm font-medium">Nombre completo</label>
+            <label for="signup-name" class="text-sm font-medium">Nombre completo</label>
             @if (form.get('fullname')?.invalid && form.get('fullname')?.touched) {
               <span
                 class="text-xs font-medium text-coral bg-coral/10 mx-2 px-2 py-0.5 rounded-full"
@@ -66,7 +125,7 @@
                 Requerido
               </span>
             }
-            <input
+            <input id="signup-name"
               type="text"
               formControlName="fullname"
               placeholder="Tu nombre aquí ✨"
@@ -75,7 +134,7 @@
           </div>
 
           <div class="space-y-2">
-            <label class="text-sm font-medium">Nombre de la organización</label>
+            <label for="signup-org" class="text-sm font-medium">Nombre de la organización</label>
             @if (form.get('organizationName')?.invalid && form.get('organizationName')?.touched) {
               <span
                 class="text-xs font-medium text-coral bg-coral/10 mx-2 px-2 py-0.5 rounded-full"
@@ -83,7 +142,7 @@
                 Requerido
               </span>
             }
-            <input
+            <input id="signup-org"
               type="text"
               formControlName="organizationName"
               placeholder="Tu empresa o equipo 🏢"
@@ -94,7 +153,7 @@
 
         <!-- Email -->
         <div class="space-y-2">
-          <label class="text-sm font-medium">Email</label>
+          <label for="auth-email" class="text-sm font-medium">Email</label>
           @if (form.get('email')?.invalid && form.get('email')?.touched) {
             <span class="text-xs font-medium text-coral bg-coral/10 mx-2 px-2 py-0.5 rounded-full">
               Requerido
@@ -105,7 +164,7 @@
               [img]="Mail"
               class="absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground"
             ></lucide-icon>
-            <input
+            <input id="auth-email"
               type="email"
               formControlName="email"
               name="email"
@@ -117,12 +176,15 @@
 
         <!-- Password -->
         <div class="space-y-2">
-          <label class="text-sm font-medium">Contraseña</label>
+          <label class="text-sm font-medium" [attr.for]="isSignUp ? 'signup-pass' : 'login-pass'">Contraseña</label>
           @if (form.get('password')?.invalid && form.get('password')?.touched) {
             <span class="text-xs font-medium text-coral bg-coral/10 mx-2 px-2 py-0.5 rounded-full">
               Requerido
             </span>
           }
+          @if (isSignUp) {
+            <app-password-input inputId="signup-pass" formControlName="password" />
+          } @else {
           <div class="relative">
             <lucide-icon
               [img]="Lock"
@@ -130,7 +192,9 @@
             ></lucide-icon>
 
             <input
+              id="login-pass"
               [type]="showPassword ? 'text' : 'password'"
+              autocomplete="current-password"
               formControlName="password"
               name="password"
               placeholder="••••••••"
@@ -140,6 +204,7 @@
             <button
               type="button"
               (click)="showPassword = !showPassword"
+              [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
               class="absolute right-4 top-1/2 -translate-y-1/2"
             >
               <lucide-icon
@@ -148,7 +213,15 @@
               ></lucide-icon>
             </button>
           </div>
+          }
         </div>
+        @if (isSignUp) {
+          <div class="space-y-2">
+            <label for="signup-pass-confirm" class="text-sm font-medium">Repite la contraseña</label>
+            <app-password-input inputId="signup-pass-confirm" formControlName="confirmPassword" [showRules]="false" />
+            <app-password-match [password]="form.controls.password.value" [confirm]="form.controls.confirmPassword.value" />
+          </div>
+        }
         @if (!isSignUp) {
           <div class="text-right -mt-2">
             <button
@@ -161,11 +234,15 @@
           </div>
         }
 
-        @if (resetMsg) {
-          <p class="text-sm text-muted-foreground bg-muted/50 rounded-xl px-4 py-2">
-            {{ resetMsg }}
-          </p>
+        @if (isSignUp) {
+          <p class="text-xs text-center text-muted-foreground">
+          Al crear la cuenta aceptas los
+          <a href="/legal/terminos" target="_blank" rel="noopener" class="text-coral underline">Términos</a>
+          y la
+          <a href="/legal/privacidad" target="_blank" rel="noopener" class="text-coral underline">Política de privacidad</a>.
+        </p>
         }
+
         <!-- Submit -->
         <button
           type="submit"
@@ -189,6 +266,7 @@
           </button>
         </p>
       </form>
+      }
     </div>
   </div>
 }

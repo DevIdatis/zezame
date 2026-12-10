@@ -9,9 +9,14 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { LucideAngularModule, Search, Plus, Check, Folder, Sparkles, X } from 'lucide-angular';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { LucideAngularModule, Search, Plus, Check, Folder, Sparkles, X, User } from 'lucide-angular';
 import { ActivityService } from 'services/activity.service';
-import { Activity } from '../../../../../core/models';
+import { AuthService } from 'services/auth.service';
+import { AuthorizationService } from 'services/authorization.service';
+import { OrganizationRole } from '../../../../../core/enum/organization-role.enum';
+import { apiErrorMessage } from '../../../../../core/api-error';
+import { ACTIVITY_STATUS_LABELS, Activity, ActivityStatus } from '../../../../../core/models';
 
 export interface ProjectOption {
   id: string;
@@ -25,6 +30,13 @@ export interface AssignSelection {
   activityName: string;
 }
 
+/** Tareas con las que tiene sentido registrar tiempo (ni hechas ni canceladas). */
+const isOpen = (a: Activity) => a.status === 'Todo' || a.status === 'InProgress';
+
+/**
+ * Diálogo del «+» del temporizador (BL-19): mis tareas asignadas, tareas del proyecto,
+ * creación real de tareas (quien gestiona proyectos) o una nota libre.
+ */
 @Component({
   selector: 'app-assign-activity-dialog',
   imports: [LucideAngularModule],
@@ -33,6 +45,8 @@ export interface AssignSelection {
 })
 export class AssignActivityDialog implements OnChanges {
   private activityService = inject(ActivityService);
+  private authorization = inject(AuthorizationService);
+  private readonly me = toSignal(inject(AuthService).currentUser$);
 
   @Input() open = false;
   @Input() projects: ProjectOption[] = [];
@@ -47,37 +61,56 @@ export class AssignActivityDialog implements OnChanges {
   Folder = Folder;
   Sparkles = Sparkles;
   X = X;
+  User = User;
 
   selectedProjectId = signal<string | null>(null);
-  selectedActivityId = signal<string | null>(null);
+  /** Tarea elegida (de «Mis tareas» o del proyecto). */
+  selectedActivity = signal<Activity | null>(null);
   customActivity = signal('');
   search = signal('');
 
   activities = signal<Activity[]>([]);
   loadingActivities = signal(false);
+  myTasks = signal<Activity[]>([]);
+  creating = signal(false);
+  error = signal<string | null>(null);
+
+  /** Managers, admins y owners pueden crear tareas (la API comprueba además el proyecto). */
+  readonly canCreate = computed(() => this.authorization.hasMinimumRole(OrganizationRole.Manager));
 
   filtered = computed<Activity[]>(() => {
     const q = this.search().toLowerCase();
-    return this.activities().filter((a) => a.name.toLowerCase().includes(q));
+    return this.activities().filter((a) => isOpen(a) && a.name.toLowerCase().includes(q));
   });
 
   selectedProject = computed<ProjectOption | undefined>(() =>
     this.projects.find((p) => p.id === this.selectedProjectId()),
   );
 
+  selectedActivityId = computed(() => this.selectedActivity()?.id ?? null);
+
   ngOnChanges(changes: SimpleChanges): void {
-    // Al abrirse, inicializa la selección y carga actividades del proyecto
+    // Al abrirse, inicializa la selección, carga mis tareas y las del proyecto
     if (changes['open'] && this.open) {
       const projectId = this.initialProjectId ?? this.projects[0]?.id ?? null;
-      this.selectedActivityId.set(null);
+      this.selectedActivity.set(null);
       this.customActivity.set('');
       this.search.set('');
+      this.error.set(null);
       this.setProject(projectId);
+      this.activityService.mine().subscribe({
+        next: (list) => this.myTasks.set(list.filter(isOpen)),
+        error: () => this.myTasks.set([]),
+      });
     }
   }
 
+  statusLabel(a: Activity): string {
+    return ACTIVITY_STATUS_LABELS[a.status as ActivityStatus] ?? a.status;
+  }
+
   selectProject(id: string): void {
-    this.selectedActivityId.set(null);
+    this.selectedActivity.set(null);
     this.setProject(id);
   }
 
@@ -89,19 +122,27 @@ export class AssignActivityDialog implements OnChanges {
     this.loadingActivities.set(true);
     this.activityService.byProject(id).subscribe({
       next: (list) => {
+        // Si en el intervalo se cambió de proyecto, se descarta la respuesta.
+        if (this.selectedProjectId() !== id) return;
         this.activities.set(list);
         this.loadingActivities.set(false);
       },
       error: (err) => {
-        console.error('Error cargando actividades:', err);
+        this.error.set(apiErrorMessage(err, 'No se pudieron cargar las tareas del proyecto.'));
         this.loadingActivities.set(false);
       },
     });
   }
 
-  selectActivity(id: string): void {
-    this.selectedActivityId.set(id);
+  selectActivity(a: Activity): void {
+    this.selectedActivity.set(a);
     this.customActivity.set('');
+  }
+
+  /** Mis tareas: elige a la vez su proyecto y la tarea. */
+  selectMyTask(a: Activity): void {
+    if (a.projectId !== this.selectedProjectId()) this.setProject(a.projectId);
+    this.selectActivity(a);
   }
 
   onSearchInput(value: string): void {
@@ -110,29 +151,46 @@ export class AssignActivityDialog implements OnChanges {
 
   onCustomInput(value: string): void {
     this.customActivity.set(value);
-    if (value) this.selectedActivityId.set(null);
+    if (value) this.selectedActivity.set(null);
+  }
+
+  /** Crea la tarea en el proyecto elegido, asignada a mí, y la deja seleccionada. */
+  createTask(): void {
+    const name = this.customActivity().trim();
+    const projectId = this.selectedProjectId();
+    if (!name || !projectId || !this.canCreate() || this.creating()) return;
+    this.creating.set(true);
+    this.error.set(null);
+    this.activityService.create({ name, projectId, assignedToId: this.me()?.id ?? null }).subscribe({
+      next: (created) => {
+        this.activities.update((list) => [...list, created]);
+        this.myTasks.update((list) => [...list, created]);
+        this.customActivity.set('');
+        this.selectActivity(created);
+        this.creating.set(false);
+      },
+      error: (err) => {
+        this.error.set(apiErrorMessage(err, 'No se pudo crear la tarea.'));
+        this.creating.set(false);
+      },
+    });
   }
 
   get canAssign(): boolean {
-    return !!this.customActivity().trim() || this.selectedActivityId() !== null;
+    return !!this.customActivity().trim() || this.selectedActivity() !== null;
   }
 
   handleAssign(): void {
     const custom = this.customActivity().trim();
-    let activityId: string | null = null;
-    let activityName = custom;
+    const selected = this.selectedActivity();
+    if (!custom && !selected) return;
 
-    if (!custom) {
-      const selected = this.activities().find((a) => a.id === this.selectedActivityId());
-      if (!selected) return;
-      activityId = selected.id;
-      activityName = selected.name;
-    }
-
-    if (!activityName) return;
-
-    // El proyecto es opcional: se puede asociar solo una actividad (texto libre)
-    this.assign.emit({ projectId: this.selectedProject()?.id ?? null, activityId, activityName });
+    // Nota libre: sin tarea, con el proyecto elegido (opcional).
+    this.assign.emit(
+      custom
+        ? { projectId: this.selectedProject()?.id ?? null, activityId: null, activityName: custom }
+        : { projectId: selected!.projectId, activityId: selected!.id, activityName: selected!.name },
+    );
     this.close();
   }
 

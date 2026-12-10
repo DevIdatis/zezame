@@ -1,3 +1,5 @@
+import { formatHoursHm } from '../../../core/time-format';
+import { HoursHmPipe } from '../../../core/hours-hm.pipe';
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import {
@@ -23,13 +25,14 @@ import { Project } from '../../../core/models';
 import { ProjectFormDialog } from './components/project-form-dialog/project-form-dialog';
 import { AuthorizationService } from 'services/authorization.service';
 import { ProjectManageDialog } from './components/project-manage-dialog/project-manage-dialog';
+import { ProjectTasksDialog } from './components/project-tasks-dialog/project-tasks-dialog';
 
 type ViewMode = 'grid' | 'list';
 type FilterKey = 'all' | 'active' | 'paused' | 'completed';
 
 @Component({
   selector: 'app-projects',
-  imports: [LucideAngularModule, DatePipe, ProjectFormDialog, ProjectManageDialog],
+  imports: [HoursHmPipe, LucideAngularModule, DatePipe, ProjectFormDialog, ProjectManageDialog, ProjectTasksDialog],
   templateUrl: './projects.html',
   styleUrl: './projects.scss',
 })
@@ -105,7 +108,7 @@ export class Projects implements OnInit {
         color: 'lime',
         emoji: '🚀',
       },
-      { label: 'Horas Totales', value: `${Math.round(totalHours)}h`, color: 'cyan', emoji: '⏰' },
+      { label: 'Horas Totales', value: formatHoursHm(totalHours), color: 'cyan', emoji: '⏰' },
       {
         label: 'Completados',
         value: `${list.filter((p) => p.status.toLowerCase() === 'completed').length}`,
@@ -163,6 +166,19 @@ export class Projects implements OnInit {
   }
 
   // Abrir modal con el proyecto seleccionado
+  // Tareas del proyecto (BL-20)
+  readonly tasksProject = signal<Project | null>(null);
+  /** Hubo cambios en las tareas: al cerrar se recarga la lista (progreso y contadores). */
+  tasksChanged = false;
+  openTasks(project: Project): void {
+    this.tasksChanged = false;
+    this.tasksProject.set(project);
+  }
+  closeTasks(): void {
+    this.tasksProject.set(null);
+    if (this.tasksChanged) this.load();
+  }
+
   openManageDialog(project: Project): void {
     this.selectedProject.set(project);
     this.showManageDialog.set(true);

@@ -31,10 +31,10 @@ namespace Zezame.Infrastructure.Repositories {
             => await _context.ProjectMembers
                 .AnyAsync(pm => pm.ProjectId == projectId && pm.UserId == userId);
 
-        public async Task<IEnumerable<Project>> GetAllWithStatsAsync(Guid userId, ProjectStatus? status = null) {
+        public async Task<IEnumerable<Project>> GetAllWithStatsAsync(Guid userId, ProjectStatus? status = null, bool allInOrganization = false) {
             var query = _dbSet
                 .Where(p => !p.IsDeleted &&
-                       (p.OwnerId == userId || p.Members.Any(m => m.UserId == userId)))
+                       (allInOrganization || p.OwnerId == userId || p.Members.Any(m => m.UserId == userId)))
                 .Include(p => p.Owner)
                 .Include(p => p.Members)
                 .Include(p => p.Activities)

@@ -11,7 +11,7 @@ export const subscriptionStatusLabel: Record<SubscriptionStatus, string> = {
 export const roleLabel: Record<string, string> = {
   Owner: 'Propietario',
   Admin: 'Administrador',
-  Manager: 'Manager',
+  Manager: 'Responsable',
   Employee: 'Empleado',
 };
 

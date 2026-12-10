@@ -16,7 +16,13 @@
           Zezame
         </span>
       </div>
-      <button class="p-2 hover:bg-muted rounded-lg transition-colors" (click)="toggleMobileMenu()">
+      <button
+        type="button"
+        class="p-2 hover:bg-muted rounded-lg transition-colors"
+        [attr.aria-label]="mobileMenuOpen() ? 'Cerrar menú' : 'Abrir menú'"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        (click)="toggleMobileMenu()"
+      >
         @if (mobileMenuOpen()) {
           <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
         } @else {
@@ -34,7 +40,9 @@
       <nav class="p-4 space-y-2">
         @for (item of visibleNavItems(); track item.path) {
           <button
+            type="button"
             (click)="navigate(item.path)"
+            [attr.aria-current]="isActive(item.path) ? 'page' : null"
             class="w-full flex items-center gap-3 px-4 py-4 rounded-xl transition-all duration-300"
             [class]="
               isActive(item.path)
@@ -89,7 +97,9 @@
     <nav class="space-y-2 flex-1">
       @for (item of visibleNavItems(); track item.path) {
           <button
+            type="button"
             (click)="navigate(item.path)"
+            [attr.aria-current]="isActive(item.path) ? 'page' : null"
             class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group"
             [class]="
               isActive(item.path)
@@ -121,21 +131,12 @@
       <div
         class="p-4 rounded-2xl bg-gradient-to-br from-coral/30 via-yellow/15 to-cyan/30 border border-border/50"
       >
-        <div class="flex items-center gap-3 mb-3">
-          <img
-            [src]="user().avatar"
-            [alt]="user().name"
-            class="w-12 h-12 rounded-xl border-2 border-coral/30"
-          />
+        <div class="flex items-center gap-3">
+          <app-user-avatar [name]="user().name" [avatarKey]="user().avatarKey" [size]="48" decorative class="rounded-xl border-2 border-coral/30" />
           <div>
             <p class="font-semibold text-foreground">{{ user().name }}</p>
-            <p class="text-xs text-muted-foreground">{{ user().level }}</p>
+            <p class="text-xs text-muted-foreground">{{ user().roleLabel }}</p>
           </div>
-        </div>
-        <div class="flex items-center gap-2 text-sm">
-          <lucide-icon [img]="icons.Flame" class="w-4 h-4 text-coral"></lucide-icon>
-          <span class="text-coral font-semibold">{{ user().streak }} días de racha</span>
-          <span class="text-xl">🔥</span>
         </div>
       </div>
 
@@ -159,7 +160,7 @@
         <h1 class="text-3xl font-display font-bold text-foreground">
           ¡Hola, {{ firstName() }}! 👋
         </h1>
-        <p class="text-muted-foreground mt-1">Llevas una semana increíble, ¡sigue así! 💪</p>
+        <p class="text-muted-foreground mt-1">Este es tu resumen de hoy.</p>
       </div>
 
       <div class="flex items-center gap-3">
@@ -170,11 +171,9 @@
           <h5 class="font-medium text-foreground">{{ user().organization }}</h5>
         </div>
         <app-notification-bell></app-notification-bell>
-        <img
-          [src]="user().avatar"
-          [alt]="user().name"
-          class="w-10 h-10 rounded-xl border-2 border-coral/30 cursor-pointer hover:scale-105 transition-transform"
-        />
+        <a routerLink="/dashboard/settings" class="rounded-xl hover:scale-105 transition-transform" [attr.aria-label]="'Tu perfil: ' + user().name">
+          <app-user-avatar [name]="user().name" [avatarKey]="user().avatarKey" [size]="40" decorative class="rounded-xl border-2 border-coral/30" />
+        </a>
       </div>
     </header>
 

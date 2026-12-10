@@ -10,10 +10,21 @@ export const routes: Routes = [
   { path: '', redirectTo: '/main', pathMatch: 'full' },
 
   { path: 'main', component: Main },
+  { path: 'legal', redirectTo: '/legal/aviso-legal', pathMatch: 'full' },
+  ...(['aviso-legal', 'privacidad', 'terminos', 'cookies'] as const).map((doc) => ({
+    path: `legal/${doc}`,
+    data: { doc },
+    loadComponent: () => import('./legal/legal-page').then((m) => m.LegalPage),
+  })),
 
   {
     path: 'verify-email',
     loadComponent: () => import('./auth/verify-email/verify-email').then((m) => m.VerifyEmail),
+  },
+  {
+    path: 'forgot-password',
+    loadComponent: () =>
+      import('./auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
   },
   {
     path: 'reset-password',
@@ -47,6 +58,11 @@ export const routes: Routes = [
       {
         path: 'reports',
         loadComponent: () => import('./dashboard/pages/reports/reports').then((m) => m.Reports),
+      },
+      {
+        path: 'reports/detail',
+        loadComponent: () =>
+          import('./dashboard/pages/time-report/time-report').then((m) => m.TimeReport),
       },
       {
         path: 'team',

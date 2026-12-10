@@ -4,7 +4,9 @@ using Zezame.Domain.Base;
 namespace Zezame.Domain.Entities {
     public enum UserTokenPurpose {
         EmailVerification = 0,
-        PasswordReset = 1
+        PasswordReset = 1,
+        // BL-32: paso intermedio del login cuando hay verificación en dos pasos.
+        TwoFactorLogin = 2
     }
 
     /// <summary>

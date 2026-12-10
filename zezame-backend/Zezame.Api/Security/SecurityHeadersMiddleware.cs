@@ -15,7 +15,8 @@ namespace Zezame.Api.Security {
                 headers["Cross-Origin-Opener-Policy"] = "same-origin";
                 if (!context.Request.Path.StartsWithSegments("/swagger"))
                     headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
-                if (context.Request.Path.StartsWithSegments("/api"))
+                // Las fotos de perfil (BL-34) llevan su propia caché: su URL cambia con cada subida.
+                if (context.Request.Path.StartsWithSegments("/api") && !context.Request.Path.StartsWithSegments("/api/avatars"))
                     headers.CacheControl = "no-store";
                 return Task.CompletedTask;
             });

@@ -44,9 +44,19 @@ namespace Zezame.Api.Controllers {
         public async Task<ActionResult<TokenDto>> Register(RegisterDto dto)
             => Session(await _auth.RegisterAsync(dto));
 
+        // Con verificación en dos pasos responde { twoFactorRequired: true, challenge } y la
+        // sesión se obtiene en login/2fa con el código.
         [HttpPost("login")]
-        public async Task<ActionResult<TokenDto>> Login(LoginDto dto)
-            => Session(await _auth.LoginAsync(dto));
+        public async Task<ActionResult> Login(LoginDto dto) {
+            var outcome = await _auth.LoginAsync(dto);
+            return outcome.Tokens is not null
+                ? Session(outcome.Tokens).Result!
+                : Ok(new TwoFactorRequiredDto(true, outcome.TwoFactorChallenge!));
+        }
+
+        [HttpPost("login/2fa")]
+        public async Task<ActionResult<TokenDto>> LoginTwoFactor(TwoFactorLoginDto dto)
+            => Session(await _auth.LoginTwoFactorAsync(dto));
 
         [HttpPost("refresh")]
         public async Task<ActionResult<TokenDto>> Refresh(
@@ -64,8 +74,19 @@ namespace Zezame.Api.Controllers {
         public async Task<IActionResult> Logout(
             [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RefreshRequest? dto) {
             var token = IncomingRefreshToken(dto);
-            if (token is not null) await _auth.LogoutAsync(token);
+            Guid? userId = Guid.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var uid) ? uid : null;
+            await _auth.LogoutAsync(token, userId, SessionClaims.Of(User));
             RefreshTokenCookie.Clear(Response, _cfg);
+            return NoContent();
+        }
+
+        // BL-36: «Cerrar sesión en los demás dispositivos». Esta sesión sigue abierta.
+        [Authorize]
+        [HttpPost("logout-others")]
+        public async Task<IActionResult> LogoutOthers() {
+            var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+                ?? throw new UnauthorizedAccessException("No se encontró el UserId en los claims");
+            await _auth.LogoutOtherSessionsAsync(Guid.Parse(claim.Value), SessionClaims.Of(User));
             return NoContent();
         }
 
@@ -109,7 +130,7 @@ namespace Zezame.Api.Controllers {
         public async Task<IActionResult> ChangePassword(ChangePasswordDto dto) {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
                 ?? throw new UnauthorizedAccessException("No se encontró el UserId en los claims");
-            await _auth.ChangePasswordAsync(Guid.Parse(claim.Value), dto);
+            await _auth.ChangePasswordAsync(Guid.Parse(claim.Value), dto, SessionClaims.Of(User));
             return NoContent();
         }
     }

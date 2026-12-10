@@ -130,14 +130,17 @@
       </div>
     </div>
 
+    <!-- BL-29: estado del equipo en tiempo real -->
+    <app-team-now />
+
     <!-- Pestañas y búsqueda -->
     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-      <div class="flex items-center gap-1 bg-muted rounded-lg p-1" role="tablist">
+      <div class="flex items-center gap-1 bg-muted rounded-lg p-1 max-w-full overflow-x-auto" role="tablist">
         <button
           role="tab"
           [attr.aria-selected]="tab() === 'members'"
           (click)="tab.set('members')"
-          class="px-4 py-2 rounded-md text-sm font-medium transition-colors"
+          class="shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition-colors"
           [class]="tab() === 'members' ? 'bg-card shadow-sm text-coral' : 'text-muted-foreground hover:text-foreground'"
         >
           Miembros ({{ members().length }})
@@ -147,14 +150,23 @@
             role="tab"
             [attr.aria-selected]="tab() === 'invitations'"
             (click)="tab.set('invitations')"
-            class="px-4 py-2 rounded-md text-sm font-medium transition-colors"
+            class="shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition-colors"
             [class]="tab() === 'invitations' ? 'bg-card shadow-sm text-coral' : 'text-muted-foreground hover:text-foreground'"
           >
             Invitaciones ({{ invitationCounts().all }})
           </button>
         }
+        <button
+          role="tab"
+          [attr.aria-selected]="tab() === 'corrections'"
+          (click)="tab.set('corrections')"
+          class="shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition-colors"
+          [class]="tab() === 'corrections' ? 'bg-card shadow-sm text-coral' : 'text-muted-foreground hover:text-foreground'"
+        >
+          Correcciones ({{ correctionsCount() }})
+        </button>
       </div>
-      <div class="relative">
+      <div class="relative" [class.invisible]="tab() === 'corrections'">
         <lucide-icon
           [img]="icons.Search"
           class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"
@@ -184,12 +196,7 @@
               [class.opacity-60]="!m.isActive"
             >
               <div class="flex items-center gap-3 flex-1 min-w-0">
-                <div
-                  class="w-11 h-11 shrink-0 rounded-full bg-gradient-to-br from-coral to-yellow text-white font-semibold flex items-center justify-center"
-                  aria-hidden="true"
-                >
-                  {{ initials(m.fullName) }}
-                </div>
+                <app-user-avatar [name]="m.fullName" [avatarKey]="m.avatarKey" [size]="44" decorative class="rounded-full" />
                 <div class="min-w-0">
                   <p class="font-medium truncate flex items-center gap-2">
                     {{ m.fullName }}
@@ -210,25 +217,41 @@
                 } @else if (!m.emailConfirmed) {
                   <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-yellow/20 text-yellow-700">Email sin verificar</span>
                 }
+                @if (m.twoFactorEnabled) {
+                  <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-cyan/10 text-foreground"
+                    title="Verificación en dos pasos activada">
+                    <lucide-icon [img]="icons.ShieldCheck" class="w-3.5 h-3.5 text-cyan" aria-hidden="true"></lucide-icon> 2 pasos
+                  </span>
+                }
 
                 @if (canManage(m) && m.isActive) {
-                  <select
-                    [attr.aria-label]="'Rol de ' + m.fullName"
+                  <app-select
+                    class="w-40"
+                    [ariaLabel]="'Rol de ' + m.fullName"
+                    [options]="roleOptions()"
                     [value]="m.role"
                     [disabled]="busyId() === m.id"
-                    (change)="changeRole(m, $any($event.target).value)"
-                    class="h-9 rounded-lg border border-border bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                  >
-                    @for (r of assignableRoles(); track r) {
-                      <option [value]="r" [selected]="r === m.role">{{ roleInfo[r].label }}</option>
-                    }
-                  </select>
+                    (valueChange)="changeRole(m, $any($event))"
+                  />
                 } @else {
                   <span class="text-xs font-medium px-2.5 py-1 rounded-full" [class]="roleInfo[m.role].badge">
                     {{ roleInfo[m.role].label }}
                   </span>
                 }
 
+                @if (canManage(m) && m.twoFactorEnabled) {
+                  <button
+                    type="button"
+                    (click)="askResetTwoFactor(m)"
+                    [disabled]="busyId() === m.id"
+                    [attr.aria-label]="'Quitar la verificación en dos pasos de ' + m.fullName"
+                    title="Quitar la verificación en dos pasos"
+                    class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+                  >
+                    <lucide-icon [img]="icons.ShieldOff" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+                    <span class="hidden xl:inline">Quitar 2 pasos</span>
+                  </button>
+                }
                 @if (canManage(m)) {
                   @if (m.isActive) {
                     <button
@@ -249,6 +272,29 @@
                       Reactivar
                     </button>
                   }
+                  <button
+                    type="button"
+                    (click)="askRemove(m)"
+                    [disabled]="busyId() === m.id"
+                    [attr.aria-label]="'Dar de baja a ' + m.fullName"
+                    title="Dar de baja (eliminar)"
+                    class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+                  >
+                    <lucide-icon [img]="icons.UserX" class="w-4 h-4"></lucide-icon>
+                    <span class="hidden xl:inline">Dar de baja</span>
+                  </button>
+                }
+
+                @if (canAdminister() && m.isActive) {
+                  <button
+                    (click)="openWorkWeek(m)"
+                    class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                    [attr.aria-label]="'Jornada de ' + m.fullName"
+                    title="Jornada (horas previstas)"
+                  >
+                    <lucide-icon [img]="icons.Briefcase" class="w-4 h-4"></lucide-icon>
+                    <span class="hidden xl:inline">Jornada</span>
+                  </button>
                 }
 
                 @if (isOwner() && !m.isCurrentUser && m.isActive) {
@@ -266,7 +312,7 @@
           }
         </div>
       }
-    } @else {
+    } @else if (tab() === 'invitations') {
       <!-- Invitaciones -->
       <div class="flex flex-wrap items-center gap-2">
         @for (f of invitationFilters; track f.key) {
@@ -363,6 +409,11 @@
         </div>
       }
     }
+
+    @if (tab() === 'corrections') {
+      <!-- BL-30: correcciones pendientes de aprobar -->
+      <app-team-corrections (countChange)="correctionsCount.set($event)" />
+    }
   }
 </div>
 
@@ -374,6 +425,64 @@
   (invited)="onInvited($event)"
 />
 
+<!-- Baja definitiva (RGPD) -->
+@if (removeTarget(); as rt) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" (click)="removeTarget.set(null)">
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="remove-title"
+      aria-describedby="remove-desc"
+      class="relative w-full max-w-lg bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="removeTarget.set(null)"
+    >
+      <div class="absolute inset-x-0 top-0 h-1.5 bg-coral"></div>
+      <div class="p-7 space-y-4">
+        <h2 id="remove-title" class="text-lg font-display font-semibold">¿Dar de baja a {{ rt.fullName }}?</h2>
+        <div id="remove-desc" class="text-sm text-muted-foreground space-y-2">
+          <p>Es definitivo. Al instante:</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>pierde el acceso, se cierran sus sesiones y libera su plaza;</li>
+            <li>se borran su email, contraseña, notificaciones y preferencias, y sale de sus proyectos;</li>
+            <li>sus tareas abiertas quedan sin asignar.</li>
+          </ul>
+          <p>
+            Su <strong class="text-foreground">registro de jornada se conserva</strong>: la ley obliga a la empresa a guardarlo
+            4 años (art. 34.9 del Estatuto de los Trabajadores). Mientras tanto solo se guarda su nombre junto a sus horas,
+            y podrás consultarlo y exportarlo en Reportes. Pasado ese plazo se anonimiza solo.
+          </p>
+        </div>
+        <label class="flex items-start gap-2 text-sm rounded-lg bg-muted/50 p-3">
+          <input
+            type="checkbox"
+            class="mt-0.5"
+            [checked]="removeAnonymizeNow()"
+            (change)="removeAnonymizeNow.set($any($event.target).checked)"
+          />
+          <span>
+            Anonimizar ya también su nombre. Hazlo solo si ya has guardado su registro de jornada o no estás obligado a
+            conservarlo: sus horas quedarán como «Persona dada de baja».
+          </span>
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" (click)="removeTarget.set(null)" class="h-10 px-4 rounded-xl border border-border text-sm hover:bg-muted">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="confirmRemove()"
+            [disabled]="removeBusy()"
+            class="h-10 px-4 rounded-xl bg-coral text-white text-sm font-semibold disabled:opacity-50"
+          >
+            {{ removeBusy() ? 'Dando de baja…' : 'Dar de baja' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
 <app-confirm-dialog
   [open]="confirm() !== null"
   [title]="confirm()?.title ?? ''"
@@ -384,3 +493,65 @@
   (confirmed)="runConfirm()"
   (cancelled)="confirm.set(null)"
 />
+
+@if (workWeekFor(); as m) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" (click)="workWeekFor.set(null)">
+    <div
+      class="w-full max-w-3xl bg-card border border-border rounded-2xl shadow-xl p-6 space-y-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="work-week-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div>
+        <h2 id="work-week-title" class="text-xl font-display font-semibold">Jornada de {{ m.fullName }}</h2>
+        <p class="text-sm text-muted-foreground">
+          Horas previstas cada día: se usan en su meta diaria, en el objetivo semanal y en los informes.
+        </p>
+      </div>
+
+      <div class="space-y-2" role="radiogroup" aria-label="Tipo de jornada">
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="radio" name="ww-kind" [checked]="!workWeekCustom()" (change)="setWorkWeekCustom(false)" />
+          La de la organización ({{ orgWeeklyLabel() }} h a la semana)
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="radio" name="ww-kind" [checked]="workWeekCustom()" (change)="setWorkWeekCustom(true)" />
+          Jornada propia (media jornada, turnos…)
+        </label>
+      </div>
+
+      @if (workWeekDays().length === 7) {
+        <app-work-week-editor
+          [days]="workWeekDays()"
+          (daysChange)="workWeekDays.set($event)"
+          [disabled]="!workWeekCustom() || workWeekBusy()"
+        />
+      } @else if (workWeekBusy()) {
+        <p class="text-sm text-muted-foreground">Cargando…</p>
+      }
+
+      @if (workWeekError(); as err) {
+        <p class="text-sm text-coral" role="alert">{{ err }}</p>
+      }
+
+      <div class="flex justify-end gap-2">
+        <button
+          type="button"
+          (click)="workWeekFor.set(null)"
+          class="h-10 px-4 rounded-lg border border-border hover:bg-muted text-sm font-medium"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="saveWorkWeek()"
+          [disabled]="workWeekBusy() || workWeekDays().length !== 7"
+          class="h-10 px-4 rounded-lg bg-gradient-to-r from-coral to-yellow text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+        >
+          {{ workWeekBusy() ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

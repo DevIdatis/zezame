@@ -7,15 +7,14 @@ import { InvitationService } from '../../core/services/invitation.service';
 import { InvitationPreview } from '../../core/models';
 import { apiErrorMessage } from '../../core/api-error';
 import { ROLE_INFO } from '../../dashboard/pages/team/team-labels';
+import { PasswordInput, PasswordMatch, passwordsMatch, strongPassword } from '../../shared/password-input/password-input';
 
 type ViewState = 'loading' | 'missing' | 'invalid' | 'ready';
 
-// Misma política que el backend (PasswordRules): 8+ caracteres, mayúscula, minúscula y número.
-const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 @Component({
   selector: 'app-accept-invitation',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, PasswordInput, PasswordMatch],
   templateUrl: './accept-invitation.html',
 })
 export class AcceptInvitation implements OnInit {
@@ -48,10 +47,14 @@ export class AcceptInvitation implements OnInit {
     }
   });
 
-  readonly form = this.fb.nonNullable.group({
-    fullName: ['', [Validators.required, Validators.maxLength(120)]],
-    password: ['', [Validators.required, Validators.pattern(PASSWORD_PATTERN)]],
-  });
+  readonly form = this.fb.nonNullable.group(
+    {
+      fullName: ['', [Validators.required, Validators.maxLength(120)]],
+      password: ['', [Validators.required, strongPassword]],
+      confirmPassword: ['', Validators.required],
+    },
+    { validators: passwordsMatch('password', 'confirmPassword') },
+  );
 
   ngOnInit(): void {
     if (!this.token) {

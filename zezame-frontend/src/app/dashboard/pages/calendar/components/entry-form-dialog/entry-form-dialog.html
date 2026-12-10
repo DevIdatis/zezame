@@ -13,8 +13,9 @@
         type="button"
         class="absolute top-4 right-4 z-10 text-muted-foreground hover:text-foreground transition-colors"
         (click)="close()"
+        aria-label="Cerrar"
       >
-        <lucide-icon [img]="X" class="w-5 h-5"></lucide-icon>
+        <lucide-icon [img]="icons.X" class="w-5 h-5"></lucide-icon>
       </button>
 
       <div class="p-7">
@@ -22,63 +23,67 @@
           <div
             class="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan to-lime flex items-center justify-center shadow-lg shadow-cyan/30"
           >
-            <lucide-icon [img]="Clock" class="w-5 h-5 text-white"></lucide-icon>
+            <lucide-icon [img]="icons.Clock" class="w-5 h-5 text-white"></lucide-icon>
           </div>
           <div>
-            <h2 class="text-xl font-display font-semibold">Añadir entrada</h2>
-            <p class="text-sm text-muted-foreground">Registra tiempo de trabajo manualmente</p>
+            <h2 class="text-xl font-display font-semibold">
+              {{ editing() ? (isBreak() ? 'Corregir pausa' : 'Corregir entrada') : 'Añadir entrada' }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+              {{ editing() ? 'El cambio y su motivo quedan en el historial' : 'Registra tiempo de trabajo manualmente' }}
+            </p>
           </div>
         </div>
 
+        @if (sent(); as message) {
+          <div role="status" class="rounded-xl border border-cyan/40 bg-cyan/10 p-4 text-sm">{{ message }}</div>
+          <div class="flex justify-end mt-6 pt-4 border-t border-border/50">
+            <button
+              type="button"
+              (click)="close()"
+              class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-cyan to-lime hover:opacity-90 text-white shadow-lg shadow-cyan/30 transition-all"
+            >
+              Entendido
+            </button>
+          </div>
+        } @else {
+        @if (needsApproval()) {
+          <p class="mb-4 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+            Tu organización revisa las correcciones: el cambio quedará pendiente hasta que lo apruebe un responsable.
+          </p>
+        }
+
         <div class="space-y-4">
           <div class="space-y-1.5">
-            <label class="text-sm font-medium">Fecha</label>
-            <input
-              type="date"
-              [value]="dateStr()"
-              (input)="dateStr.set($any($event.target).value)"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
-            />
+            <label for="entry-date" class="text-sm font-medium">Fecha</label>
+            <app-date-picker inputId="entry-date" [(value)]="dateStr" />
           </div>
 
           <div class="grid grid-cols-2 gap-4">
             <div class="space-y-1.5">
-              <label class="text-sm font-medium">Inicio</label>
-              <input
-                type="time"
-                [value]="start()"
-                (input)="start.set($any($event.target).value)"
-                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
-              />
+              <label for="entry-start" class="text-sm font-medium">Inicio</label>
+              <app-time-input inputId="entry-start" [(value)]="start" />
             </div>
             <div class="space-y-1.5">
-              <label class="text-sm font-medium">Fin</label>
-              <input
-                type="time"
-                [value]="end()"
-                (input)="end.set($any($event.target).value)"
-                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
-              />
+              <label for="entry-end" class="text-sm font-medium">Fin</label>
+              <app-time-input inputId="entry-end" [(value)]="end" />
             </div>
           </div>
 
+          @if (endsNextDay()) {
+            <p class="text-xs text-muted-foreground -mt-2">La hora de fin es del día siguiente.</p>
+          }
+
+          @if (!isBreak()) {
           <div class="space-y-1.5">
-            <label class="text-sm font-medium">Proyecto</label>
-            <select
-              [value]="projectId()"
-              (change)="projectId.set($any($event.target).value)"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
-            >
-              <option value="">Sin proyecto</option>
-              @for (p of projects(); track p.id) {
-                <option [value]="p.id">{{ p.name }}</option>
-              }
-            </select>
+            <label for="entry-project" class="text-sm font-medium">Proyecto</label>
+            <app-select inputId="entry-project" [options]="projectOptions()" [(value)]="projectId" />
           </div>
+          }
 
           <div class="space-y-1.5">
-            <label class="text-sm font-medium">Descripción</label>
-            <input
+            <label for="entry-desc" class="text-sm font-medium">Descripción</label>
+            <input id="entry-desc"
               type="text"
               placeholder="¿En qué trabajaste? (opcional)"
               [value]="description()"
@@ -87,12 +92,77 @@
             />
           </div>
 
+          @if (!editing() && needsApproval()) {
+            <div class="space-y-1.5">
+              <label class="text-sm font-medium" for="entry-reason">Motivo (lo verá quien apruebe)</label>
+              <input
+                id="entry-reason"
+                type="text"
+                maxlength="500"
+                placeholder="p. ej. Olvidé fichar la reunión"
+                [value]="reason()"
+                (input)="reason.set($any($event.target).value)"
+                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
+              />
+            </div>
+          }
+
+          @if (editing()) {
+            <div class="space-y-1.5">
+              <label class="text-sm font-medium" for="entry-reason">Motivo del cambio *</label>
+              <input
+                id="entry-reason"
+                type="text"
+                maxlength="500"
+                placeholder="p. ej. Olvidé parar el temporizador"
+                [value]="reason()"
+                (input)="reason.set($any($event.target).value)"
+                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
+              />
+            </div>
+
+            <button type="button" (click)="toggleHistory()" class="flex items-center gap-1 text-sm text-cyan hover:underline">
+              <lucide-icon [img]="icons.History" class="w-4 h-4"></lucide-icon>
+              {{ history() ? 'Ocultar historial' : 'Ver historial' }}
+            </button>
+            @if (history(); as h) {
+              @if (h.length === 0) {
+                <p class="text-xs text-muted-foreground">Registro del temporizador sin cambios.</p>
+              }
+              <ul class="space-y-2 text-xs">
+                @for (item of h; track item.id) {
+                  <li class="rounded-lg bg-muted/50 px-3 py-2">
+                    <span class="font-semibold">{{ actionLabels[item.action] ?? item.action }}</span>
+                    · {{ item.actorName }} · {{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                    @if (item.reason) {
+                      <div class="text-muted-foreground">Motivo: {{ item.reason }}</div>
+                    }
+                    @if (item.approvedByName) {
+                      <div class="text-muted-foreground">Aprobado por {{ item.approvedByName }}</div>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          }
+
           @if (error()) {
             <p class="text-sm text-red-500">{{ error() }}</p>
           }
         </div>
 
-        <div class="flex justify-end gap-2 mt-6 pt-4 border-t border-border/50">
+        <div class="flex flex-wrap justify-end gap-2 mt-6 pt-4 border-t border-border/50">
+          @if (editing()) {
+            <button
+              type="button"
+              (click)="remove()"
+              [disabled]="saving()"
+              class="mr-auto flex items-center gap-1 px-4 py-2 rounded-lg font-semibold text-red-500 border-2 border-red-500/40 hover:bg-red-500/10 transition-all disabled:opacity-50"
+            >
+              <lucide-icon [img]="icons.Trash2" class="w-4 h-4"></lucide-icon>
+              {{ confirmDelete() ? 'Confirmar borrado' : 'Borrar' }}
+            </button>
+          }
           <button
             type="button"
             (click)="close()"
@@ -106,9 +176,10 @@
             [disabled]="saving()"
             class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-cyan to-lime hover:opacity-90 text-white shadow-lg shadow-cyan/30 transition-all disabled:opacity-50"
           >
-            {{ saving() ? 'Guardando...' : 'Añadir entrada' }}
+            {{ saving() ? 'Guardando...' : needsApproval() ? 'Enviar para aprobación' : editing() ? 'Guardar cambios' : 'Añadir entrada' }}
           </button>
         </div>
+        }
       </div>
     </div>
   </div>

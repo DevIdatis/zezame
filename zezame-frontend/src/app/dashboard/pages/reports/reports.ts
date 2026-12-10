@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideAngularModule,
@@ -10,7 +11,6 @@ import {
   ArrowUp,
   ArrowDown,
   Minus,
-  Filter,
   ChevronDown,
   BarChart3,
   PieChart,
@@ -28,6 +28,8 @@ import {
   TeamMember,
   WeeklyPoint,
 } from '../../../core/models';
+import { formatHoursHm } from '../../../core/time-format';
+import { UserAvatar } from '../../../shared/user-avatar/user-avatar';
 
 interface StatCard {
   label: string;
@@ -56,7 +58,7 @@ const PALETTE = [
 
 @Component({
   selector: 'app-reports',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, RouterLink, UserAvatar],
   templateUrl: './reports.html',
   styleUrl: './reports.scss',
 })
@@ -73,7 +75,6 @@ export class Reports implements OnInit {
     ArrowUp,
     ArrowDown,
     Minus,
-    Filter,
     ChevronDown,
     BarChart3,
     PieChart,
@@ -105,8 +106,8 @@ export class Reports implements OnInit {
     const trend = (c: number): 'up' | 'down' => (c >= 0 ? 'up' : 'down');
     return [
       {
-        label: 'Horas Totales',
-        value: `${s?.totalHours ?? 0}h`,
+        label: 'Horas trabajadas',
+        value: formatHoursHm(s?.totalHours),
         change: s?.totalChange ?? 0,
         icon: Clock,
         color: 'coral',
@@ -114,8 +115,8 @@ export class Reports implements OnInit {
         trend: trend(s?.totalChange ?? 0),
       },
       {
-        label: 'Promedio Diario',
-        value: `${s?.avgDailyHours ?? 0}h`,
+        label: 'Promedio por día trabajado',
+        value: formatHoursHm(s?.avgDailyHours),
         change: s?.avgChange ?? 0,
         icon: BarChart3,
         color: 'cyan',
@@ -123,22 +124,22 @@ export class Reports implements OnInit {
         trend: trend(s?.avgChange ?? 0),
       },
       {
-        label: 'Productividad',
-        value: `${s?.productivity ?? 0}%`,
-        change: s?.productivityChange ?? 0,
-        icon: Zap,
+        label: 'Días trabajados',
+        value: `${s?.daysWorked ?? 0}`,
+        change: s?.daysChange ?? 0,
+        icon: Calendar,
         color: 'yellow',
-        emoji: '⚡',
-        trend: trend(s?.productivityChange ?? 0),
+        emoji: '📅',
+        trend: trend(s?.daysChange ?? 0),
       },
       {
-        label: 'Tiempo Focus',
-        value: `${s?.focusHours ?? 0}h`,
-        change: s?.focusChange ?? 0,
+        label: 'Pausas (no cuentan como trabajo)',
+        value: formatHoursHm(s?.breakHours),
+        change: s?.breakChange ?? 0,
         icon: Target,
         color: 'lime',
-        emoji: '🎯',
-        trend: trend(s?.focusChange ?? 0),
+        emoji: '☕',
+        trend: trend(s?.breakChange ?? 0),
       },
     ];
   });
@@ -157,18 +158,19 @@ export class Reports implements OnInit {
     });
   });
 
-  pieTotalHours = computed(
-    () => Math.round(this.byProject().reduce((sum, p) => sum + p.hours, 0) * 10) / 10,
-  );
+  pieTotalHours = computed(() => formatHoursHm(this.byProject().reduce((sum, p) => sum + p.hours, 0)));
+
+  /** Horas decimales de la API → «H:MM» para mostrar. */
+  hm(hours: number): string {
+    return formatHoursHm(hours);
+  }
 
   dotClass(i: number): string {
     return PALETTE[i % PALETTE.length].dot;
   }
 
   // ===== Weekly =====
-  weeklyTotal = computed(
-    () => Math.round(this.weekly().reduce((s, w) => s + w.hours, 0) * 10) / 10,
-  );
+  weeklyTotal = computed(() => formatHoursHm(this.weekly().reduce((s, w) => s + w.hours, 0)));
 
   // ===== Daily activity =====
   dailyMax = computed(() => Math.max(1, ...this.daily().map((d) => d.hours)));
@@ -177,26 +179,25 @@ export class Reports implements OnInit {
     return Math.round((hours / this.dailyMax()) * 100);
   }
 
-  avatarUrl(seed: string): string {
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=ffdfbf`;
-  }
 
+  // CSV con «;» y duraciones H:MM: es lo que Excel en español abre en columnas y suma como tiempo.
   exportCsv(): void {
     const s = this.summary();
+    const cell = (v: string) => `"${v.replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`;
     const rows: string[] = [];
-    rows.push(`Reporte Zezame,${this.monthLabel()}`);
+    rows.push(`Reporte Zezame;${cell(this.monthLabel())}`);
     rows.push('');
-    rows.push('Métrica,Valor');
-    rows.push(`Horas totales,${s?.totalHours ?? 0}h`);
-    rows.push(`Promedio diario,${s?.avgDailyHours ?? 0}h`);
-    rows.push(`Productividad,${s?.productivity ?? 0}%`);
-    rows.push(`Tiempo focus,${s?.focusHours ?? 0}h`);
+    rows.push('Métrica;Valor');
+    rows.push(`Horas trabajadas;${formatHoursHm(s?.totalHours)}`);
+    rows.push(`Promedio por día trabajado;${formatHoursHm(s?.avgDailyHours)}`);
+    rows.push(`Días trabajados;${s?.daysWorked ?? 0}`);
+    rows.push(`Pausas;${formatHoursHm(s?.breakHours)}`);
     rows.push('');
-    rows.push('Semana,Horas,Objetivo');
-    this.weekly().forEach((w) => rows.push(`${w.week},${w.hours},${w.target}`));
+    rows.push('Semana;Horas;Objetivo');
+    this.weekly().forEach((w) => rows.push(`${w.week};${formatHoursHm(w.hours)};${formatHoursHm(w.target)}`));
     rows.push('');
-    rows.push('Proyecto,Horas,Porcentaje');
-    this.byProject().forEach((p) => rows.push(`"${p.name}",${p.hours},${p.percentage}%`));
+    rows.push('Proyecto;Horas;Porcentaje');
+    this.byProject().forEach((p) => rows.push(`${cell(p.name)};${formatHoursHm(p.hours)};${p.percentage}%`));
 
     const csv = '﻿' + rows.join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

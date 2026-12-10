@@ -17,6 +17,26 @@ namespace Zezame.Api.Controllers {
             _auth = auth;
         }
 
+        // GET /api/users/me/export — mis datos personales (portabilidad, art. 20 RGPD)
+        [HttpGet("me/export")]
+        public async Task<IActionResult> ExportMe([FromServices] Services.AccountService account) {
+            var data = await account.ExportAsync(UserGuid());
+            var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(data,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true });
+            Response.Headers.CacheControl = "no-store";
+            return File(json, "application/json", $"zezame-mis-datos-{DateTime.UtcNow:yyyy-MM-dd}.json");
+        }
+
+        // DELETE /api/users/me { password } — darme de baja (supresión, art. 17 RGPD)
+        [HttpDelete("me")]
+        public async Task<ActionResult<AccountRemovalDto>> DeleteMe(DeleteMyAccountDto dto,
+            [FromServices] Services.AccountService account, [FromServices] IConfiguration cfg) {
+            var result = await account.RemoveSelfAsync(UserGuid(), dto);
+            // Borra también la cookie de la sesión, como en el logout.
+            Zezame.Api.Security.RefreshTokenCookie.Clear(Response, cfg);
+            return Ok(result);
+        }
+
         [HttpGet("me")]
         public async Task<ActionResult<ProfileDto>> GetMe() {
             var user = await _users.GetByIdAsync(UserGuid())
@@ -43,7 +63,13 @@ namespace Zezame.Api.Controllers {
             }
 
             if (!string.IsNullOrWhiteSpace(dto.FullName)) user.FullName = dto.FullName;
-            if (dto.Timezone != null) user.Timezone = dto.Timezone;
+            if (dto.Timezone != null) {
+                // Vacía = automática (la del navegador). Si no, debe ser una zona IANA válida.
+                var tz = dto.Timezone.Trim();
+                if (tz.Length > 0 && Services.TimeZones.TryResolve(tz) is null)
+                    throw new InvalidOperationException("Zona horaria no válida.");
+                user.Timezone = tz.Length == 0 ? null : tz;
+            }
             if (dto.Language != null) user.Language = dto.Language;
 
             await _users.UpdateAsync(user);
@@ -52,8 +78,23 @@ namespace Zezame.Api.Controllers {
             return Ok(ToDto(user));
         }
 
+        // GET/PUT /api/users/me/notification-preferences — qué avisos llegan también por email (BL-35)
+        [HttpGet("me/notification-preferences")]
+        public async Task<ActionResult<Services.NotificationPreferencesDto>> GetNotificationPreferences() {
+            var user = await _users.GetByIdAsync(UserGuid()) ?? throw new NotFoundException("Usuario no encontrado");
+            return Ok(Services.NotificationPreferences.Of(user));
+        }
+
+        [HttpPut("me/notification-preferences")]
+        public async Task<ActionResult<Services.NotificationPreferencesDto>> UpdateNotificationPreferences(Services.NotificationPreferencesDto dto) {
+            var user = await _users.GetByIdAsync(UserGuid()) ?? throw new NotFoundException("Usuario no encontrado");
+            Services.NotificationPreferences.Apply(user, dto);
+            await _users.UpdateAsync(user);
+            return Ok(Services.NotificationPreferences.Of(user));
+        }
+
         private static ProfileDto ToDto(Domain.Entities.User u) =>
-            new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.Timezone, u.Language);
+            new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.Timezone, u.Language, u.AvatarKey);
 
         private Guid UserGuid() {
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);

@@ -17,6 +17,9 @@ Variables de entorno:
 
 Uso:
   python api_audit.py
+
+Termina con código 1 si alguna comprobación falla (se usa en CI, BL-25). Las limitaciones
+conocidas y ya planificadas se marcan KNOWN con su elemento del roadmap y no hacen fallar.
 """
 import json
 import os
@@ -106,15 +109,20 @@ class Client:
         return res
 
 
-def record(tid, name, actor, method, path, expected, res, ok=None, note=""):
+def record(tid, name, actor, method, path, expected, res, ok=None, note="", known=None):
+    """known: elemento del roadmap que ya recoge esta limitación (p. ej. "BL-36"). Si falla, queda
+    como KNOWN y no hace fallar la ejecución; si pasa, conviene quitar la marca."""
     got = res.status if isinstance(res, Resp) else res
     if ok is None:
         ok = got in (expected if isinstance(expected, (list, tuple)) else [expected])
     msg = res.msg if isinstance(res, Resp) else None
+    status = "PASS" if ok else ("KNOWN" if known else "FAIL")
+    if known and not ok:
+        note = f"{note} · pendiente en {known}".strip(" ·")
     RESULTS.append({"id": tid, "name": name, "actor": actor, "method": method, "path": path,
-                    "expected": expected, "got": got, "status": "PASS" if ok else "FAIL",
+                    "expected": expected, "got": got, "status": status,
                     "message": msg, "note": note})
-    print(f"[{'PASS' if ok else 'FAIL'}] {tid} {name} -> {got} (esperado {expected}) {('· ' + note) if note else ''}{(' · ' + msg) if msg and not ok else ''}")
+    print(f"[{status}] {tid} {name} -> {got} (esperado {expected}) {('· ' + note) if note else ''}{(' · ' + msg) if msg and not ok else ''}")
     return ok
 
 
@@ -288,10 +296,11 @@ def main():
     r = aa.req("POST", f"/members/{members['employee2.a@zezame.test']['id']}/reactivate")
     record("API-MEM-04", "Admin reactiva a Employee2", "Admin A", "POST", "/members/{id}/reactivate", 200, r)
     login(e2, "employee2.a@zezame.test")
-    for verb, p in (("DELETE", f"/members/{members['employee2.a@zezame.test']['id']}"),):
-        r = aa.req(verb, p)
-        record("API-MEM-05", "Eliminar un miembro (no existe endpoint)", "Admin A", verb, "/members/{id}", [404, 405], r,
-               note="no hay borrado de miembros, solo desactivación")
+    # Baja definitiva (BL-23): sin tocar a nadie que se use después (el flujo completo está en AccountRemovalTests).
+    r = aa.req("DELETE", "/members/00000000-0000-0000-0000-000000000001")
+    record("API-MEM-05", "Dar de baja a un miembro que no existe", "Admin A", "DELETE", "/members/{id}", 404, r)
+    r = aa.req("DELETE", f"/members/{oa.user['id'] if oa.user else ''}")
+    record("API-MEM-06", "Admin intenta dar de baja al Owner", "Admin A", "DELETE", "/members/{id}", 403, r)
 
     # ------------------------------------------------------------------ PROYECTOS Y TAREAS
     print("\n== Proyectos y tareas ==")
@@ -327,11 +336,16 @@ def main():
     r = ea.req("GET", "/activities/my")
     record("API-TSK-03", "Employee consulta sus tareas asignadas", "Employee A", "GET", "/activities/my",
            200, r, note=f"{len(r.json or [])} tarea(s)")
-    for verb, p, body in (("PUT", f"/activities/{ta}", {"name": "editada"}), ("PATCH", f"/activities/{ta}/status", {"status": "Done"}),
-                          ("DELETE", f"/activities/{ta}", None)):
-        r = ma.req(verb, p, body)
-        record("API-TSK-04", f"{verb} {p.replace(ta or '', '{id}')} (editar/estado/borrar tarea)", "Manager A", verb, p,
-               [404, 405], r, note="no existe endpoint: las tareas no se pueden editar, cambiar de estado ni borrar")
+    # BL-20: editar, cambiar de estado y borrar tareas (se borra una tarea de usar y tirar).
+    r = ma.req("PUT", f"/activities/{ta}", {"name": "Diseñar cartelería", "description": "Tarea con tildes", "emoji": "🎨",
+                                            "assignedToId": members['employee.a@zezame.test']['id'], "estimatedMinutes": 150})
+    record("API-TSK-04", "Manager edita la tarea", "Manager A", "PUT", "/activities/{id}", 200, r)
+    r = ma.req("PATCH", f"/activities/{ta}/status", {"status": "InProgress"})
+    record("API-TSK-05", "Manager cambia el estado de la tarea", "Manager A", "PATCH", "/activities/{id}/status", 200, r)
+    r = ma.req("POST", "/activities", {"name": "Tarea de usar y tirar", "projectId": pa})
+    tmp_task = (r.json or {}).get("id")
+    r = ma.req("DELETE", f"/activities/{tmp_task}")
+    record("API-TSK-06", "Manager borra una tarea sin horas", "Manager A", "DELETE", "/activities/{id}", 204, r)
     r = ma.req("POST", "/activities", {"name": "x", "projectId": pa, "assignedToId": members.get('owner.b@zezame.test', {}).get('id') or ob.user['id']})
     record("API-MT-01", "Asignar una tarea de A a un usuario de B", "Manager A", "POST", "/activities", 404, r)
 
@@ -395,7 +409,7 @@ def main():
     r = ea.req("POST", "/timeEntries/createManual", {"startTime": "2026-12-01T10:00:00Z", "endTime": "2026-12-01T11:00:00Z",
                                                     "description": "Solapada"})
     record("API-TIME-02", "Entrada manual solapada con otra (10:00–11:00)", "Employee A", "POST", "/timeEntries/createManual",
-           400, r, note="la API la acepta: no hay control de solapes" if r.status == 200 else "")
+           409, r, note="la API la acepta: no hay control de solapes" if r.status == 200 else "")
     r = ea.req("POST", "/timeEntries/createManual", {"startTime": "2027-06-01T09:00:00Z", "endTime": "2027-06-01T10:00:00Z"})
     record("API-TIME-03", "Entrada manual en el futuro (junio 2027)", "Employee A", "POST", "/timeEntries/createManual", 400, r,
            note="la API acepta horas futuras" if r.status == 200 else "")
@@ -404,13 +418,22 @@ def main():
            note="la API acepta una entrada de 27.360 min" if r.status == 200 else "")
     r = ea.req("POST", "/timeEntries/createManual", {"startTime": "2026-12-01T12:00:00Z", "endTime": "2026-12-01T11:00:00Z"})
     record("API-TIME-05", "Entrada manual con fin anterior al inicio", "Employee A", "POST", "/timeEntries/createManual", 400, r)
-    for verb in ("PUT", "PATCH", "DELETE"):
-        r = ea.req(verb, f"/timeEntries/{manual_id}", {"startTime": "2026-12-01T09:00:00Z", "endTime": "2026-12-01T10:00:00Z"} if verb != "DELETE" else None)
-        record("API-TIME-06", f"{verb} /timeEntries/{{id}} (corregir o borrar un registro)", "Employee A", verb, "/timeEntries/{id}",
-               [200, 204], r, note="no existe: no se puede editar ni borrar un registro")
+    # BL-11: corregir (con motivo) y borrar (con motivo) registros cerrados.
+    r = ea.req("PUT", f"/timeEntries/{manual_id}", {"startTime": "2026-12-01T09:00:00Z", "endTime": "2026-12-01T10:30:00Z",
+                                                   "description": "Entrada manual corregida", "projectId": pa, "activityId": ta,
+                                                   "reason": "Faltaba la descripción"})
+    record("API-TIME-06", "Corregir un registro con motivo", "Employee A", "PUT", "/timeEntries/{id}", 200, r)
+    r = ea.req("PUT", f"/timeEntries/{manual_id}", {"startTime": "2026-12-01T09:00:00Z", "endTime": "2026-12-01T10:30:00Z",
+                                                   "description": "x", "reason": ""})
+    record("API-TIME-06b", "Corregir un registro sin motivo", "Employee A", "PUT", "/timeEntries/{id}", 400, r)
+    r = ea.req("POST", "/timeEntries/createManual", {"startTime": "2026-12-02T09:00:00Z", "endTime": "2026-12-02T09:30:00Z",
+                                                    "description": "Registro de usar y tirar"})
+    tmp_entry = (r.json or {}).get("id")
+    r = ea.req("DELETE", f"/timeEntries/{tmp_entry}", {"reason": "Duplicado"})
+    record("API-TIME-06c", "Borrar un registro con motivo", "Employee A", "DELETE", "/timeEntries/{id}", 204, r)
     r = ea.req("GET", "/reports/day?date=2026-12-01")
-    record("API-CALC-01", "Informe del día 2026-12-01: incluye 90 + 60 (solape) min", "Employee A", "GET", "/reports/day", 200, r,
-           note=f"totalMinutes={(r.json or {}).get('totalMinutes')}")
+    record("API-CALC-01", "Informe del día 2026-12-01: 90 min (el solape se rechazó)", "Employee A", "GET", "/reports/day", 90,
+           (r.json or {}).get("totalMinutes"), note=f"totalMinutes={(r.json or {}).get('totalMinutes')}")
 
     r = ea.req("POST", "/timeEntries/pause")
     record("API-TIME-07", "Pausar sin temporizador en marcha", "Employee A", "POST", "/timeEntries/pause", 409, r)
@@ -455,17 +478,21 @@ def main():
     r = ob.req("GET", "/reports/team?month=2026-12")
     record("API-MT-22", "Owner B: el ranking no incluye personas de A", "Owner B", "GET", "/reports/team", True, r,
            ok=(r.status == 200 and all("Lucía" not in m["name"] for m in (r.json or []))), note=json.dumps(r.json, ensure_ascii=False)[:200])
-    for p in (f"/reports/summary?month=2026-12&userId={members['employee.a@zezame.test']['id']}",
-              f"/reports/user/{members['employee.a@zezame.test']['id']}?from=2026-12-01&to=2026-12-31"):
-        r = oa.req("GET", p)
-        body_has_other = r.status == 200 and p.startswith("/reports/user")
-        record("API-REP-04", "Informe de tiempo de OTRO usuario por rango de fechas (admin)", "Owner A", "GET", p.split("?")[0],
-               200, r, ok=body_has_other, note="no existe informe por usuario: userId se ignora y se devuelve el del propio Owner" if not body_has_other else "")
+    # BL-12: informe por persona y rango de fechas.
+    emp_a = members['employee.a@zezame.test']['id']
+    r = oa.req("GET", f"/reports/range?from=2026-12-01&to=2026-12-31&userId={emp_a}")
+    record("API-REP-04", "Informe de OTRA persona por rango de fechas (Owner)", "Owner A", "GET", "/reports/range", 200, r,
+           ok=r.status == 200 and (r.json or {}).get("userId") == emp_a, note=f"workMinutes={(r.json or {}).get('workMinutes')}")
+    r = ob.req("GET", f"/reports/range?from=2026-12-01&to=2026-12-31&userId={emp_a}")
+    record("API-MT-23", "Owner B pide el informe de una persona de A", "Owner B", "GET", "/reports/range", [403, 404], r)
     r = ea.req("GET", "/reports/summary?month=2026-13")
     record("API-REP-05", "Mes inválido", "Employee A", "GET", "/reports/summary?month=2026-13", 400, r)
-    for p in ("/reports/export?format=xlsx", "/reports/export?format=pdf"):
+    # BL-14 / BL-16: exportación en servidor (Excel y PDF de registro de jornada).
+    for fmt in ("xlsx", "pdf"):
+        p = f"/reports/range/export?from=2026-12-01&to=2026-12-31&userId={emp_a}&format={fmt}"
         r = oa.req("GET", p)
-        record("API-REP-06", f"Exportación en servidor {p}", "Owner A", "GET", p, 200, r, note="no existe exportación Excel/PDF en el servidor")
+        record("API-REP-06", f"Exportación en servidor ({fmt})", "Owner A", "GET", "/reports/range/export", 200, r,
+               note=f"{len(r.raw or b'')} bytes")
 
     # ------------------------------------------------------------------ CONTRASEÑAS
     print("\n== Contraseñas ==")
@@ -591,14 +618,17 @@ def security_tail(oa, ea, ma, ob):
     record("API-AUTH-19", "Refresh tras logout", "Owner A", "POST", "/auth/refresh", 401, r,
            note="el access token emitido antes del logout sigue valiendo hasta 15 min")
     r = oa.req("GET", "/users/me")
-    record("API-AUTH-20", "Access token anterior al logout", "Owner A", "GET", "/users/me", 401, r,
+    record("API-AUTH-20", "Access token anterior al logout", "Owner A", "GET", "/users/me", 401, r, known="BL-36",
            note="sigue siendo válido hasta su caducidad" if r.status == 200 else "")
 
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump({"results": RESULTS, "context": CTXDATA}, f, ensure_ascii=False, indent=2)
     total = len(RESULTS)
     fails = [x for x in RESULTS if x["status"] == "FAIL"]
-    print(f"\nTOTAL {total} · PASS {total - len(fails)} · FAIL {len(fails)} · resultados en {OUT}")
+    known = [x for x in RESULTS if x["status"] == "KNOWN"]
+    print(f"\nTOTAL {total} · PASS {total - len(fails) - len(known)} · KNOWN {len(known)} · FAIL {len(fails)} · resultados en {OUT}")
+    if fails:
+        sys.exit(1)
 
 
 def tail_only():

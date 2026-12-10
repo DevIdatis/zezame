@@ -43,31 +43,58 @@
         <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
           <div class="p-6 pb-0">
             <h2 class="text-xl font-display font-semibold">Información Personal</h2>
-            <p class="text-sm text-muted-foreground">Actualiza tu foto y datos personales</p>
+            <p class="text-sm text-muted-foreground">Actualiza tus datos personales</p>
           </div>
           <div class="p-6 space-y-6">
             <!-- Avatar -->
-            <div class="flex items-center gap-6">
-              <div class="relative">
-                <img
-                  [src]="avatarUrl()"
-                  alt="avatar"
-                  class="w-24 h-24 rounded-2xl border-4 border-coral/30"
-                />
-                <button
-                  class="absolute -bottom-2 -right-2 w-8 h-8 bg-coral text-white rounded-xl flex items-center justify-center shadow-lg hover:bg-coral/90 transition-colors"
-                >
-                  <lucide-icon [img]="icons.Camera" class="w-4 h-4"></lucide-icon>
-                </button>
-              </div>
-              <div>
-                <h3 class="font-semibold text-foreground">{{ name() }}</h3>
-                <p class="text-sm text-muted-foreground">{{ email() }}</p>
-                <button
-                  class="mt-2 border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors"
-                >
-                  Cambiar foto
-                </button>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+              <app-user-avatar [name]="name()" [avatarKey]="avatarKey()" [size]="96" decorative
+                class="rounded-2xl border-4 border-coral/30" data-testid="profile-avatar" />
+              <div class="min-w-0 space-y-2">
+                <div>
+                  <h3 class="font-semibold text-foreground truncate">{{ name() }}</h3>
+                  <p class="text-sm text-muted-foreground truncate">{{ email() }}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <!-- El input queda accesible (foco con teclado) aunque se pinte como botón. -->
+                  <label
+                    class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-card text-sm font-medium cursor-pointer hover:bg-muted transition-colors focus-within:ring-2 focus-within:ring-coral/50"
+                    [class.opacity-60]="avatarBusy()"
+                  >
+                    <lucide-icon [img]="icons.Camera" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+                    {{ avatarKey() ? 'Cambiar foto' : 'Subir foto' }}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      class="sr-only"
+                      aria-describedby="avatar-help"
+                      [disabled]="avatarBusy()"
+                      (change)="onAvatarFile($event)"
+                      data-testid="avatar-input"
+                    />
+                  </label>
+                  @if (avatarKey()) {
+                    <button
+                      type="button"
+                      (click)="removeAvatar()"
+                      [disabled]="avatarBusy()"
+                      class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+                    >
+                      <lucide-icon [img]="icons.Trash2" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+                      Quitar foto
+                    </button>
+                  }
+                </div>
+                <p id="avatar-help" class="text-xs text-muted-foreground">
+                  JPG, PNG o WebP. Se recorta en cuadrado desde el centro y se guarda sin la ubicación ni otros datos de la foto.
+                </p>
+                @if (avatarBusy()) {
+                  <p class="text-xs text-muted-foreground" role="status">Guardando la foto…</p>
+                } @else if (avatarError()) {
+                  <p class="text-xs text-coral" role="alert">{{ avatarError() }}</p>
+                } @else {
+                  <p class="text-xs text-lime-700" role="status">{{ avatarStatus() }}</p>
+                }
               </div>
             </div>
 
@@ -76,8 +103,8 @@
             <!-- Form -->
             <div class="grid sm:grid-cols-2 gap-4">
               <div class="space-y-2">
-                <label class="text-sm font-medium">Nombre completo</label>
-                <input
+                <label for="profile-name" class="text-sm font-medium">Nombre completo</label>
+                <input id="profile-name"
                   type="text"
                   [value]="name()"
                   (input)="name.set($any($event.target).value)"
@@ -85,8 +112,8 @@
                 />
               </div>
               <div class="space-y-2">
-                <label class="text-sm font-medium">Email</label>
-                <input
+                <label for="profile-email" class="text-sm font-medium">Email</label>
+                <input id="profile-email"
                   type="email"
                   [value]="email()"
                   (input)="email.set($any($event.target).value)"
@@ -94,22 +121,9 @@
                 />
               </div>
               <div class="space-y-2">
-                <label class="text-sm font-medium">Zona horaria</label>
-                <input
-                  type="text"
-                  [value]="timezone()"
-                  (input)="timezone.set($any($event.target).value)"
-                  class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                />
-              </div>
-              <div class="space-y-2">
-                <label class="text-sm font-medium">Idioma</label>
-                <input
-                  type="text"
-                  [value]="language()"
-                  (input)="language.set($any($event.target).value)"
-                  class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                />
+                <label class="text-sm font-medium" for="profile-timezone">Zona horaria</label>
+                <app-select inputId="profile-timezone" [options]="timeZoneOptions()" [(value)]="timezone" />
+                <p class="text-xs text-muted-foreground">Los informes agrupan las horas por días de esta zona.</p>
               </div>
             </div>
 
@@ -127,48 +141,14 @@
             </div>
           </div>
         </div>
-      }
-
-      <!-- Notificaciones -->
-      @if (activeTab() === 'notifications') {
-        <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
-          <div class="p-6 pb-0">
-            <h2 class="text-xl font-display font-semibold">Preferencias de Notificaciones</h2>
-            <p class="text-sm text-muted-foreground">
-              Elige cómo quieres recibir las notificaciones
-            </p>
-          </div>
-          <div class="p-6 space-y-6">
-            @for (item of notificationItems; track item.id) {
-              <div
-                class="flex items-center justify-between p-4 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
-              >
-                <div class="flex items-center gap-4">
-                  <div class="w-10 h-10 rounded-xl bg-coral/10 flex items-center justify-center">
-                    <lucide-icon [img]="item.icon" class="w-5 h-5 text-coral"></lucide-icon>
-                  </div>
-                  <div>
-                    <p class="font-medium text-foreground">{{ item.label }}</p>
-                    <p class="text-sm text-muted-foreground">{{ item.description }}</p>
-                  </div>
-                </div>
-                <button
-                  (click)="toggleNotification(item.id)"
-                  class="relative w-11 h-6 rounded-full transition-colors"
-                  [class]="notifications()[item.id] ? 'bg-coral' : 'bg-muted-foreground/30'"
-                >
-                  <span
-                    class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
-                    [class.translate-x-5]="notifications()[item.id]"
-                  ></span>
-                </button>
-              </div>
-            }
-          </div>
-        </div>
+        <app-birthday-settings class="block mt-6" />
       }
 
       <!-- Apariencia -->
+      @if (activeTab() === 'notifications') {
+        <app-notification-settings />
+      }
+
       @if (activeTab() === 'appearance') {
         <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
           <div class="p-6 pb-0">
@@ -177,10 +157,12 @@
           </div>
           <div class="p-6 space-y-6">
             <div>
-              <label class="mb-4 block text-sm font-medium">Selecciona tu tema</label>
-              <div class="grid grid-cols-3 gap-4">
+              <p id="theme-label" class="mb-4 block text-sm font-medium">Selecciona tu tema</p>
+              <div class="grid grid-cols-3 gap-4" role="group" aria-labelledby="theme-label">
                 @for (t of themeOptions; track t.id) {
                   <button
+                    type="button"
+                    [attr.aria-pressed]="theme() === t.id"
                     (click)="setTheme(t.id)"
                     class="p-6 rounded-xl border-2 transition-all duration-200 flex flex-col items-center gap-3"
                     [class]="
@@ -208,20 +190,6 @@
               </div>
             </div>
 
-            <div class="border-t border-border/50"></div>
-
-            <div>
-              <label class="mb-4 block text-sm font-medium">Color de acento</label>
-              <div class="flex items-center gap-3">
-                @for (a of accents; track a.name) {
-                  <button
-                    (click)="setAccent(a.name)"
-                    class="w-10 h-10 rounded-xl hover:scale-110 transition-transform ring-2 ring-offset-2 ring-offset-background"
-                    [class]="a.class + ' ' + (accent() === a.name ? a.ring : 'ring-transparent')"
-                  ></button>
-                }
-              </div>
-            </div>
           </div>
         </div>
       }
@@ -253,162 +221,262 @@
                 </button>
               </div>
               @if (showPasswordForm()) {
-                <div class="mt-4 space-y-3 pt-4 border-t border-border/50">
-                  <input
-                    type="password"
-                    placeholder="Contraseña actual"
-                    [value]="currentPassword()"
-                    (input)="currentPassword.set($any($event.target).value)"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                  />
-                  <input
-                    type="password"
-                    placeholder="Nueva contraseña"
-                    [value]="newPassword()"
-                    (input)="newPassword.set($any($event.target).value)"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
-                  />
+                <form
+                  class="mt-4 space-y-4 pt-4 border-t border-border/50"
+                  [formGroup]="passwordForm"
+                  (ngSubmit)="submitPassword()"
+                >
+                  <div class="space-y-2">
+                    <label for="set-pass-current" class="text-sm font-medium">Contraseña actual</label>
+                    <app-password-input
+                      inputId="set-pass-current"
+                      formControlName="currentPassword"
+                      autocomplete="current-password"
+                      [showRules]="false"
+                    />
+                  </div>
+                  <div class="space-y-2">
+                    <label for="set-pass-new" class="text-sm font-medium">Contraseña nueva</label>
+                    <app-password-input inputId="set-pass-new" formControlName="newPassword" />
+                  </div>
+                  <div class="space-y-2">
+                    <label for="set-pass-confirm" class="text-sm font-medium">Repite la contraseña nueva</label>
+                    <app-password-input inputId="set-pass-confirm" formControlName="confirmPassword" [showRules]="false" />
+                    <app-password-match
+                      [password]="passwordForm.controls.newPassword.value"
+                      [confirm]="passwordForm.controls.confirmPassword.value"
+                    />
+                  </div>
                   <div class="flex justify-end">
                     <button
-                      (click)="submitPassword()"
-                      [disabled]="changingPassword()"
+                      type="submit"
+                      [disabled]="changingPassword() || passwordForm.invalid"
                       class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
                     >
                       {{ changingPassword() ? 'Cambiando...' : 'Actualizar contraseña' }}
                     </button>
                   </div>
-                </div>
+                </form>
               }
             </div>
 
-            <div class="p-4 rounded-xl bg-muted/50 flex items-center justify-between">
-              <div class="flex items-center gap-4">
-                <div class="w-10 h-10 rounded-xl bg-lime/10 flex items-center justify-center">
-                  <lucide-icon [img]="icons.Smartphone" class="w-5 h-5 text-lime"></lucide-icon>
-                </div>
-                <div>
-                  <p class="font-medium text-foreground">Autenticación de dos factores</p>
-                  <p class="text-sm text-muted-foreground">Añade una capa extra de seguridad</p>
-                </div>
-              </div>
-              <button
-                class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors"
-              >
-                Activar
-              </button>
-            </div>
+            <!-- BL-32: verificación en dos pasos -->
+            <app-two-factor-settings />
 
-            <div class="border-t border-border/50"></div>
-
-            <div class="space-y-4">
-              <h4 class="font-medium text-foreground">Zona de peligro</h4>
-              <div
-                class="p-4 rounded-xl border border-red-500/30 bg-red-500/5 flex items-center justify-between"
-              >
-                <div>
-                  <p class="font-medium text-red-500">Eliminar cuenta</p>
-                  <p class="text-sm text-muted-foreground">Esta acción no se puede deshacer</p>
+            <!-- BL-36: sesiones abiertas en otros dispositivos -->
+            <div class="p-4 rounded-xl bg-muted/50">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-4">
+                  <div class="w-10 h-10 shrink-0 rounded-xl bg-cyan/10 flex items-center justify-center">
+                    <lucide-icon [img]="icons.MonitorSmartphone" class="w-5 h-5 text-cyan" aria-hidden="true"></lucide-icon>
+                  </div>
+                  <div>
+                    <p class="font-medium text-foreground">Otros dispositivos</p>
+                    <p class="text-sm text-muted-foreground" id="sessions-help">
+                      Si iniciaste sesión en un ordenador que no es tuyo o perdiste el móvil, ciérrala desde aquí. Esta sesión sigue abierta.
+                    </p>
+                  </div>
                 </div>
                 <button
-                  class="flex items-center gap-2 bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                  type="button"
+                  (click)="logoutOthers()"
+                  [disabled]="closingSessions()"
+                  aria-describedby="sessions-help"
+                  class="shrink-0 border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors"
                 >
-                  <lucide-icon [img]="icons.Trash2" class="w-4 h-4"></lucide-icon>
-                  Eliminar
+                  {{ closingSessions() ? 'Cerrando…' : 'Cerrar las demás sesiones' }}
+                </button>
+              </div>
+              @if (sessionsError()) {
+                <p class="mt-3 text-sm text-coral" role="alert">{{ sessionsError() }}</p>
+              } @else {
+                <p class="mt-3 text-sm text-lime-700 empty:hidden" role="status">{{ sessionsStatus() }}</p>
+              }
+            </div>
+
+            <!-- Tus datos (RGPD): portabilidad y supresión -->
+            <div class="p-4 rounded-xl bg-muted/50">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                  <div class="w-10 h-10 rounded-xl bg-cyan/10 flex items-center justify-center">
+                    <lucide-icon [img]="icons.Download" class="w-5 h-5 text-cyan"></lucide-icon>
+                  </div>
+                  <div>
+                    <p class="font-medium text-foreground">Descargar mis datos</p>
+                    <p class="text-sm text-muted-foreground">Tu perfil, tus registros de jornada y tus tareas, en un archivo JSON.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  (click)="downloadMyData()"
+                  [disabled]="exporting()"
+                  class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50 shrink-0"
+                >
+                  {{ exporting() ? 'Preparando…' : 'Descargar' }}
                 </button>
               </div>
             </div>
+
+            <div class="p-4 rounded-xl border border-coral/30 bg-coral/5">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                  <div class="w-10 h-10 rounded-xl bg-coral/10 flex items-center justify-center">
+                    <lucide-icon [img]="icons.UserX" class="w-5 h-5 text-coral"></lucide-icon>
+                  </div>
+                  <div>
+                    <p class="font-medium text-foreground">Darme de baja</p>
+                    <p class="text-sm text-muted-foreground">Cierra tu cuenta y borra tus datos de contacto. Es definitivo.</p>
+                  </div>
+                </div>
+                @if (!isOwner()) {
+                  <button
+                    type="button"
+                    (click)="showLeave.set(!showLeave()); leaveError.set(null)"
+                    class="border border-coral/40 text-coral px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-coral/10 transition-colors shrink-0"
+                  >
+                    Darme de baja
+                  </button>
+                }
+              </div>
+              @if (isOwner()) {
+                <p class="mt-3 text-sm text-muted-foreground">
+                  Eres el propietario de la organización: antes de darte de baja, transfiere la propiedad a otra persona en
+                  <a routerLink="/dashboard/team" class="text-coral underline">Equipo</a>. Para cerrar la organización entera,
+                  escríbenos como indican las <a routerLink="/terminos" class="text-coral underline">condiciones</a>.
+                </p>
+              } @else if (showLeave()) {
+                <form class="mt-4 space-y-3 pt-4 border-t border-border/50" (submit)="$event.preventDefault(); leaveAccount()">
+                  <p class="text-sm text-muted-foreground">
+                    Perderás el acceso al momento y se borrarán tu email, tu contraseña, tus notificaciones y tus preferencias.
+                    Tu <strong class="text-foreground">registro de jornada</strong> no se borra: tu empresa debe conservarlo 4 años
+                    (art. 34.9 del Estatuto de los Trabajadores) y, pasado ese plazo, se anonimiza. Si lo quieres, descarga antes tus datos.
+                  </p>
+                  <div class="space-y-2">
+                    <label for="leave-password" class="text-sm font-medium">Confirma con tu contraseña</label>
+                    <input
+                      id="leave-password"
+                      type="password"
+                      autocomplete="current-password"
+                      [value]="leavePassword()"
+                      (input)="leavePassword.set($any($event.target).value)"
+                      class="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
+                    />
+                  </div>
+                  @if (leaveError()) {
+                    <p role="alert" class="text-sm text-coral">{{ leaveError() }}</p>
+                  }
+                  <div class="flex justify-end gap-2">
+                    <button type="button" (click)="showLeave.set(false)" class="h-9 px-3 rounded-lg border border-border text-sm hover:bg-muted">
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      [disabled]="leaving() || !leavePassword()"
+                      class="h-9 px-3 rounded-lg bg-coral text-white text-sm font-semibold disabled:opacity-50"
+                    >
+                      {{ leaving() ? 'Dando de baja…' : 'Darme de baja definitivamente' }}
+                    </button>
+                  </div>
+                </form>
+              }
+            </div>
+
           </div>
         </div>
       }
 
-      <!-- Facturación (solo UI) -->
-
-      @if (activeTab() === 'billing' && (isOwner() || isAdmin())) {
-        <div
-          class="bg-gradient-to-br from-coral/10 via-yellow/10 to-cyan/10 border border-coral/30 rounded-xl"
-        >
-          <div class="p-6">
-            <div class="flex items-center justify-between">
-              <div>
-                <div class="flex items-center gap-2 mb-2">
-                  <span class="text-2xl">⚡</span>
-                  <span class="font-display font-bold text-xl text-coral">Plan Pro</span>
-                </div>
-                <p class="text-muted-foreground">
-                  Tu plan actual incluye todas las funcionalidades premium
-                </p>
-              </div>
-              <div class="text-right">
-                <p class="text-3xl font-display font-bold text-foreground">€9.99</p>
-                <p class="text-sm text-muted-foreground">/mes</p>
-              </div>
-            </div>
+      <!-- Jornada (objetivos de horas) -->
+      @if (activeTab() === 'workweek') {
+        <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-6 space-y-4">
+          <div>
+            <h2 class="text-xl font-display font-semibold">Mi jornada</h2>
+            <p class="text-sm text-muted-foreground">
+              Horas previstas cada día. Se usan en la meta del día, en el objetivo semanal y en los informes
+              (horas extra o déficit).
+              @if (myWorkWeekCustom()) {
+                Tienes una jornada propia asignada por tu organización.
+              } @else {
+                Es la jornada general de tu organización.
+              }
+            </p>
           </div>
+          @if (myWorkWeek(); as mine) {
+            <app-work-week-editor [days]="mine" [disabled]="true" />
+          } @else {
+            <p class="text-sm text-muted-foreground">Cargando…</p>
+          }
         </div>
 
-        <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
-          <div class="p-6 pb-0">
-            <h2 class="text-xl font-display font-semibold">Método de pago</h2>
-          </div>
-          <div class="p-6 space-y-4">
-            <div class="p-4 rounded-xl bg-muted/50 flex items-center justify-between">
-              <div class="flex items-center gap-4">
-                <div
-                  class="w-12 h-8 rounded bg-gradient-to-r from-blue-500 to-blue-700 flex items-center justify-center text-white text-xs font-bold"
-                >
-                  VISA
-                </div>
-                <div>
-                  <p class="font-medium text-foreground">•••• •••• •••• 4242</p>
-                  <p class="text-sm text-muted-foreground">Expira 12/25</p>
-                </div>
-              </div>
+        @if (isOwner() || isAdmin()) {
+          <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-6 space-y-4">
+            <div>
+              <h2 class="text-xl font-display font-semibold">Jornada de la organización</h2>
+              <p class="text-sm text-muted-foreground">
+                Se aplica a todas las personas que no tienen una jornada propia. Para una media jornada o un turno
+                distinto, asígnala a la persona desde Equipo.
+              </p>
+            </div>
+            <app-work-week-editor [days]="orgWorkWeek()" (daysChange)="setOrgWorkWeek($event)" />
+            <div class="flex items-center gap-3">
               <button
-                class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors"
+                type="button"
+                (click)="saveOrgWorkWeek()"
+                [disabled]="savingWorkWeek()"
+                class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
               >
-                Editar
+                {{ savingWorkWeek() ? 'Guardando…' : 'Guardar jornada' }}
               </button>
-            </div>
-
-            <button
-              class="w-full flex items-center justify-center gap-2 border border-border bg-card px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted transition-colors"
-            >
-              <lucide-icon [img]="icons.CreditCard" class="w-4 h-4"></lucide-icon>
-              Añadir método de pago
-            </button>
-          </div>
-        </div>
-
-        <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
-          <div class="p-6 pb-0">
-            <h2 class="text-xl font-display font-semibold">Historial de facturas</h2>
-          </div>
-          <div class="p-6">
-            <div class="space-y-3">
-              @for (
-                invoice of [
-                  { date: '1 Ene 2026', amount: '€9.99', status: 'Pagada' },
-                  { date: '1 Dic 2025', amount: '€9.99', status: 'Pagada' },
-                  { date: '1 Nov 2025', amount: '€9.99', status: 'Pagada' },
-                ];
-                track invoice.date
-              ) {
-                <div
-                  class="flex items-center justify-between p-3 rounded-xl hover:bg-muted/50 transition-colors"
-                >
-                  <div>
-                    <p class="font-medium text-foreground">{{ invoice.date }}</p>
-                    <p class="text-sm text-lime">{{ invoice.status }}</p>
-                  </div>
-                  <div class="flex items-center gap-4">
-                    <span class="font-semibold text-foreground">{{ invoice.amount }}</span>
-                    <button class="p-2 rounded-lg hover:bg-muted transition-colors">
-                      <lucide-icon [img]="icons.Download" class="w-4 h-4"></lucide-icon>
-                    </button>
-                  </div>
-                </div>
+              @if (workWeekSaved()) {
+                <span class="text-sm text-emerald-700 flex items-center gap-1">
+                  <lucide-icon [img]="icons.Check" class="w-4 h-4"></lucide-icon> Guardada
+                </span>
               }
             </div>
+          </div>
+
+          <!-- BL-30: aprobación de correcciones -->
+          <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-6">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span id="approval-title" class="block text-xl font-display font-semibold">Aprobar correcciones</span>
+                <span id="approval-desc" class="block text-sm text-muted-foreground">
+                  Las entradas manuales, ediciones y borrados de empleados y responsables quedan pendientes hasta que
+                  los aprueba un responsable de su proyecto, un administrador o el propietario. Nadie aprueba los suyos.
+                  Propietario y administradores corrigen al momento. El temporizador no necesita aprobación.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="mt-1 h-5 w-9 shrink-0 accent-coral"
+                aria-labelledby="approval-title"
+                aria-describedby="approval-desc"
+                [checked]="requireCorrectionApproval()"
+                [disabled]="savingApproval()"
+                (change)="toggleCorrectionApproval($any($event.target).checked)"
+              />
+            </label>
+          </div>
+        }
+      }
+
+      <!-- Facturación: la información real vive en /dashboard/billing -->
+      @if (activeTab() === 'billing' && (isOwner() || isAdmin())) {
+        <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
+          <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-xl font-display font-semibold">Plan y facturación</h2>
+              <p class="text-sm text-muted-foreground">
+                Consulta tu plan, las plazas ocupadas, el método de pago y las facturas.
+              </p>
+            </div>
+            <a
+              routerLink="/dashboard/billing"
+              class="inline-flex items-center gap-2 bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity"
+            >
+              <lucide-icon [img]="icons.CreditCard" class="w-4 h-4"></lucide-icon>
+              Ir a Facturación
+            </a>
           </div>
         </div>
       }

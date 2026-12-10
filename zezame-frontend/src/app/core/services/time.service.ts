@@ -1,14 +1,16 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { BehaviorSubject, Observable, tap, shareReplay } from 'rxjs';
-import { TimeEntry } from '../models';
+import { BehaviorSubject, Observable, tap, shareReplay, map, distinctUntilChanged } from 'rxjs';
+import { EntryAudit, PendingCorrection, TimeEntry } from '../models';
 import { SignalRService } from './signalR.service';
+import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class TimeService {
   private http = inject(HttpClient);
   private hub = inject(SignalRService);
+  private auth = inject(AuthService);
   private api = environment.apiUrl;
 
   private listCache = new Map<string, Observable<TimeEntry[]>>();
@@ -18,7 +20,18 @@ export class TimeService {
   current$ = this.currentSubject.asObservable();
 
   constructor() {
-    this.syncCurrent();
+    // Las cachés son de un usuario concreto: al cerrar sesión o cambiar de usuario
+    // se vacían, para que nadie vea los datos de la sesión anterior.
+    this.auth.currentUser$
+      .pipe(
+        map((u) => u?.id ?? null),
+        distinctUntilChanged(),
+      )
+      .subscribe((userId) => {
+        this.listCache.clear();
+        this.currentSubject.next(null);
+        if (userId) this.syncCurrent();
+      });
     this.hub.onTimerStarted(() => this.syncCurrent());
     this.hub.onTimerPaused(() => this.syncCurrent());
     this.hub.onTimerResumed(() => this.syncCurrent());
@@ -73,9 +86,42 @@ export class TimeService {
     description?: string | null;
     projectId?: string | null;
     activityId?: string | null;
-  }): Observable<TimeEntry> {
+    reason?: string | null;
+  }): Observable<TimeEntry | PendingCorrection> {
     this.invalidateTodayCache();
-    return this.http.post<TimeEntry>(`${this.api}/timeEntries/createManual`, body);
+    return this.http.post<TimeEntry | PendingCorrection>(`${this.api}/timeEntries/createManual`, body);
+  }
+
+  /** Corrige un registro cerrado. El motivo es obligatorio y queda en el historial. */
+  update(
+    id: string,
+    body: {
+      startTime: string;
+      endTime: string;
+      description?: string | null;
+      projectId?: string | null;
+      activityId?: string | null;
+      reason: string;
+    },
+  ): Observable<TimeEntry | PendingCorrection> {
+    this.invalidateTodayCache();
+    return this.http.put<TimeEntry | PendingCorrection>(`${this.api}/timeEntries/${id}`, body);
+  }
+
+  /** Borra un registro cerrado indicando el motivo. */
+  remove(id: string, reason: string): Observable<PendingCorrection | null> {
+    this.invalidateTodayCache();
+    return this.http.delete<PendingCorrection | null>(`${this.api}/timeEntries/${id}`, { body: { reason } });
+  }
+
+  /** BL-31: horas con el temporizador abierto a partir de las que se avisa. */
+  reminders(): Observable<{ forgottenTimerHours: number }> {
+    return this.http.get<{ forgottenTimerHours: number }>(`${this.api}/timeEntries/reminders`);
+  }
+
+  /** Historial de cambios de un registro. */
+  history(id: string): Observable<EntryAudit[]> {
+    return this.http.get<EntryAudit[]>(`${this.api}/timeEntries/${id}/history`);
   }
 
   start(description?: string, projectId?: string, activityId?: string): Observable<void> {
@@ -123,9 +169,8 @@ export class TimeService {
     return { from, to };
   }
 
+  // Cualquier cambio de registro afecta a hoy, a la semana y al mes: se vacía toda la caché.
   private invalidateTodayCache() {
-    const { from, to } = this.todayRange();
-    const key = `${from.toISOString()}_${to.toISOString()}`;
-    this.listCache.delete(key);
+    this.listCache.clear();
   }
 }

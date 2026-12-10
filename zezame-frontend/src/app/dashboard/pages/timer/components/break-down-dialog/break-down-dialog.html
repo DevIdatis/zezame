@@ -41,6 +41,8 @@
             </div>
             <button
               (click)="close()"
+              type="button"
+              aria-label="Cerrar"
               class="absolute top-4 right-4 p-2 rounded-full hover:bg-muted transition-colors"
             >
               <lucide-icon [img]="X" class="w-6 h-6 text-muted-foreground"></lucide-icon>
@@ -146,6 +148,8 @@
             </div>
             <button
               (click)="close()"
+              type="button"
+              aria-label="Cerrar"
               class="absolute top-4 right-4 p-2 rounded-full hover:bg-muted transition-colors"
             >
               <lucide-icon [img]="X" class="w-6 h-6 text-muted-foreground"></lucide-icon>
@@ -195,7 +199,7 @@
                             {{ d.events }} entradas
                           }
                         </span>
-                        <span class="font-display font-bold text-foreground">{{ d.hours }}h</span>
+                        <span class="font-display font-bold text-foreground">{{ d.hours | hm }}</span>
                       </div>
                       <div class="h-2 bg-muted rounded-full overflow-hidden">
                         <div
@@ -243,6 +247,8 @@
             </div>
             <button
               (click)="close()"
+              type="button"
+              aria-label="Cerrar"
               class="absolute top-4 right-4 p-2 rounded-full hover:bg-muted transition-colors"
             >
               <lucide-icon [img]="X" class="w-6 h-6 text-muted-foreground"></lucide-icon>
@@ -298,10 +304,10 @@
                   <div class="flex items-center justify-between mb-2">
                     <div class="min-w-0">
                       <p class="font-medium text-foreground">{{ w.week }}</p>
-                      <p class="text-xs text-muted-foreground">Objetivo {{ w.target }}h</p>
+                      <p class="text-xs text-muted-foreground">Objetivo {{ w.target | hm }}</p>
                     </div>
                     <p class="font-display font-bold text-foreground shrink-0 ml-3">
-                      {{ w.hours }}h
+                      {{ w.hours | hm }}
                     </p>
                   </div>
                   <div class="h-2 bg-muted rounded-full overflow-hidden">
@@ -326,7 +332,7 @@
                   <div class="flex-1 min-w-0">
                     <p class="font-medium text-foreground truncate">{{ p.name }}</p>
                     <p class="text-xs text-muted-foreground">{{ p.percentage }}% del total</p>
-                    <p class="text-lg font-display font-bold text-foreground">{{ p.hours }}h</p>
+                    <p class="text-lg font-display font-bold text-foreground">{{ p.hours | hm }}</p>
                   </div>
                 </div>
               }

@@ -7,6 +7,10 @@ namespace Zezame.Infrastructure.Repositories {
     public class NotificationRepository : Repository<Notification>, INotificationRepository {
         public NotificationRepository(ZezameDbContext context) : base(context) { }
 
+        public Task<bool> ExistsSinceAsync(Guid userId, string title, DateTime sinceUtc)
+            => _dbSet.IgnoreQueryFilters()
+                .AnyAsync(n => n.UserId == userId && n.Title == title && n.CreatedAt >= sinceUtc);
+
         public async Task<IEnumerable<Notification>> GetByUserAsync(Guid userId, int take = 50)
             => await _dbSet
                 .Where(n => n.UserId == userId && !n.IsDeleted)

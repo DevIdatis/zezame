@@ -1,0 +1,58 @@
+<div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl">
+  <div class="p-6 pb-0">
+    <h2 class="text-xl font-display font-semibold">Notificaciones</h2>
+    <p class="text-sm text-muted-foreground">
+      En la campana
+      <lucide-icon [img]="icons.Bell" class="inline w-4 h-4 align-text-bottom" aria-hidden="true"></lucide-icon>
+      verás siempre todos los avisos. Elige cuáles quieres recibir también por email.
+    </p>
+  </div>
+  <div class="p-6 space-y-3">
+    @if (prefs(); as p) {
+      <ul class="space-y-3" aria-label="Avisos por email">
+        @for (o of options; track o.key) {
+          <li class="flex items-start gap-3 p-4 rounded-xl border border-border/60 bg-muted/20">
+            <lucide-icon [img]="o.icon" class="w-5 h-5 mt-0.5 text-coral shrink-0" aria-hidden="true"></lucide-icon>
+            <div class="flex-1 min-w-0">
+              <label [for]="'notif-' + o.key" class="font-medium cursor-pointer">{{ o.label }}</label>
+              <p [id]="'notif-' + o.key + '-hint'" class="text-sm text-muted-foreground">{{ o.hint }}</p>
+            </div>
+            <!-- Interruptor: un checkbox con rol de switch (teclado y lector de pantalla). -->
+            <input
+              type="checkbox"
+              role="switch"
+              [id]="'notif-' + o.key"
+              [attr.aria-describedby]="'notif-' + o.key + '-hint'"
+              [checked]="p[o.key]"
+              [disabled]="saving() === o.key"
+              (change)="toggle(o.key, $any($event.target))"
+              class="peer sr-only"
+            />
+            <label
+              [for]="'notif-' + o.key"
+              aria-hidden="true"
+              class="relative mt-0.5 w-11 h-6 shrink-0 rounded-full cursor-pointer transition-colors bg-muted-foreground/30 peer-checked:bg-coral peer-focus-visible:ring-2 peer-focus-visible:ring-coral/50 peer-disabled:opacity-60 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5"
+            ></label>
+          </li>
+        }
+        <li class="flex items-start gap-3 p-4 rounded-xl border border-border/60 bg-muted/20" data-testid="notif-security">
+          <lucide-icon [img]="icons.Lock" class="w-5 h-5 mt-0.5 text-coral shrink-0" aria-hidden="true"></lucide-icon>
+          <div class="flex-1 min-w-0">
+            <p class="font-medium">Seguridad de la cuenta</p>
+            <p class="text-sm text-muted-foreground">
+              Cambios en la verificación en dos pasos y uso de códigos de recuperación. Siempre por email, para que sepas si
+              alguien toca tu cuenta.
+            </p>
+          </div>
+          <span class="text-xs font-medium px-2 py-1 rounded-full bg-muted text-muted-foreground shrink-0">Siempre</span>
+        </li>
+      </ul>
+    } @else if (!error()) {
+      <p class="text-sm text-muted-foreground" role="status">Cargando…</p>
+    }
+    @if (error()) {
+      <p class="text-sm text-coral" role="alert">{{ error() }}</p>
+    }
+    <p class="text-sm text-lime-700 min-h-5" role="status">{{ status() }}</p>
+  </div>
+</div>

@@ -9,9 +9,13 @@ import {
   Mail,
   RefreshCw,
   Ban,
+  ShieldCheck,
+  ShieldOff,
+  UserX,
   RotateCcw,
   Crown,
   Search,
+  Briefcase,
 } from 'lucide-angular';
 import { MemberService } from 'services/member.service';
 import { InvitationService } from 'services/invitation.service';
@@ -28,9 +32,16 @@ import {
 import { apiErrorMessage } from '../../../core/api-error';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 import { InviteDialog } from './components/invite-dialog/invite-dialog';
+import { WorkWeekService } from '../../../core/services/work-week.service';
+import { WorkWeekEditor, minutesLabel } from '../../../shared/work-week-editor/work-week-editor';
 import { INVITATION_STATUS_INFO, ROLE_INFO } from './team-labels';
+import { SelectField, type SelectOption } from '../../../shared/form-controls';
+import { TeamNow } from './components/team-now/team-now';
+import { TeamCorrections } from './components/team-corrections/team-corrections';
+import { CorrectionsService } from '../../../core/services/corrections.service';
+import { UserAvatar } from '../../../shared/user-avatar/user-avatar';
 
-type Tab = 'members' | 'invitations';
+type Tab = 'members' | 'invitations' | 'corrections';
 type InvitationFilter = 'all' | InvitationStatus;
 
 interface PendingConfirm {
@@ -50,7 +61,7 @@ interface PendingConfirm {
  */
 @Component({
   selector: 'app-team',
-  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog],
+  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor, SelectField, TeamNow, TeamCorrections, UserAvatar],
   templateUrl: './team.html',
 })
 export class Team implements OnInit {
@@ -58,12 +69,16 @@ export class Team implements OnInit {
   private readonly invitations$ = inject(InvitationService);
   private readonly authorization = inject(AuthorizationService);
   private readonly auth = inject(AuthService);
+  private readonly workWeeks = inject(WorkWeekService);
+  private readonly corrections = inject(CorrectionsService);
 
-  readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search };
+  readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search, Briefcase, UserX, ShieldCheck, ShieldOff };
   readonly roleInfo = ROLE_INFO;
   readonly statusInfo = INVITATION_STATUS_INFO;
 
   readonly tab = signal<Tab>('members');
+  /** BL-30: correcciones pendientes que puede revisar esta persona. */
+  readonly correctionsCount = signal(0);
   readonly loading = signal(true);
   readonly loadError = signal('');
   readonly banner = signal<{ kind: 'success' | 'warning' | 'error'; text: string } | null>(null);
@@ -83,6 +98,9 @@ export class Team implements OnInit {
   readonly canAdminister = computed(() => this.authorization.canManageUsers());
   readonly isOwner = computed(() => this.authorization.isOwner());
   readonly assignableRoles = computed(() => this.authorization.assignableRoles());
+  readonly roleOptions = computed<SelectOption[]>(() =>
+    this.assignableRoles().map((r) => ({ value: r, label: ROLE_INFO[r].label })),
+  );
 
   readonly filteredMembers = computed(() => {
     const q = this.search().trim().toLowerCase();
@@ -130,6 +148,8 @@ export class Team implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    // El número de la pestaña se ve antes de abrirla.
+    this.corrections.pending().subscribe({ next: (list) => this.correctionsCount.set(list.length), error: () => {} });
   }
 
   load(): void {
@@ -155,6 +175,64 @@ export class Team implements OnInit {
 
   // ---------- Permisos de UI (la API es la autoridad) ----------
 
+  // ===== Jornada de una persona (BL-17): Owner/Admin =====
+  readonly workWeekFor = signal<Member | null>(null);
+  /** true = jornada propia; false = hereda la de la organización. */
+  readonly workWeekCustom = signal(false);
+  readonly workWeekDays = signal<number[]>([]);
+  readonly workWeekOrgDays = signal<number[]>([]);
+  readonly workWeekBusy = signal(false);
+  readonly workWeekError = signal<string | null>(null);
+  readonly orgWeeklyLabel = computed(() => minutesLabel(this.workWeekOrgDays().reduce((s, m) => s + m, 0)));
+
+  openWorkWeek(m: Member): void {
+    this.workWeekFor.set(m);
+    this.workWeekError.set(null);
+    this.workWeekDays.set([]);
+    this.workWeekBusy.set(true);
+    this.workWeeks.forUser(m.id).subscribe({
+      next: (w) => {
+        this.workWeekCustom.set(w.custom);
+        this.workWeekDays.set(w.days);
+        this.workWeekOrgDays.set(w.organizationDays);
+        this.workWeekBusy.set(false);
+      },
+      error: (e) => {
+        this.workWeekError.set(apiErrorMessage(e, 'No se pudo cargar la jornada.'));
+        this.workWeekBusy.set(false);
+      },
+    });
+  }
+
+  setWorkWeekCustom(custom: boolean): void {
+    this.workWeekCustom.set(custom);
+    // Al pasar a jornada propia se parte de la de la organización.
+    if (custom && this.workWeekDays().length === 0) this.workWeekDays.set([...this.workWeekOrgDays()]);
+    if (!custom) this.workWeekDays.set([...this.workWeekOrgDays()]);
+  }
+
+  saveWorkWeek(): void {
+    const m = this.workWeekFor();
+    if (!m) return;
+    this.workWeekBusy.set(true);
+    this.workWeeks.setForUser(m.id, this.workWeekCustom() ? this.workWeekDays() : null).subscribe({
+      next: (w) => {
+        this.workWeekBusy.set(false);
+        this.workWeekFor.set(null);
+        this.banner.set({
+          kind: 'success',
+          text: w.custom
+            ? `Jornada de ${m.fullName}: ${minutesLabel(w.weeklyMinutes)} h a la semana.`
+            : `${m.fullName} sigue la jornada de la organización (${minutesLabel(w.weeklyMinutes)} h a la semana).`,
+        });
+      },
+      error: (e) => {
+        this.workWeekError.set(apiErrorMessage(e, 'No se pudo guardar la jornada.'));
+        this.workWeekBusy.set(false);
+      },
+    });
+  }
+
   canManage(m: Member): boolean {
     return !m.isCurrentUser && m.role !== 'Owner' && this.authorization.canManageRole(m.role);
   }
@@ -163,14 +241,6 @@ export class Team implements OnInit {
     return this.authorization.canManageRole(i.role);
   }
 
-  initials(name: string): string {
-    return name
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]!.toUpperCase())
-      .join('');
-  }
 
   // ---------- Miembros ----------
 
@@ -191,6 +261,19 @@ export class Team implements OnInit {
     });
   }
 
+  /** BL-32: para quien perdió el móvil y los códigos de recuperación. */
+  askResetTwoFactor(m: Member): void {
+    this.confirm.set({
+      title: `¿Quitar la verificación en dos pasos de ${m.fullName}?`,
+      message:
+        'Podrá entrar solo con su contraseña hasta que la vuelva a activar en Ajustes › Seguridad. Hazlo solo si has comprobado que es esa persona quien lo pide.',
+      confirmLabel: 'Quitar',
+      tone: 'danger',
+      action: () => this.members$.resetTwoFactor(m.id),
+      success: `Se ha quitado la verificación en dos pasos de ${m.fullName}.`,
+    });
+  }
+
   askDeactivate(m: Member): void {
     this.confirm.set({
       title: `¿Desactivar a ${m.fullName}?`,
@@ -200,6 +283,40 @@ export class Team implements OnInit {
       tone: 'danger',
       action: () => this.members$.deactivate(m.id),
       success: `${m.fullName} ha sido desactivada.`,
+    });
+  }
+
+  // ---------- Baja definitiva (RGPD) ----------
+  readonly removeTarget = signal<Member | null>(null);
+  readonly removeAnonymizeNow = signal(false);
+  readonly removeBusy = signal(false);
+
+  askRemove(m: Member): void {
+    this.removeAnonymizeNow.set(false);
+    this.removeTarget.set(m);
+  }
+
+  confirmRemove(): void {
+    const m = this.removeTarget();
+    if (!m) return;
+    this.removeBusy.set(true);
+    this.members$.remove(m.id, this.removeAnonymizeNow()).subscribe({
+      next: (res) => {
+        this.removeBusy.set(false);
+        this.removeTarget.set(null);
+        this.notify(
+          'success',
+          res.anonymized
+            ? `${m.fullName} ha sido dada de baja y sus datos personales se han anonimizado.`
+            : `${m.fullName} ha sido dada de baja. Su nombre se conserva con su registro de jornada hasta ${new Date(res.retainUntil!).toLocaleDateString('es-ES')}.`,
+        );
+        this.load();
+      },
+      error: (e) => {
+        this.removeBusy.set(false);
+        this.removeTarget.set(null);
+        this.notify('error', apiErrorMessage(e, 'No se pudo dar de baja.'));
+      },
     });
   }
 

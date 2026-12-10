@@ -21,13 +21,14 @@ import { BillingService } from '../../../core/services/billing.service';
 import { Plan, PlatformOrganizationDetail } from '../../../core/models';
 import { apiErrorMessage } from '../../../core/api-error';
 import { auditActionLabel, roleLabel, subscriptionStatusLabel } from '../../platform-labels';
+import { SelectField, type SelectOption } from '../../../shared/form-controls';
 
 type Dialog = 'suspend' | 'reactivate' | 'plan' | null;
 
 /** Detalle de una organización para el administrador de plataforma. */
 @Component({
   selector: 'app-platform-organization',
-  imports: [LucideAngularModule, DatePipe, RouterLink],
+  imports: [LucideAngularModule, DatePipe, RouterLink, SelectField],
   templateUrl: './organization.html',
 })
 export class PlatformOrganizationPage {
@@ -48,6 +49,7 @@ export class PlatformOrganizationPage {
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly plans = signal<Plan[]>([]);
+  readonly planOptions = computed<SelectOption[]>(() => this.plans().map((p) => ({ value: p.code, label: p.name })));
 
   // Diálogos
   readonly dialog = signal<Dialog>(null);

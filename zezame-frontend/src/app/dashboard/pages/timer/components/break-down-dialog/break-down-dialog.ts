@@ -1,3 +1,4 @@
+import { HoursHmPipe } from '../../../../../core/hours-hm.pipe';
 import { CommonModule } from '@angular/common';
 import {
   Component,
@@ -27,7 +28,7 @@ interface WeekDay {
 
 @Component({
   selector: 'app-break-down-dialog',
-  imports: [CommonModule, LucideAngularModule],
+  imports: [HoursHmPipe, CommonModule, LucideAngularModule],
   templateUrl: './break-down-dialog.html',
   styleUrl: './break-down-dialog.scss',
 })

@@ -2,8 +2,8 @@ import { Component } from '@angular/core';
 import { Navbar } from '../shared/navbar/navbar';
 import { HeroSection } from '../shared/hero-section/hero-section';
 import { FeatureSection } from '../shared/feature-section/feature-section';
-import { StatsSection } from '../shared/stats-section/stats-section';
-import { TestimonialsSection } from '../shared/testimonials-section/testimonials-section';
+import { HowItWorksSection } from '../shared/how-it-works-section/how-it-works-section';
+import { PricingSection } from '../shared/pricing-section/pricing-section';
 import { CtaSection } from '../shared/cta-section/cta-section';
 import { Footer } from '../shared/footer/footer';
 
@@ -13,8 +13,8 @@ import { Footer } from '../shared/footer/footer';
     Navbar,
     HeroSection,
     FeatureSection,
-    StatsSection,
-    TestimonialsSection,
+    HowItWorksSection,
+    PricingSection,
     CtaSection,
     Footer,
   ],

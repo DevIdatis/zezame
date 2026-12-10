@@ -258,18 +258,15 @@
                 Asignación manual sin cobro (cortesías, acuerdos fuera de Stripe o volver a Gratis). Si después contratan con
                 Stripe, el plan pagado la sustituye.
               </p>
-              <label class="block space-y-1">
-                <span class="text-sm font-medium">Plan</span>
-                <select
+              <div class="block space-y-1">
+                <label class="text-sm font-medium" for="manual-plan">Plan</label>
+                <app-select
+                  inputId="manual-plan"
+                  [options]="planOptions()"
                   [value]="planCode()"
-                  (change)="selectPlan($any($event.target).value)"
-                  class="h-10 w-full px-3 rounded-xl border border-border bg-background text-sm"
-                >
-                  @for (p of plans(); track p.code) {
-                    <option [value]="p.code">{{ p.name }}</option>
-                  }
-                </select>
-              </label>
+                  (valueChange)="selectPlan($event)"
+                />
+              </div>
               @if (selectedPlan()?.isPerSeat) {
                 <label class="block space-y-1">
                   <span class="text-sm font-medium">Plazas</span>

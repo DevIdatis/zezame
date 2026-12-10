@@ -20,11 +20,13 @@
         recuperar tu tiempo?
       </h2>
       <p class="text-xl text-primary-foreground/80 mb-10 max-w-xl mx-auto">
-        Únete a miles de equipos que ya disfrutan gestionando sus horas con Zezame.
+        Empieza con el plan gratuito y amplía cuando tu equipo lo necesite.
       </p>
 
       <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
         <button
+          type="button"
+          (click)="modal.openSignUp()"
           class="bg-card text-foreground px-8 py-4 rounded-xl font-semibold text-lg flex items-center gap-2 hover:scale-105 transition-all shadow-lg group"
         >
           Empezar gratis
@@ -33,11 +35,12 @@
             class="w-5 h-5 group-hover:translate-x-1 transition-transform"
           ></lucide-icon>
         </button>
-        <button
+        <a
+          href="#pricing"
           class="text-primary-foreground border-2 border-primary-foreground/30 px-8 py-4 rounded-xl font-semibold text-lg hover:bg-primary-foreground/10 transition-all"
         >
-          Hablar con ventas
-        </button>
+          Ver precios
+        </a>
       </div>
 
       <p class="text-primary-foreground/60 mt-6 text-sm">

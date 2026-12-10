@@ -31,8 +31,35 @@ namespace Zezame.Domain.Entities {
         // tras varios intentos fallidos seguidos, el login queda bloqueado un tiempo.
         public int FailedLoginAttempts { get; set; }
         public DateTime? LockoutEndsAt { get; set; }
+
+        // BL-32: verificación en dos pasos (TOTP). El secreto se guarda cifrado (AES-GCM);
+        // el pendiente es el de una activación sin confirmar. Último paso usado: evita
+        // reutilizar un código. Códigos de recuperación: solo su hash, se borran al usarse.
+        public string? TwoFactorSecret { get; set; }
+        public string? TwoFactorPendingSecret { get; set; }
+        public DateTime? TwoFactorEnabledAt { get; set; }
+        public long? TwoFactorLastStep { get; set; }
+        public string[] TwoFactorRecoveryCodes { get; set; } = [];
+        // BL-38: cumpleaños opcional, solo día y mes (sin año), compartido con la organización
+        // con consentimiento expreso (BirthdayConsentAt). Ni informes ni exportaciones de equipo.
+        public int? BirthdayMonth { get; set; }
+        public int? BirthdayDay { get; set; }
+        public DateTime? BirthdayConsentAt { get; set; }
+        // BL-35: categorías de aviso que también se envían por email; null = las de por defecto.
+        public string[]? EmailNotifications { get; set; }
+        // BL-34: clave de la foto de perfil (UserAvatar.Key); null = iniciales.
+        public string? AvatarKey { get; set; }
         public string? Timezone { get; set; }
         public string? Language { get; set; }
+        // Jornada propia (lunes..domingo, minutos). Null = hereda la de la organización.
+        public int[]? WorkWeekMinutes { get; set; }
+        // Baja (RGPD, BL-23). RemovedAt: sin acceso y sin datos de contacto desde entonces.
+        // RetainUntil: el nombre se conserva junto a su registro de jornada hasta esa fecha
+        // (obligación del empleador, art. 34.9 ET: 4 años) y después se anonimiza.
+        // AnonymizedAt: ya no queda ningún dato que identifique a la persona.
+        public DateTime? RemovedAt { get; set; }
+        public DateTime? RetainUntil { get; set; }
+        public DateTime? AnonymizedAt { get; set; }
         // Organización a la que pertenece (null solo para Platform Admin).
         public Guid? OrganizationId { get; set; }
         public Organization? Organization { get; set; }

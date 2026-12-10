@@ -1,0 +1,108 @@
+<section aria-labelledby="corrections-title" class="space-y-3">
+  <div>
+    <h2 id="corrections-title" class="text-lg font-display font-semibold">Correcciones pendientes</h2>
+    <p class="text-sm text-muted-foreground">
+      Cambios de horas que piden las personas de tu equipo. No cuentan en los informes hasta que los apruebas.
+    </p>
+  </div>
+
+  @if (loading() && items().length === 0) {
+    <p class="text-sm text-muted-foreground">Cargando…</p>
+  } @else if (error()) {
+    <p class="text-sm text-red-500">{{ error() }}</p>
+  } @else if (items().length === 0) {
+    <div class="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground">
+      No hay correcciones pendientes de revisar.
+    </div>
+  } @else {
+    <ul class="space-y-3">
+      @for (c of items(); track c.id) {
+        <li class="bg-card border border-border rounded-2xl p-4 space-y-3" [attr.aria-label]="kindLabels[c.kind] + ' — ' + c.userName">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <p class="font-semibold">
+              {{ c.userName }} <span class="font-normal text-muted-foreground">· {{ kindLabels[c.kind] }}</span>
+            </p>
+            <span class="text-xs text-muted-foreground">Pedida el {{ c.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+
+          <div class="grid gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center text-sm">
+            @let b = before(c);
+            @let a = after(c);
+            <div class="rounded-xl bg-muted/50 px-3 py-2" data-side="before">
+              <p class="text-xs font-semibold uppercase text-muted-foreground">Antes</p>
+              @if (b) {
+                <p>{{ b.date }} · {{ b.range }} ({{ formatMinutes(b.minutes) }})</p>
+                <p class="text-muted-foreground">{{ b.project }} · {{ b.description }}</p>
+              } @else {
+                <p class="text-muted-foreground">No existía</p>
+              }
+            </div>
+            <lucide-icon [img]="icons.ArrowRight" class="hidden sm:block w-4 h-4 text-muted-foreground" aria-hidden="true"></lucide-icon>
+            <div class="rounded-xl bg-cyan/10 px-3 py-2" data-side="after">
+              <p class="text-xs font-semibold uppercase text-muted-foreground">Después</p>
+              @if (a) {
+                <p>{{ a.date }} · {{ a.range }} ({{ formatMinutes(a.minutes) }})</p>
+                <p class="text-muted-foreground">{{ a.project }} · {{ a.description }}</p>
+              } @else {
+                <p class="text-muted-foreground">Se borra el registro</p>
+              }
+            </div>
+          </div>
+
+          <p class="text-sm"><span class="font-medium">Motivo:</span> {{ c.reason || 'Sin motivo' }}</p>
+
+          @if (rejecting() === c.id) {
+            <div class="space-y-2">
+              <label class="text-sm font-medium" [for]="'reject-' + c.id">Motivo del rechazo *</label>
+              <input
+                [id]="'reject-' + c.id"
+                type="text"
+                maxlength="500"
+                [value]="rejectComment()"
+                (input)="rejectComment.set($any($event.target).value)"
+                (keydown.enter)="confirmReject(c)"
+                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
+              />
+            </div>
+          }
+          @if (rowError()?.id === c.id) {
+            <p class="text-sm text-red-500" role="alert">{{ rowError()!.message }}</p>
+          }
+
+          <div class="flex flex-wrap justify-end gap-2">
+            @if (rejecting() === c.id) {
+              <button type="button" (click)="rejecting.set(null)" class="px-3 py-1.5 rounded-lg text-sm font-semibold border-2 border-border hover:border-primary">
+                Volver
+              </button>
+              <button
+                type="button"
+                (click)="confirmReject(c)"
+                [disabled]="busy() === c.id"
+                class="px-3 py-1.5 rounded-lg text-sm font-semibold text-red-500 border-2 border-red-500/40 hover:bg-red-500/10 disabled:opacity-50"
+              >
+                Confirmar rechazo
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="startReject(c)"
+                [disabled]="busy() === c.id"
+                class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-semibold text-red-500 border-2 border-red-500/40 hover:bg-red-500/10 disabled:opacity-50"
+              >
+                <lucide-icon [img]="icons.X" class="w-4 h-4" aria-hidden="true"></lucide-icon> Rechazar
+              </button>
+              <button
+                type="button"
+                (click)="approve(c)"
+                [disabled]="busy() === c.id"
+                class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-cyan to-lime text-white hover:opacity-90 disabled:opacity-50"
+              >
+                <lucide-icon [img]="icons.Check" class="w-4 h-4" aria-hidden="true"></lucide-icon> Aprobar
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

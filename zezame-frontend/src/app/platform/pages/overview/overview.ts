@@ -18,6 +18,7 @@ import { PlatformService } from '../../../core/services/platform.service';
 import { OrganizationStatusFilter, Paged, PlatformOrganization, PlatformStats } from '../../../core/models';
 import { apiErrorMessage } from '../../../core/api-error';
 import { formatMoney, subscriptionStatusLabel } from '../../platform-labels';
+import { SelectField, type SelectOption } from '../../../shared/form-controls';
 
 interface Filters {
   search: string;
@@ -29,7 +30,7 @@ interface Filters {
 /** Resumen de la plataforma y listado de organizaciones. */
 @Component({
   selector: 'app-platform-overview',
-  imports: [LucideAngularModule, DatePipe],
+  imports: [LucideAngularModule, DatePipe, SelectField],
   templateUrl: './overview.html',
 })
 export class PlatformOverview {
@@ -43,6 +44,17 @@ export class PlatformOverview {
   readonly stats = signal<PlatformStats | null>(null);
   readonly statsError = signal<string | null>(null);
 
+  readonly statusOptions: SelectOption[] = [
+    { value: 'all', label: 'Todos los estados' },
+    { value: 'active', label: 'Activas' },
+    { value: 'suspended', label: 'Suspendidas' },
+  ];
+  readonly planOptions: SelectOption[] = [
+    { value: '', label: 'Todos los planes' },
+    { value: 'free', label: 'Gratis' },
+    { value: 'starter', label: 'Starter' },
+    { value: 'business', label: 'Business' },
+  ];
   readonly filters = signal<Filters>({ search: '', status: 'all', plan: '', page: 1 });
   // Incrementarlo repite la consulta con los mismos filtros (botón Reintentar).
   private readonly reload = signal(0);

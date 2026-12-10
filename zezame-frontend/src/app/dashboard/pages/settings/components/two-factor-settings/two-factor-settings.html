@@ -1,0 +1,148 @@
+<div class="p-4 rounded-xl bg-muted/50">
+  <div class="flex items-center justify-between gap-4">
+    <div class="flex items-center gap-4">
+      <div class="w-10 h-10 rounded-xl bg-cyan/10 flex items-center justify-center">
+        <lucide-icon [img]="icons.ShieldCheck" class="w-5 h-5 text-cyan" aria-hidden="true"></lucide-icon>
+      </div>
+      <div>
+        <p class="font-medium text-foreground" id="tfa-title">Verificación en dos pasos</p>
+        <p class="text-sm text-muted-foreground" data-testid="tfa-state">
+          @if (status(); as s) {
+            @if (s.enabled) {
+              Activada desde el {{ s.enabledAt | date: 'dd/MM/yyyy' }} · te quedan {{ s.recoveryCodesLeft }} códigos de recuperación
+            } @else {
+              Desactivada. Además de la contraseña, pide un código de una app de autenticación del móvil.
+            }
+          } @else {
+            Cargando…
+          }
+        </p>
+      </div>
+    </div>
+    @if (status(); as s) {
+      @if (step() === 'idle') {
+        <div class="flex flex-wrap justify-end gap-2 shrink-0">
+          @if (s.enabled) {
+            <button type="button" (click)="go('regenerate')" class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors">
+              Nuevos códigos
+            </button>
+            <button type="button" (click)="go('disable')" class="border border-red-500/40 text-red-500 bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-red-500/10 transition-colors">
+              Desactivar
+            </button>
+          } @else {
+            <button type="button" (click)="go('password')" class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors">
+              Activar
+            </button>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (step() !== 'idle') {
+    <div class="mt-4 space-y-4 pt-4 border-t border-border/50" role="group" aria-labelledby="tfa-title">
+      @switch (step()) {
+        @case ('password') {
+          <form class="space-y-3" (submit)="$event.preventDefault(); startSetup()">
+            <label for="tfa-first" class="text-sm font-medium">Confirma tu contraseña para empezar</label>
+            <input id="tfa-first" type="password" autocomplete="current-password" [value]="password()"
+              (input)="password.set($any($event.target).value)"
+              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+            <ng-container *ngTemplateOutlet="actions; context: { label: 'Continuar' }" />
+          </form>
+        }
+        @case ('scan') {
+          @if (setup(); as s) {
+            <form class="space-y-3 text-sm" (submit)="$event.preventDefault(); enable()">
+              <ol class="list-decimal pl-5 space-y-2">
+                <li>Abre tu app de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y añade una cuenta.</li>
+                <li>
+                  Escribe esta clave:
+                  <code class="block mt-1 rounded-lg bg-background px-3 py-2 font-mono text-base tracking-wider select-all" data-testid="tfa-key">{{ s.manualKey }}</code>
+                  <span class="text-muted-foreground">Desde el móvil también puedes <a [href]="s.otpAuthUri" class="text-coral underline">abrirla directamente en la app</a>.</span>
+                </li>
+                <li><label for="tfa-first">Escribe el código de 6 cifras que muestra la app:</label></li>
+              </ol>
+              <input id="tfa-first" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"
+                [value]="code()" (input)="code.set($any($event.target).value)"
+                class="w-40 rounded-lg border border-border bg-background px-3 py-2 text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+              <ng-container *ngTemplateOutlet="actions; context: { label: 'Activar' }" />
+            </form>
+          }
+        }
+        @case ('codes') {
+          <div class="space-y-3 text-sm">
+            <p id="tfa-codes-title" tabindex="-1" role="status" class="font-medium focus:outline-none">
+              Guarda estos códigos de recuperación en un lugar seguro. Cada uno sirve una vez para entrar si pierdes el móvil.
+              No los volverás a ver.
+            </p>
+            <ul class="grid grid-cols-2 gap-2 font-mono text-base" data-testid="tfa-codes">
+              @for (c of recoveryCodes(); track c) {
+                <li class="rounded-lg bg-background px-3 py-1.5 text-center select-all">{{ c }}</li>
+              }
+            </ul>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" (click)="copyCodes()" class="flex items-center gap-1 border border-border bg-card px-3 py-1.5 rounded-lg font-medium hover:bg-muted">
+                <lucide-icon [img]="copied() ? icons.Check : icons.Copy" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+                {{ copied() ? 'Copiados' : 'Copiar' }}
+              </button>
+              <button type="button" (click)="downloadCodes()" class="flex items-center gap-1 border border-border bg-card px-3 py-1.5 rounded-lg font-medium hover:bg-muted">
+                <lucide-icon [img]="icons.Download" class="w-4 h-4" aria-hidden="true"></lucide-icon> Descargar
+              </button>
+            </div>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" [checked]="saved()" (change)="saved.set($any($event.target).checked)" class="accent-coral" />
+              He guardado los códigos
+            </label>
+            <div class="flex justify-end">
+              <button type="button" (click)="finish()" [disabled]="!saved()"
+                class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold disabled:opacity-50">
+                Hecho
+              </button>
+            </div>
+          </div>
+        }
+        @case ('disable') {
+          <form class="space-y-3" (submit)="$event.preventDefault(); disable()">
+            <div class="space-y-1">
+              <label for="tfa-first" class="text-sm font-medium">Contraseña</label>
+              <input id="tfa-first" type="password" autocomplete="current-password" [value]="password()"
+                (input)="password.set($any($event.target).value)"
+                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+            </div>
+            <div class="space-y-1">
+              <label for="tfa-code" class="text-sm font-medium">Código de la app (o de recuperación)</label>
+              <input id="tfa-code" type="text" autocomplete="one-time-code" maxlength="11" [value]="code()"
+                (input)="code.set($any($event.target).value)"
+                class="w-48 rounded-lg border border-border bg-background px-3 py-2 text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+            </div>
+            <ng-container *ngTemplateOutlet="actions; context: { label: 'Desactivar' }" />
+          </form>
+        }
+        @case ('regenerate') {
+          <form class="space-y-3" (submit)="$event.preventDefault(); regenerate()">
+            <p class="text-sm text-muted-foreground">Los códigos de recuperación anteriores dejarán de servir.</p>
+            <label for="tfa-first" class="text-sm font-medium">Código de la app</label>
+            <input id="tfa-first" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" [value]="code()"
+              (input)="code.set($any($event.target).value)"
+              class="block w-40 rounded-lg border border-border bg-background px-3 py-2 text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+            <ng-container *ngTemplateOutlet="actions; context: { label: 'Generar' }" />
+          </form>
+        }
+      }
+      @if (error()) {
+        <p role="alert" class="text-sm text-red-500">{{ error() }}</p>
+      }
+    </div>
+  }
+</div>
+
+<ng-template #actions let-label="label">
+  <div class="flex justify-end gap-2">
+    <button type="button" (click)="go('idle')" class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted">Cancelar</button>
+    <button type="submit" [disabled]="busy()"
+      class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-1.5 rounded-lg text-sm font-semibold disabled:opacity-50">
+      {{ busy() ? 'Un momento…' : label }}
+    </button>
+  </div>
+</ng-template>

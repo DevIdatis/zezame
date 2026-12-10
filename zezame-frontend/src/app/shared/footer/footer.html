@@ -5,6 +5,13 @@
     © {{ currentYear }} Zezame. Todos los derechos reservados.
   </p>
 
+  <nav aria-label="Información legal" class="flex flex-wrap justify-center gap-4 text-sm text-muted-foreground">
+    <a routerLink="/legal/aviso-legal" class="hover:text-coral">Aviso legal</a>
+    <a routerLink="/legal/privacidad" class="hover:text-coral">Privacidad</a>
+    <a routerLink="/legal/terminos" class="hover:text-coral">Términos</a>
+    <a routerLink="/legal/cookies" class="hover:text-coral">Cookies</a>
+  </nav>
+
   <p class="text-muted-foreground text-sm flex items-center gap-1">
     Hecho con
     <lucide-icon [img]="Heart" class="w-4 h-4 text-coral fill-coral"></lucide-icon>
