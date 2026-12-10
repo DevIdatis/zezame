@@ -114,6 +114,11 @@ export class TimeService {
     return this.http.delete<PendingCorrection | null>(`${this.api}/timeEntries/${id}`, { body: { reason } });
   }
 
+  /** BL-31: horas con el temporizador abierto a partir de las que se avisa. */
+  reminders(): Observable<{ forgottenTimerHours: number }> {
+    return this.http.get<{ forgottenTimerHours: number }>(`${this.api}/timeEntries/reminders`);
+  }
+
   /** Historial de cambios de un registro. */
   history(id: string): Observable<EntryAudit[]> {
     return this.http.get<EntryAudit[]>(`${this.api}/timeEntries/${id}/history`);

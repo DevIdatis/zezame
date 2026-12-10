@@ -42,6 +42,11 @@ namespace Zezame.Api.Controllers {
         public async Task<ActionResult<IReadOnlyList<EntryAuditVm>>> History(Guid id)
             => Ok(await _svc.HistoryAsync(UserGuid(), id));
 
+        // BL-31: a partir de cuántas horas con el temporizador abierto se avisa.
+        [HttpGet("reminders")]
+        public ActionResult<ReminderSettingsDto> Reminders([FromServices] ForgottenTimerService reminders)
+            => Ok(new ReminderSettingsDto(reminders.ThresholdHours));
+
         [HttpPost("createManual")]
         public async Task<ActionResult> CreateManual(CreateManualEntryDto dto)
             => Outcome(await _corrections.CreateManualAsync(UserGuid(), dto));

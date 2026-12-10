@@ -46,6 +46,14 @@ interface Stat {
 
 type TimerStatus = 'idle' | 'working' | 'paused';
 
+/** «10 h 05 min» (o «2 días y 3 h»), como en el aviso por email. */
+export function forgottenElapsed(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 48) return `${Math.floor(hours / 24)} días y ${hours % 24} h`;
+  return `${hours} h ${String(minutes % 60).padStart(2, '0')} min`;
+}
+
 @Component({
   selector: 'app-timer',
   imports: [HoursHmPipe, LucideAngularModule, BreakDownDialog, AssignActivityDialog, RouterLink],
@@ -174,6 +182,29 @@ export class Timer implements OnInit, OnDestroy {
     this.loadToday();
     this.loadProjects();
     this.loadGoal();
+    this.time.reminders().subscribe({
+      next: (r) => this.forgottenHours.set(r.forgottenTimerHours),
+      error: () => {},
+    });
+  }
+
+  // ===== BL-31: temporizador olvidado =====
+  /** Horas con el mismo registro abierto a partir de las que se avisa (lo dice la API). */
+  readonly forgottenHours = signal(10);
+  /** Inicio del registro abierto (trabajo o pausa). */
+  private readonly openSince = signal<string | null>(null);
+  /** Registro para el que la persona dijo «Sigo trabajando». */
+  private readonly keptRunning = signal<string | null>(null);
+  readonly forgotten = computed(
+    () =>
+      this.status() !== 'idle' &&
+      this.elapsed() >= this.forgottenHours() * 3600 &&
+      this.keptRunning() !== this.openSince(),
+  );
+  readonly forgottenLabel = computed(() => forgottenElapsed(this.elapsed()));
+
+  keepRunning(): void {
+    this.keptRunning.set(this.openSince());
   }
 
   private loadGoal(): void {
@@ -212,6 +243,7 @@ export class Timer implements OnInit, OnDestroy {
         // Refresca el trabajo cerrado de hoy en cada transición (start/pausa/reanudar/stop)
         this.loadToday();
 
+        this.openSince.set(entry?.startTime ?? null);
         if (!entry) {
           this.status.set('idle');
           this.elapsed.set(0);

@@ -1,4 +1,33 @@
 <div class="space-y-8">
+  <!-- BL-31: temporizador olvidado -->
+  @if (forgotten()) {
+    <div role="alert" class="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border-2 border-yellow bg-yellow/15 p-5">
+      <div class="flex-1">
+        <p class="font-display font-semibold text-lg">¿Se te olvidó el temporizador?</p>
+        <p class="text-sm text-muted-foreground">
+          Llevas {{ forgottenLabel() }} {{ status() === 'paused' ? 'en pausa' : 'con el temporizador en marcha' }}.
+          Si ya terminaste, detenlo y corrige la hora de fin desde el
+          <a routerLink="/dashboard/calendar" class="text-coral underline">calendario</a>.
+        </p>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <button
+          type="button"
+          (click)="keepRunning()"
+          class="px-4 py-2 rounded-lg font-semibold border-2 border-border bg-card hover:border-primary transition-all"
+        >
+          Sigo trabajando
+        </button>
+        <button
+          type="button"
+          (click)="stop()"
+          class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-coral to-yellow text-white hover:opacity-90 transition-all"
+        >
+          Detener ahora
+        </button>
+      </div>
+    </div>
+  }
   <!-- Timer Section -->
   <div
     class="bg-gradient-to-br from-card via-card to-coral/50 border border-border rounded-xl overflow-hidden relative shadow-sm"

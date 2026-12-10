@@ -64,6 +64,22 @@ namespace Zezame.Api.Email {
             return new OutgoingEmail(to, "Restablece tu contraseña de Zezame", html, text);
         }
 
+        /// <summary>BL-31: «llevas 10 h con el temporizador en marcha».</summary>
+        public static OutgoingEmail ForgottenTimer(string to, string userName, string elapsed, bool paused, string timerUrl) {
+            var what = paused ? "en pausa" : "con el temporizador en marcha";
+            var html = Layout(
+                accent: "#FFD166, #FF7A59",
+                icon: "⏰",
+                title: "¿Se te olvidó el temporizador?",
+                body: $@"<p style='margin:0 0 16px 0;'>Hola, <strong>{Enc(userName)}</strong>.</p>
+                         <p style='margin:0 0 16px 0;'>Llevas <strong>{Enc(elapsed)}</strong> {what}. Si ya terminaste, detenlo y corrige la hora de fin desde el calendario para que tus horas sean reales.</p>",
+                buttonLabel: "Ir al temporizador",
+                url: timerUrl,
+                footnote: "Si sigues trabajando, puedes ignorar este correo. Solo te avisamos una vez por cada registro.");
+            var text = $"Hola, {userName}.\nLlevas {elapsed} {what}. Si ya terminaste, detenlo y corrige la hora de fin:\n{timerUrl}";
+            return new OutgoingEmail(to, $"¿Sigues trabajando? Llevas {elapsed} {what}", html, text);
+        }
+
         public static string RoleLabel(OrganizationRole role) => role switch {
             OrganizationRole.Owner => "Propietario",
             OrganizationRole.Admin => "Administrador",

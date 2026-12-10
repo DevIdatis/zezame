@@ -60,6 +60,12 @@ namespace Zezame.Infrastructure.Repositories {
                 .Include(te => te.Activity)
                 .FirstOrDefaultAsync();
 
+        public async Task<IReadOnlyList<TimeEntry>> GetOpenStartedBeforeAsync(DateTime cutoffUtc)
+            => await _dbSet.IgnoreQueryFilters().AsNoTracking()
+                .Where(te => te.EndTime == null && !te.IsDeleted && te.StartTime <= cutoffUtc)
+                .Include(te => te.User)
+                .ToListAsync();
+
         public async Task<IReadOnlyList<TimeEntry>> GetOpenByUsersAsync(IReadOnlyCollection<Guid> userIds)
             => await _dbSet.AsNoTracking()
                 .Where(te => userIds.Contains(te.UserId) && te.EndTime == null && !te.IsDeleted)

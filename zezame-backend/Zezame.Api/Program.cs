@@ -283,6 +283,10 @@ builder.Services.AddScoped<IAccountRemovalRepository, AccountRemovalRepository>(
 // Anonimiza a diario las bajas cuyo plazo de conservación terminó (no en los tests).
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<RetentionAnonymizationJob>();
+// BL-31: aviso de temporizador olvidado (cada 10 min; no en los tests).
+builder.Services.AddScoped<ForgottenTimerService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<ForgottenTimerJob>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ActivityService>();
 builder.Services.AddScoped<TimeService>();

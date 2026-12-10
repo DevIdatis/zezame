@@ -16,6 +16,11 @@ namespace Zezame.Domain.Interfaces {
         Task<TimeEntry?> GetActiveByUserAsync(Guid userId);
 
         /// <summary>Entradas abiertas (trabajo o pausa) de esas personas, con proyecto y tarea.</summary>
+        /// <summary>
+        /// BL-31: registros abiertos (trabajo o pausa) que empezaron antes de ese instante, de
+        /// todas las organizaciones (lo usa la tarea programada, sin tenant), con su usuario.
+        /// </summary>
+        Task<IReadOnlyList<TimeEntry>> GetOpenStartedBeforeAsync(DateTime cutoffUtc);
         Task<IReadOnlyList<TimeEntry>> GetOpenByUsersAsync(IReadOnlyCollection<Guid> userIds);
 
         /// <summary>Último fin de entrada (desde <paramref name="sinceUtc"/>) de cada persona.</summary>
