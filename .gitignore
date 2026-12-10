@@ -80,3 +80,10 @@ db/backups/
 
 #Plantilla de paginas
 plantilla-zezame/*
+# =========================================
+#  E2E (Playwright, BL-25)
+# =========================================
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/

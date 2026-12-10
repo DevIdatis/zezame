@@ -1,0 +1,62 @@
+# Pruebas E2E y auditoría de la API (BL-25)
+
+Dos comprobaciones de extremo a extremo que se ejecutan en CI (`.github/workflows/ci.yml`, trabajo `e2e`)
+y que también se pueden lanzar en local.
+
+| Qué | Dónde | Cubre |
+|---|---|---|
+| Pruebas E2E (Playwright, Chromium) | `e2e/tests/` | Alta de una organización y nuevo inicio de sesión · temporizador (empezar, recargar, pausar, reanudar, detener) · informe por persona con el escenario de cálculo y exportación a Excel · resumen mensual |
+| Auditoría de la API | `docs/QA/scripts/api_audit.py` | ~150 comprobaciones: autenticación, roles, aislamiento entre organizaciones, tareas, registros, informes, exportaciones, seguridad |
+| Escenario de cálculo | `zezame-backend/Zezame.Tests/CalculationScenarioTests.cs` | El resultado conocido de la auditoría (§6) en todos los informes; corre con `dotnet test` |
+
+> **Solo contra una base de datos vacía y de pruebas.** Ambas crean organizaciones y usuarios.
+> `api_audit.py` usa cuentas fijas (`owner.a@zezame.test`…): necesita una base recién creada.
+
+## En local
+
+Requisitos: Docker, .NET 8, Node 22, Python 3.10+.
+
+1. Una base PostgreSQL de usar y tirar, con las migraciones aplicadas:
+
+   ```powershell
+   docker run -d --name zezame-e2e-db -e POSTGRES_USER=zezame -e POSTGRES_DB=zezame_e2e -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:5434:5432 postgres:18
+   $env:ConnectionStrings__Default = "Host=127.0.0.1;Port=5434;Database=zezame_e2e;Username=zezame"
+   dotnet run --project zezame-backend/Zezame.Migrator
+   ```
+
+2. Pruebas E2E. Playwright arranca la API (perfil `https`, emails al log) y el frontend (`ng serve`)
+   si no están ya en marcha:
+
+   ```powershell
+   cd e2e
+   npm ci
+   npx playwright install chromium
+   npx playwright test
+   ```
+
+   La contraseña de las cuentas de prueba se genera en cada ejecución (o `E2E_PASSWORD`).
+   Informe HTML: `npx playwright show-report`.
+
+3. Auditoría de la API (sobre una base recién creada; necesita la API con el log en un fichero para
+   leer los enlaces de invitación y de recuperación, y un administrador de plataforma de prueba):
+
+   ```powershell
+   $env:ZEZAME_PLATFORM_ADMIN_PASSWORD = "<contraseña de prueba>"
+   dotnet run --project zezame-backend/Zezame.Migrator -- create-platform-admin --email platform.qa@zezame.test --name "Plataforma QA"
+   $env:Email__Provider = "Log"; $env:RateLimiting__AuthPermitLimit = "500"; $env:RateLimiting__ApiPermitLimit = "5000"
+   dotnet run --project zezame-backend/Zezame.Api --launch-profile https > api.log
+   # en otra terminal:
+   $env:QA_PASSWORD = "<la misma contraseña de prueba>"; $env:QA_API_LOG = "api.log"; $env:QA_SKIP_SLOW = "1"
+   python docs/QA/scripts/api_audit.py
+   ```
+
+   Termina con código 1 si alguna comprobación falla. Las limitaciones conocidas y ya planificadas
+   salen como `KNOWN` con su elemento del roadmap (hoy: `API-AUTH-20`, revocación inmediata del
+   access token, BL-36) y no hacen fallar; cuando se resuelvan, quita la marca `known=`.
+
+## Mantenimiento
+
+- Un cambio de comportamiento intencionado que rompa `api_audit.py` o el escenario de cálculo se
+  corrige actualizando la expectativa **en el mismo cambio**, explicando por qué.
+- Los selectores de Playwright usan textos y nombres accesibles (`getByRole`, `getByLabel`):
+  si cambias un texto visible, actualiza la prueba.

@@ -1,0 +1,176 @@
+# Integración continua de Zezame (BL-25).
+#
+#  - backend:  tests de la API (xUnit + Testcontainers), incluido el escenario de cálculo
+#              de la auditoría (CalculationScenarioTests).
+#  - frontend: tests unitarios (Karma, Chrome headless) y compilación de producción.
+#  - e2e:      con PostgreSQL efímero, API y frontend reales:
+#                1) docs/QA/scripts/api_audit.py (auditoría de la API: permisos, multi-tenant,
+#                   cálculos, seguridad); falla si alguna comprobación falla.
+#                2) pruebas E2E con Playwright (onboarding, temporizador e informes).
+#
+# No usa secretos: la base es de usar y tirar y las contraseñas de prueba se generan en cada ejecución.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend:
+    name: Backend (xUnit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Tests de la API (Testcontainers levanta PostgreSQL)
+        working-directory: zezame-backend
+        run: dotnet test Zezame.Tests --logger "trx;LogFileName=backend.trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-tests
+          path: zezame-backend/Zezame.Tests/TestResults/
+
+  frontend:
+    name: Frontend (Karma y build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: zezame-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: zezame-frontend/package-lock.json
+      - run: npm ci
+      # Ubuntu 24.04 restringe los espacios de nombres que usa el sandbox de Chrome.
+      - name: Permitir el sandbox de Chrome
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Tests unitarios
+        run: npx ng test --watch=false --browsers=ChromeHeadless
+      - name: Compilación de producción
+        run: npm run build:prod -- --define "ZEZAME_API_ORIGIN='https://api.ci.invalid'"
+
+  e2e:
+    name: Auditoría de la API y E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: zezame
+          POSTGRES_DB: zezame_e2e
+          # Base efímera, solo accesible dentro de la máquina de CI.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U zezame" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ConnectionStrings__Default: Host=localhost;Port=5432;Database=zezame_e2e;Username=zezame
+      Email__Provider: Log
+      RESEND_APITOKEN: ""
+      Stripe__SecretKey: ""
+      Stripe__WebhookSecret: ""
+      RateLimiting__AuthPermitLimit: "500"
+      RateLimiting__ApiPermitLimit: "5000"
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            zezame-frontend/package-lock.json
+            e2e/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Contraseña de prueba de esta ejecución
+        run: |
+          pw="Qa$(openssl rand -hex 10)Zz9"
+          echo "::add-mask::$pw"
+          echo "QA_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "ZEZAME_PLATFORM_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=$pw" >> "$GITHUB_ENV"
+
+      - name: Compilar la API y crear el certificado de desarrollo
+        working-directory: zezame-backend
+        run: |
+          dotnet build Zezame.Api
+          dotnet build Zezame.Migrator
+          dotnet dev-certs https
+
+      - name: Migraciones y administrador de plataforma de prueba
+        working-directory: zezame-backend
+        run: |
+          dotnet run --project Zezame.Migrator --no-build
+          dotnet run --project Zezame.Migrator --no-build -- create-platform-admin --email platform.qa@zezame.test --name "Plataforma QA"
+
+      - name: Arrancar la API (emails al log)
+        working-directory: zezame-backend
+        run: |
+          nohup dotnet run --project Zezame.Api --launch-profile https --no-build > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -skf https://localhost:7107/health/live && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+
+      - name: Auditoría de la API (api_audit.py)
+        working-directory: docs/QA/scripts
+        env:
+          QA_API_LOG: ${{ runner.temp }}/api.log
+          QA_OUT: ${{ runner.temp }}/api_audit_results.json
+          QA_SKIP_SLOW: "1"
+          PYTHONIOENCODING: utf-8
+        run: python -I api_audit.py
+
+      - name: Dependencias del frontend y de las E2E
+        run: |
+          npm ci --prefix zezame-frontend
+          npm ci --prefix e2e
+          npx --prefix e2e playwright install --with-deps chromium
+
+      - name: Pruebas E2E (Playwright)
+        working-directory: e2e
+        env:
+          CI: "true"
+        run: |
+          npm run typecheck
+          npx playwright test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-informes
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            ${{ runner.temp }}/api_audit_results.json
+            ${{ runner.temp }}/api.log
+          if-no-files-found: ignore

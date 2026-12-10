@@ -1,0 +1,15 @@
+{
+  "name": "zezame-e2e",
+  "private": true,
+  "description": "Pruebas extremo a extremo (Playwright) de Zezame: onboarding, temporizador e informes (BL-25).",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}
