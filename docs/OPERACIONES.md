@@ -133,3 +133,18 @@ Comprobar que los recuentos son coherentes con producción y que el último regi
 | `REVERSE_PROXY_IPS` | IPs concretas del proxy de confianza |
 
 Para la red Docker del proxy: `docker network inspect zezame_zezame-network` → `Subnet`.
+
+## App instalable (PWA, BL-39)
+
+- Ficheros en `zezame-frontend/public/`: `manifest.webmanifest`, `sw.js`, `offline.html` e `icons/`.
+  El servidor (`src/server.ts`) los sirve con `Cache-Control: no-cache` (salvo los iconos), así
+  que una versión nueva llega a los usuarios en su siguiente visita.
+- El service worker **no guarda en caché datos**: no toca `/api/` ni otros orígenes, y las
+  páginas van siempre a la red. Solo guarda los ficheros estáticos con hash y los iconos, y muestra
+  `offline.html` si no hay conexión.
+- Requiere https (o `localhost`). Con http no se registra y la web funciona igual, sin instalación.
+- **Para retirarlo** si diera problemas: publicar un `sw.js` que solo haga
+  `self.addEventListener('install', () => self.skipWaiting());` y
+  `self.addEventListener('activate', () => self.registration.unregister());`.
+  Los navegadores lo recogen en la siguiente visita.
+- Si cambian los iconos, cambia también su nombre (se sirven con caché de un año).

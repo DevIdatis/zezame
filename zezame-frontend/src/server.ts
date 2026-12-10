@@ -32,6 +32,11 @@ app.use(
     maxAge: '1y',
     index: false,
     redirect: false,
+    // BL-39: el service worker, el manifiesto y la página sin conexión no llevan hash en el
+    // nombre: se revalidan siempre para que una versión nueva llegue al momento.
+    setHeaders: (res, path) => {
+      if (/[\\/](sw\.js|manifest\.webmanifest|offline\.html)$/.test(path)) res.setHeader('Cache-Control', 'no-cache');
+    },
   }),
 );
 
