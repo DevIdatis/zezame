@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { InstallPrompt } from '../core/pwa';
+import { OfflineBanner } from '../shared/offline-banner/offline-banner';
 import {
   LucideAngularModule,
   Clock,
@@ -17,6 +19,7 @@ import {
   Users,
   CreditCard,
   Building,
+  Download,
   LucideIconData,
 } from 'lucide-angular';
 import { AuthService } from '../core/services/auth.service';
@@ -44,12 +47,14 @@ interface UserCard {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterOutlet, RouterLink, LucideAngularModule, NotificationBell, UserAvatar],
+  imports: [RouterOutlet, RouterLink, LucideAngularModule, NotificationBell, UserAvatar, OfflineBanner],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
 export class Dashboard {
   private auth = inject(AuthService);
+  // BL-39: «Instalar la app» aparece solo cuando el navegador lo permite.
+  readonly pwa = inject(InstallPrompt);
   private router = inject(Router);
   private readonly authorization = inject(AuthorizationService);
 
@@ -61,6 +66,7 @@ export class Dashboard {
     TrendingUp,
     Settings,
     LogOut,
+    Download,
     Bell,
     Search,
       Menu,

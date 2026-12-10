@@ -52,8 +52,8 @@ export class FeatureSection {
     },
     {
       icon: Smartphone,
-      title: 'Desde el navegador',
-      description: 'Sin instalar nada: funciona en el ordenador, la tablet o el móvil.',
+      title: 'En el navegador o como app',
+      description: 'Funciona en el ordenador, la tablet o el móvil, y puedes instalarla en la pantalla de inicio.',
       color: 'text-cyan',
       bgColor: 'bg-cyan/10',
     },
