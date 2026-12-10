@@ -14,6 +14,12 @@ namespace Zezame.Domain.Interfaces {
         /// </summary>
         Task<IReadOnlyList<TimeEntry>> GetOverlappingAsync(Guid? userId, DateTime fromUtc, DateTime toUtc);
         Task<TimeEntry?> GetActiveByUserAsync(Guid userId);
+
+        /// <summary>Entradas abiertas (trabajo o pausa) de esas personas, con proyecto y tarea.</summary>
+        Task<IReadOnlyList<TimeEntry>> GetOpenByUsersAsync(IReadOnlyCollection<Guid> userIds);
+
+        /// <summary>Último fin de entrada (desde <paramref name="sinceUtc"/>) de cada persona.</summary>
+        Task<IReadOnlyDictionary<Guid, DateTime>> GetLastEndByUsersAsync(IReadOnlyCollection<Guid> userIds, DateTime sinceUtc);
         Task<IEnumerable<TimeEntry>> GetByProjectAsync(Guid projectId);
         Task<IEnumerable<TimeEntry>> GetByActivityAsync(Guid activityId);
 

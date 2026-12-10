@@ -60,6 +60,21 @@ namespace Zezame.Infrastructure.Repositories {
                 .Include(te => te.Activity)
                 .FirstOrDefaultAsync();
 
+        public async Task<IReadOnlyList<TimeEntry>> GetOpenByUsersAsync(IReadOnlyCollection<Guid> userIds)
+            => await _dbSet.AsNoTracking()
+                .Where(te => userIds.Contains(te.UserId) && te.EndTime == null && !te.IsDeleted)
+                .OrderByDescending(te => te.StartTime)
+                .Include(te => te.Project)
+                .Include(te => te.Activity)
+                .ToListAsync();
+
+        public async Task<IReadOnlyDictionary<Guid, DateTime>> GetLastEndByUsersAsync(IReadOnlyCollection<Guid> userIds, DateTime sinceUtc)
+            => await _dbSet.AsNoTracking()
+                .Where(te => userIds.Contains(te.UserId) && te.EndTime != null && te.EndTime >= sinceUtc && !te.IsDeleted)
+                .GroupBy(te => te.UserId)
+                .Select(g => new { g.Key, Last = g.Max(te => te.EndTime!.Value) })
+                .ToDictionaryAsync(x => x.Key, x => x.Last);
+
         public async Task<IEnumerable<TimeEntry>> GetByProjectAsync(Guid projectId)
             => await _dbSet
                 .Where(te => te.ProjectId == projectId && !te.IsDeleted)

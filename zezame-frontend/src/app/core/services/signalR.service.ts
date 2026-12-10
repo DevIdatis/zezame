@@ -15,6 +15,7 @@ export class SignalRService {
   private pause$ = new Subject<void>();
   private stop$ = new Subject<void>();
   private resume$ = new Subject<void>();
+  private teamStatus$ = new Subject<void>();
 
   constructor() {
     this.hub = new HubConnectionBuilder()
@@ -28,6 +29,10 @@ export class SignalRService {
     this.hub.on('TimerPaused', () => this.pause$.next());
     this.hub.on('TimerStopped', () => this.stop$.next());
     this.hub.on('TimerResumed', () => this.resume$.next());
+    // BL-29: aviso sin datos de que el estado del equipo ha cambiado (solo responsables).
+    this.hub.on('TeamStatusChanged', () => this.teamStatus$.next());
+    // Tras una reconexión pudo cambiar algo sin aviso: que se vuelva a pedir.
+    this.hub.onreconnected(() => this.teamStatus$.next());
 
     if (!this.isBrowser) return;
 
@@ -64,5 +69,9 @@ export class SignalRService {
 
   onTimerResumed(fn: () => void) {
     return this.resume$.subscribe(fn);
+  }
+
+  onTeamStatusChanged(fn: () => void) {
+    return this.teamStatus$.subscribe(fn);
   }
 }

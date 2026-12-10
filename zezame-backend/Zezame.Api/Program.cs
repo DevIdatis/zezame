@@ -289,6 +289,7 @@ builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<TimeAccessService>();
 builder.Services.AddScoped<RequestTimeZone>();
 builder.Services.AddScoped<RangeReportService>();
+builder.Services.AddScoped<TeamStatusService>();
 builder.Services.AddScoped<WorkWeekService>();
 builder.Services.AddScoped<NotificationService>();
 

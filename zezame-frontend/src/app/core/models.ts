@@ -429,6 +429,19 @@ export interface PlatformOrganizationDetail {
 export type OrganizationStatusFilter = 'all' | 'active' | 'suspended';
 
 // ===== Informe por persona y rango (GET /api/reports/range). Duraciones en minutos. =====
+/** BL-29: estado de una persona del equipo, derivado de su temporizador. */
+export interface TeamStatus {
+  userId: string;
+  fullName: string;
+  role: string;
+  state: 'working' | 'paused' | 'idle';
+  since: string | null;
+  projectName: string | null;
+  activityName: string | null;
+  description: string | null;
+  lastActivityAt: string | null;
+}
+
 export interface ReportPerson {
   id: string;
   fullName: string;

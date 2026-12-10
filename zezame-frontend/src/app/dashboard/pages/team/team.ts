@@ -34,6 +34,7 @@ import { WorkWeekService } from '../../../core/services/work-week.service';
 import { WorkWeekEditor, minutesLabel } from '../../../shared/work-week-editor/work-week-editor';
 import { INVITATION_STATUS_INFO, ROLE_INFO } from './team-labels';
 import { SelectField, type SelectOption } from '../../../shared/form-controls';
+import { TeamNow } from './components/team-now/team-now';
 
 type Tab = 'members' | 'invitations';
 type InvitationFilter = 'all' | InvitationStatus;
@@ -55,7 +56,7 @@ interface PendingConfirm {
  */
 @Component({
   selector: 'app-team',
-  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor, SelectField],
+  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor, SelectField, TeamNow],
   templateUrl: './team.html',
 })
 export class Team implements OnInit {

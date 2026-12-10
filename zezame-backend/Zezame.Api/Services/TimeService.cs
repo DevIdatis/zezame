@@ -177,6 +177,7 @@ namespace Zezame.Api.Services {
             // Notifica a los clientes conectados
             await _hub.Clients.User(userId.ToString())
                       .SendAsync("TimerStarted", entry.Id, entry.StartTime);
+            await TeamStatusEvents.NotifyAsync(_hub, entry.OrganizationId);
 
             return ToVm(entry);
         }
@@ -224,6 +225,7 @@ namespace Zezame.Api.Services {
 
             await _hub.Clients.User(userId.ToString())
                       .SendAsync("TimerStopped", entry.Id, entry.DurationMin);
+            await TeamStatusEvents.NotifyAsync(_hub, entry.OrganizationId);
 
             return ToVm(entry);
         }
@@ -247,6 +249,7 @@ namespace Zezame.Api.Services {
             await _repo.AddAsync(breakEntry);
 
             await _hub.Clients.User(userId.ToString()).SendAsync("TimerPaused", ToVm(workEntry), ToVm(breakEntry));
+            await TeamStatusEvents.NotifyAsync(_hub, workEntry.OrganizationId);
             return ToVm(breakEntry);
         }
 
@@ -278,6 +281,7 @@ namespace Zezame.Api.Services {
             await _repo.AddAsync(workEntry);
 
             await _hub.Clients.User(userId.ToString()).SendAsync("TimerResumed", ToVm(breakEntry), ToVm(workEntry));
+            await TeamStatusEvents.NotifyAsync(_hub, workEntry.OrganizationId);
             return ToVm(workEntry);
         }
 
