@@ -44,7 +44,7 @@ namespace Zezame.Api.Models.DTOs {
 
 namespace Zezame.Api.Models.DTOs {
     // ===== Informe por persona y rango de fechas (BL-12). Duraciones en minutos enteros. =====
-    public record ReportPersonDto(Guid Id, string FullName, string Email, string Role, bool IsActive);
+    public record ReportPersonDto(Guid Id, string FullName, string Email, string Role, bool IsActive, bool Removed = false);
 
     /// <summary>TargetMinutes: jornada prevista ese día según la jornada de la persona.</summary>
     public record RangeDayDto(DateOnly Date, int WorkMinutes, int BreakMinutes, DateTime? FirstStart, DateTime? LastEnd, int TargetMinutes = 0);

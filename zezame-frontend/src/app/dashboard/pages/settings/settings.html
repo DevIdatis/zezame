@@ -296,6 +296,93 @@
               }
             </div>
 
+            <!-- Tus datos (RGPD): portabilidad y supresión -->
+            <div class="p-4 rounded-xl bg-muted/50">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                  <div class="w-10 h-10 rounded-xl bg-cyan/10 flex items-center justify-center">
+                    <lucide-icon [img]="icons.Download" class="w-5 h-5 text-cyan"></lucide-icon>
+                  </div>
+                  <div>
+                    <p class="font-medium text-foreground">Descargar mis datos</p>
+                    <p class="text-sm text-muted-foreground">Tu perfil, tus registros de jornada y tus tareas, en un archivo JSON.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  (click)="downloadMyData()"
+                  [disabled]="exporting()"
+                  class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50 shrink-0"
+                >
+                  {{ exporting() ? 'Preparando…' : 'Descargar' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl border border-coral/30 bg-coral/5">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                  <div class="w-10 h-10 rounded-xl bg-coral/10 flex items-center justify-center">
+                    <lucide-icon [img]="icons.UserX" class="w-5 h-5 text-coral"></lucide-icon>
+                  </div>
+                  <div>
+                    <p class="font-medium text-foreground">Darme de baja</p>
+                    <p class="text-sm text-muted-foreground">Cierra tu cuenta y borra tus datos de contacto. Es definitivo.</p>
+                  </div>
+                </div>
+                @if (!isOwner()) {
+                  <button
+                    type="button"
+                    (click)="showLeave.set(!showLeave()); leaveError.set(null)"
+                    class="border border-coral/40 text-coral px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-coral/10 transition-colors shrink-0"
+                  >
+                    Darme de baja
+                  </button>
+                }
+              </div>
+              @if (isOwner()) {
+                <p class="mt-3 text-sm text-muted-foreground">
+                  Eres el propietario de la organización: antes de darte de baja, transfiere la propiedad a otra persona en
+                  <a routerLink="/dashboard/team" class="text-coral underline">Equipo</a>. Para cerrar la organización entera,
+                  escríbenos como indican las <a routerLink="/terminos" class="text-coral underline">condiciones</a>.
+                </p>
+              } @else if (showLeave()) {
+                <form class="mt-4 space-y-3 pt-4 border-t border-border/50" (submit)="$event.preventDefault(); leaveAccount()">
+                  <p class="text-sm text-muted-foreground">
+                    Perderás el acceso al momento y se borrarán tu email, tu contraseña, tus notificaciones y tus preferencias.
+                    Tu <strong class="text-foreground">registro de jornada</strong> no se borra: tu empresa debe conservarlo 4 años
+                    (art. 34.9 del Estatuto de los Trabajadores) y, pasado ese plazo, se anonimiza. Si lo quieres, descarga antes tus datos.
+                  </p>
+                  <div class="space-y-2">
+                    <label for="leave-password" class="text-sm font-medium">Confirma con tu contraseña</label>
+                    <input
+                      id="leave-password"
+                      type="password"
+                      autocomplete="current-password"
+                      [value]="leavePassword()"
+                      (input)="leavePassword.set($any($event.target).value)"
+                      class="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
+                    />
+                  </div>
+                  @if (leaveError()) {
+                    <p role="alert" class="text-sm text-coral">{{ leaveError() }}</p>
+                  }
+                  <div class="flex justify-end gap-2">
+                    <button type="button" (click)="showLeave.set(false)" class="h-9 px-3 rounded-lg border border-border text-sm hover:bg-muted">
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      [disabled]="leaving() || !leavePassword()"
+                      class="h-9 px-3 rounded-lg bg-coral text-white text-sm font-semibold disabled:opacity-50"
+                    >
+                      {{ leaving() ? 'Dando de baja…' : 'Darme de baja definitivamente' }}
+                    </button>
+                  </div>
+                </form>
+              }
+            </div>
+
           </div>
         </div>
       }

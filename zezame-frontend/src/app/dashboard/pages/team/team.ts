@@ -9,6 +9,7 @@ import {
   Mail,
   RefreshCw,
   Ban,
+  UserX,
   RotateCcw,
   Crown,
   Search,
@@ -63,7 +64,7 @@ export class Team implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly workWeeks = inject(WorkWeekService);
 
-  readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search, Briefcase };
+  readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search, Briefcase, UserX };
   readonly roleInfo = ROLE_INFO;
   readonly statusInfo = INVITATION_STATUS_INFO;
 
@@ -262,6 +263,40 @@ export class Team implements OnInit {
       tone: 'danger',
       action: () => this.members$.deactivate(m.id),
       success: `${m.fullName} ha sido desactivada.`,
+    });
+  }
+
+  // ---------- Baja definitiva (RGPD) ----------
+  readonly removeTarget = signal<Member | null>(null);
+  readonly removeAnonymizeNow = signal(false);
+  readonly removeBusy = signal(false);
+
+  askRemove(m: Member): void {
+    this.removeAnonymizeNow.set(false);
+    this.removeTarget.set(m);
+  }
+
+  confirmRemove(): void {
+    const m = this.removeTarget();
+    if (!m) return;
+    this.removeBusy.set(true);
+    this.members$.remove(m.id, this.removeAnonymizeNow()).subscribe({
+      next: (res) => {
+        this.removeBusy.set(false);
+        this.removeTarget.set(null);
+        this.notify(
+          'success',
+          res.anonymized
+            ? `${m.fullName} ha sido dada de baja y sus datos personales se han anonimizado.`
+            : `${m.fullName} ha sido dada de baja. Su nombre se conserva con su registro de jornada hasta ${new Date(res.retainUntil!).toLocaleDateString('es-ES')}.`,
+        );
+        this.load();
+      },
+      error: (e) => {
+        this.removeBusy.set(false);
+        this.removeTarget.set(null);
+        this.notify('error', apiErrorMessage(e, 'No se pudo dar de baja.'));
+      },
     });
   }
 

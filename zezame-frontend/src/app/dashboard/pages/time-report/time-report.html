@@ -67,7 +67,7 @@
           >
             <option value="" [selected]="!userId()">Yo</option>
             @for (person of people(); track person.id) {
-              <option [value]="person.id" [selected]="person.id === userId()">{{ person.fullName }}{{ person.isActive ? '' : ' (desactivado)' }}</option>
+              <option [value]="person.id" [selected]="person.id === userId()">{{ person.fullName }}{{ person.isActive || person.removed ? '' : ' (desactivado)' }}</option>
             }
           </select>
         </label>

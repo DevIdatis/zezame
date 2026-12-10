@@ -249,6 +249,17 @@
                       Reactivar
                     </button>
                   }
+                  <button
+                    type="button"
+                    (click)="askRemove(m)"
+                    [disabled]="busyId() === m.id"
+                    [attr.aria-label]="'Dar de baja a ' + m.fullName"
+                    title="Dar de baja (eliminar)"
+                    class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+                  >
+                    <lucide-icon [img]="icons.UserX" class="w-4 h-4"></lucide-icon>
+                    <span class="hidden xl:inline">Dar de baja</span>
+                  </button>
                 }
 
                 @if (canAdminister() && m.isActive) {
@@ -385,6 +396,64 @@
   (closed)="inviteOpen.set(false)"
   (invited)="onInvited($event)"
 />
+
+<!-- Baja definitiva (RGPD) -->
+@if (removeTarget(); as rt) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" (click)="removeTarget.set(null)">
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="remove-title"
+      aria-describedby="remove-desc"
+      class="relative w-full max-w-lg bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="removeTarget.set(null)"
+    >
+      <div class="absolute inset-x-0 top-0 h-1.5 bg-coral"></div>
+      <div class="p-7 space-y-4">
+        <h2 id="remove-title" class="text-lg font-display font-semibold">¿Dar de baja a {{ rt.fullName }}?</h2>
+        <div id="remove-desc" class="text-sm text-muted-foreground space-y-2">
+          <p>Es definitivo. Al instante:</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>pierde el acceso, se cierran sus sesiones y libera su plaza;</li>
+            <li>se borran su email, contraseña, notificaciones y preferencias, y sale de sus proyectos;</li>
+            <li>sus tareas abiertas quedan sin asignar.</li>
+          </ul>
+          <p>
+            Su <strong class="text-foreground">registro de jornada se conserva</strong>: la ley obliga a la empresa a guardarlo
+            4 años (art. 34.9 del Estatuto de los Trabajadores). Mientras tanto solo se guarda su nombre junto a sus horas,
+            y podrás consultarlo y exportarlo en Reportes. Pasado ese plazo se anonimiza solo.
+          </p>
+        </div>
+        <label class="flex items-start gap-2 text-sm rounded-lg bg-muted/50 p-3">
+          <input
+            type="checkbox"
+            class="mt-0.5"
+            [checked]="removeAnonymizeNow()"
+            (change)="removeAnonymizeNow.set($any($event.target).checked)"
+          />
+          <span>
+            Anonimizar ya también su nombre. Hazlo solo si ya has guardado su registro de jornada o no estás obligado a
+            conservarlo: sus horas quedarán como «Persona dada de baja».
+          </span>
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" (click)="removeTarget.set(null)" class="h-10 px-4 rounded-xl border border-border text-sm hover:bg-muted">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="confirmRemove()"
+            [disabled]="removeBusy()"
+            class="h-10 px-4 rounded-xl bg-coral text-white text-sm font-semibold disabled:opacity-50"
+          >
+            {{ removeBusy() ? 'Dando de baja…' : 'Dar de baja' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
 
 <app-confirm-dialog
   [open]="confirm() !== null"

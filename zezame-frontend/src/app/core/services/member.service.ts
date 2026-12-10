@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AssignableRole, Member, SeatUsage } from '../models';
+import { AccountRemoval, AssignableRole, Member, SeatUsage } from '../models';
 
 /** Personas de la organización. Las reglas de permisos las aplica el backend. */
 @Injectable({ providedIn: 'root' })
@@ -28,6 +28,11 @@ export class MemberService {
 
   reactivate(id: string): Observable<Member> {
     return this.http.post<Member>(`${this.api}/${id}/reactivate`, {});
+  }
+
+  /** Baja definitiva (RGPD). anonymizeNow: no conservar el nombre con su registro de jornada. */
+  remove(id: string, anonymizeNow: boolean): Observable<AccountRemoval> {
+    return this.http.delete<AccountRemoval>(`${this.api}/${id}`, { params: { anonymizeNow } });
   }
 
   transferOwnership(newOwnerId: string): Observable<void> {

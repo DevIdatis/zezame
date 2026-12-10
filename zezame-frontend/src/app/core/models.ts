@@ -80,6 +80,12 @@ export interface Member {
   isCurrentUser: boolean;
 }
 
+/** Resultado de una baja (RGPD): anonimizada ya o nombre conservado hasta retainUntil. */
+export interface AccountRemoval {
+  anonymized: boolean;
+  retainUntil: string | null;
+}
+
 /** Uso de plazas. limit/available null = ilimitadas. */
 export interface SeatUsage {
   limit: number | null;
@@ -429,6 +435,8 @@ export interface ReportPerson {
   email: string;
   role: string;
   isActive: boolean;
+  /** Dada de baja: su registro se conserva; el nombre ya lleva «(baja)» o está anonimizado. */
+  removed?: boolean;
 }
 
 export interface RangeDay {

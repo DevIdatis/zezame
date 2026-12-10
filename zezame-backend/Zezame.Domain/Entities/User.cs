@@ -35,6 +35,13 @@ namespace Zezame.Domain.Entities {
         public string? Language { get; set; }
         // Jornada propia (lunes..domingo, minutos). Null = hereda la de la organización.
         public int[]? WorkWeekMinutes { get; set; }
+        // Baja (RGPD, BL-23). RemovedAt: sin acceso y sin datos de contacto desde entonces.
+        // RetainUntil: el nombre se conserva junto a su registro de jornada hasta esa fecha
+        // (obligación del empleador, art. 34.9 ET: 4 años) y después se anonimiza.
+        // AnonymizedAt: ya no queda ningún dato que identifique a la persona.
+        public DateTime? RemovedAt { get; set; }
+        public DateTime? RetainUntil { get; set; }
+        public DateTime? AnonymizedAt { get; set; }
         // Organización a la que pertenece (null solo para Platform Admin).
         public Guid? OrganizationId { get; set; }
         public Organization? Organization { get; set; }

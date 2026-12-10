@@ -14,7 +14,11 @@ namespace Zezame.Api.Services {
 
         public async Task<IReadOnlyList<ReportPersonDto>> PeopleAsync(Guid viewerId)
             => (await access.VisiblePeopleAsync(viewerId))
-                .Select(u => new ReportPersonDto(u.Id, u.FullName, u.Email, u.Role.ToString(), u.IsActive))
+                // Las bajas siguen visibles para consultar y exportar su registro de jornada
+                // (se conserva 4 años), marcadas y sin el email de sustitución.
+                .Select(u => u.RemovedAt is null
+                    ? new ReportPersonDto(u.Id, u.FullName, u.Email, u.Role.ToString(), u.IsActive)
+                    : new ReportPersonDto(u.Id, u.AnonymizedAt is null ? $"{u.FullName} (baja)" : u.FullName, "", u.Role.ToString(), false, true))
                 .ToList();
 
         public async Task<RangeReportDto> GetAsync(Guid viewerId, Guid? userId, DateOnly from, DateOnly to, string? timeZone) {

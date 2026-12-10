@@ -20,4 +20,10 @@ namespace Zezame.Api.Models.DTOs {
     public record SeatUsageDto(
         int? Limit, int ActiveUsers, int PendingInvitations, int? Available,
         bool OverLimit, string PlanCode, string PlanName);
+
+    /// <summary>Resultado de una baja: anonimizada ya, o nombre conservado hasta RetainUntil.</summary>
+    public record AccountRemovalDto(bool Anonymized, DateTime? RetainUntil);
+
+    /// <summary>Baja de la propia cuenta: se confirma con la contraseña.</summary>
+    public record DeleteMyAccountDto(string Password);
 }

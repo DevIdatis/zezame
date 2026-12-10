@@ -17,6 +17,26 @@ namespace Zezame.Api.Controllers {
             _auth = auth;
         }
 
+        // GET /api/users/me/export — mis datos personales (portabilidad, art. 20 RGPD)
+        [HttpGet("me/export")]
+        public async Task<IActionResult> ExportMe([FromServices] Services.AccountService account) {
+            var data = await account.ExportAsync(UserGuid());
+            var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(data,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true });
+            Response.Headers.CacheControl = "no-store";
+            return File(json, "application/json", $"zezame-mis-datos-{DateTime.UtcNow:yyyy-MM-dd}.json");
+        }
+
+        // DELETE /api/users/me { password } — darme de baja (supresión, art. 17 RGPD)
+        [HttpDelete("me")]
+        public async Task<ActionResult<AccountRemovalDto>> DeleteMe(DeleteMyAccountDto dto,
+            [FromServices] Services.AccountService account, [FromServices] IConfiguration cfg) {
+            var result = await account.RemoveSelfAsync(UserGuid(), dto);
+            // Borra también la cookie de la sesión, como en el logout.
+            Zezame.Api.Security.RefreshTokenCookie.Clear(Response, cfg);
+            return Ok(result);
+        }
+
         [HttpGet("me")]
         public async Task<ActionResult<ProfileDto>> GetMe() {
             var user = await _users.GetByIdAsync(UserGuid())

@@ -4,6 +4,8 @@ import { BehaviorSubject } from 'rxjs';
 export interface ErrorMsg {
   title?: string;
   message: string;
+  /** 'success' para avisos de que algo salió bien (icono de check en lugar de error). */
+  tone?: 'error' | 'success';
 }
 
 @Injectable({ providedIn: 'root' })

@@ -8,7 +8,11 @@
       (click)="$event.stopPropagation()"
     >
       <div class="flex items-center gap-3 mb-4">
-        <lucide-icon [img]="icons.XCircle" class="w-8 h-8 text-destructive"></lucide-icon>
+        @if (err.tone === 'success') {
+          <lucide-icon [img]="icons.CheckCircle2" class="w-8 h-8 text-green-500"></lucide-icon>
+        } @else {
+          <lucide-icon [img]="icons.XCircle" class="w-8 h-8 text-destructive"></lucide-icon>
+        }
         <h3 class="text-xl font-bold font-display text-foreground">{{ err.title }}</h3>
       </div>
 

@@ -270,6 +270,12 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<SeatService>();
 builder.Services.AddScoped<PlatformService>();
 builder.Services.AddScoped<MemberService>();
+builder.Services.AddScoped<AccountRemovalService>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<IAccountRemovalRepository, AccountRemovalRepository>();
+// Anonimiza a diario las bajas cuyo plazo de conservación terminó (no en los tests).
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<RetentionAnonymizationJob>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ActivityService>();
 builder.Services.AddScoped<TimeService>();

@@ -22,13 +22,15 @@ namespace Zezame.Api.Services {
         IUnitOfWork unitOfWork,
         SeatService seats,
         ITenantContext tenant,
-        NotificationService notifications) {
+        NotificationService notifications,
+        AccountRemovalService removal) {
 
         public async Task<IEnumerable<MemberDto>> ListAsync(Guid actorId) {
             var orgId = RequireOrganization();
             await RequireActorAsync(orgId, actorId);
             var members = await users.GetAllByOrganization(orgId);
             return members
+                .Where(u => u.RemovedAt is null)
                 .OrderByDescending(u => u.IsActive)
                 .ThenByDescending(u => u.Role)
                 .ThenBy(u => u.FullName)
@@ -93,6 +95,17 @@ namespace Zezame.Api.Services {
             });
         }
 
+        /// <summary>
+        /// Baja definitiva (RGPD). Mismas reglas de jerarquía que desactivar. Con registros horarios,
+        /// el nombre se conserva 4 años salvo que se pida anonimizar ya (anonymizeNow).
+        /// </summary>
+        public async Task<AccountRemovalDto> RemoveAsync(Guid actorId, Guid targetId, bool anonymizeNow) {
+            var orgId = RequireOrganization();
+            var actor = await RequireActorAsync(orgId, actorId);
+            var target = await RequireManageableTargetAsync(orgId, actor, targetId);
+            return await removal.RemoveAsync(target, anonymizeNow);
+        }
+
         public async Task TransferOwnershipAsync(Guid actorId, Guid newOwnerId) {
             var orgId = RequireOrganization();
             var actor = await RequireActorAsync(orgId, actorId);
@@ -134,6 +147,8 @@ namespace Zezame.Api.Services {
             // 404 también para usuarios de otra organización (no se confirma su existencia).
             var target = await users.GetInOrganizationAsync(orgId, targetId)
                 ?? throw new NotFoundException("Usuario no encontrado");
+            if (target.RemovedAt is not null)
+                throw new NotFoundException("Usuario no encontrado");
 
             if (target.Role == OrganizationRole.Owner)
                 throw new ForbiddenException("El propietario de la organización no puede ser modificado.");

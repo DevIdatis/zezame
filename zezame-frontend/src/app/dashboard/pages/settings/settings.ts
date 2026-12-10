@@ -27,6 +27,8 @@ import {
   Lock,
   Smartphone,
   Briefcase,
+  Download,
+  UserX,
   LucideIconData,
 } from 'lucide-angular';
 import { UserService } from 'services/user.service';
@@ -86,6 +88,8 @@ export class Settings implements OnInit {
     Mail,
     Lock,
     Smartphone,
+    Download,
+    UserX,
   };
 
   activeTab = signal<TabId>('profile');
@@ -327,6 +331,57 @@ export class Settings implements OnInit {
   }
 
   // ===== Seguridad =====
+  // ---------- Tus datos (RGPD) ----------
+  readonly exporting = signal(false);
+  readonly showLeave = signal(false);
+  readonly leavePassword = signal('');
+  readonly leaving = signal(false);
+  readonly leaveError = signal<string | null>(null);
+
+  downloadMyData(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.exporting.set(true);
+    this.userService.exportMyData().subscribe({
+      next: (blob) => {
+        this.exporting.set(false);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `zezame-mis-datos-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => {
+        this.exporting.set(false);
+        this.errorModal.open({ title: 'No se pudieron descargar tus datos', message: 'Inténtalo de nuevo en unos minutos.' });
+      },
+    });
+  }
+
+  leaveAccount(): void {
+    const password = this.leavePassword();
+    if (!password) return;
+    this.leaving.set(true);
+    this.leaveError.set(null);
+    this.userService.deleteMyAccount(password).subscribe({
+      next: () => {
+        this.leaving.set(false);
+        this.showLeave.set(false);
+        this.auth.forceLogout();
+        this.errorModal.open({
+          title: 'Te has dado de baja',
+          tone: 'success',
+          message:
+            'Tu cuenta se ha cerrado y tus datos de contacto se han borrado. Tu registro de jornada lo conserva tu empresa el tiempo que exige la ley.',
+        });
+      },
+      error: (e) => {
+        this.leaving.set(false);
+        this.leaveError.set(e.error?.message ?? 'No se pudo completar la baja.');
+      },
+    });
+  }
+
   submitPassword(): void {
     if (this.passwordForm.invalid) {
       this.passwordForm.markAllAsTouched();
@@ -344,6 +399,7 @@ export class Settings implements OnInit {
           this.errorModal.open({
             title: 'Contraseña actualizada',
             message: 'Tu contraseña se ha cambiado correctamente.',
+            tone: 'success',
           });
         },
         error: (e) => {
