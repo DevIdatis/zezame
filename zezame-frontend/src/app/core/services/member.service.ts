@@ -26,6 +26,11 @@ export class MemberService {
     return this.http.post<Member>(`${this.api}/${id}/deactivate`, {});
   }
 
+  /** BL-32: quita la verificación en dos pasos (perdió el móvil y los códigos). */
+  resetTwoFactor(id: string): Observable<Member> {
+    return this.http.delete<Member>(`${this.api}/${id}/two-factor`);
+  }
+
   reactivate(id: string): Observable<Member> {
     return this.http.post<Member>(`${this.api}/${id}/reactivate`, {});
   }

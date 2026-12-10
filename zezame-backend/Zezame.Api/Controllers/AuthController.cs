@@ -44,9 +44,19 @@ namespace Zezame.Api.Controllers {
         public async Task<ActionResult<TokenDto>> Register(RegisterDto dto)
             => Session(await _auth.RegisterAsync(dto));
 
+        // Con verificación en dos pasos responde { twoFactorRequired: true, challenge } y la
+        // sesión se obtiene en login/2fa con el código.
         [HttpPost("login")]
-        public async Task<ActionResult<TokenDto>> Login(LoginDto dto)
-            => Session(await _auth.LoginAsync(dto));
+        public async Task<ActionResult> Login(LoginDto dto) {
+            var outcome = await _auth.LoginAsync(dto);
+            return outcome.Tokens is not null
+                ? Session(outcome.Tokens).Result!
+                : Ok(new TwoFactorRequiredDto(true, outcome.TwoFactorChallenge!));
+        }
+
+        [HttpPost("login/2fa")]
+        public async Task<ActionResult<TokenDto>> LoginTwoFactor(TwoFactorLoginDto dto)
+            => Session(await _auth.LoginTwoFactorAsync(dto));
 
         [HttpPost("refresh")]
         public async Task<ActionResult<TokenDto>> Refresh(

@@ -52,6 +52,7 @@ services:
       ReverseProxy__KnownProxies: ${REVERSE_PROXY_IPS:-}
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-zezame-db};Username=${POSTGRES_USER:-zezame_user};Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
       Jwt__Key: ${JWT_KEY:?Define JWT_KEY en .env (mínimo 32 caracteres aleatorios)}
+      TwoFactor__EncryptionKey: ${TWO_FACTOR_KEY:-}
       RESEND_APITOKEN: ${RESEND_APITOKEN:?Define RESEND_APITOKEN en .env (obligatorio en Production)}
       Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
       Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}

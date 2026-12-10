@@ -9,6 +9,8 @@ import {
   Mail,
   RefreshCw,
   Ban,
+  ShieldCheck,
+  ShieldOff,
   UserX,
   RotateCcw,
   Crown,
@@ -69,7 +71,7 @@ export class Team implements OnInit {
   private readonly workWeeks = inject(WorkWeekService);
   private readonly corrections = inject(CorrectionsService);
 
-  readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search, Briefcase, UserX };
+  readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search, Briefcase, UserX, ShieldCheck, ShieldOff };
   readonly roleInfo = ROLE_INFO;
   readonly statusInfo = INVITATION_STATUS_INFO;
 
@@ -263,6 +265,19 @@ export class Team implements OnInit {
         // Restaura el valor del selector con el estado real.
         this.members.update((list) => [...list]);
       },
+    });
+  }
+
+  /** BL-32: para quien perdió el móvil y los códigos de recuperación. */
+  askResetTwoFactor(m: Member): void {
+    this.confirm.set({
+      title: `¿Quitar la verificación en dos pasos de ${m.fullName}?`,
+      message:
+        'Podrá entrar solo con su contraseña hasta que la vuelva a activar en Ajustes › Seguridad. Hazlo solo si has comprobado que es esa persona quien lo pide.',
+      confirmLabel: 'Quitar',
+      tone: 'danger',
+      action: () => this.members$.resetTwoFactor(m.id),
+      success: `Se ha quitado la verificación en dos pasos de ${m.fullName}.`,
     });
   }
 

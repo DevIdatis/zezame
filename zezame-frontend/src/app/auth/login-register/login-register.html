@@ -62,6 +62,57 @@
         </p>
       </div>
 
+      @if (challenge) {
+        <!-- BL-32: segundo paso del login -->
+        <form (ngSubmit)="submitCode()" class="p-8 pt-4 space-y-5" aria-labelledby="login-2fa-title">
+          <div class="flex items-start gap-3 rounded-xl bg-muted/50 p-4">
+            <lucide-icon [img]="ShieldCheck" class="w-6 h-6 text-cyan shrink-0" aria-hidden="true"></lucide-icon>
+            <div>
+              <p id="login-2fa-title" class="font-semibold">Verificación en dos pasos</p>
+              <p class="text-sm text-muted-foreground">
+                {{ useRecovery ? 'Escribe uno de tus códigos de recuperación (cada uno sirve una sola vez).' : 'Escribe el código de 6 cifras de tu app de autenticación.' }}
+              </p>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <label for="login-2fa-code" class="text-sm font-medium">
+              {{ useRecovery ? 'Código de recuperación' : 'Código' }}
+            </label>
+            <input
+              id="login-2fa-code"
+              name="code"
+              type="text"
+              [attr.inputmode]="useRecovery ? 'text' : 'numeric'"
+              [attr.autocomplete]="useRecovery ? 'off' : 'one-time-code'"
+              [attr.maxlength]="useRecovery ? 11 : 7"
+              [placeholder]="useRecovery ? 'xxxxx-xxxxx' : '123456'"
+              [(ngModel)]="code"
+              [attr.aria-invalid]="codeError ? true : null"
+              [attr.aria-describedby]="codeError ? 'login-2fa-error' : null"
+              class="h-12 w-full rounded-xl border-2 border-border/50 bg-background/50 px-4 text-center text-lg tracking-widest focus:border-coral"
+            />
+            @if (codeError) {
+              <p id="login-2fa-error" role="alert" class="text-sm text-coral">{{ codeError }}</p>
+            }
+          </div>
+          <button
+            type="submit"
+            class="relative w-full h-12 rounded-xl bg-gradient-to-r from-coral via-coral to-yellow text-white font-semibold text-lg shadow-lg shadow-coral/25 transition-all duration-300 disabled:opacity-60"
+          >
+            @if (auth.isLoading$ | async) {
+              <span class="flex items-center justify-center"><span class="btn-loader"></span></span>
+            } @else {
+              Verificar
+            }
+          </button>
+          <div class="flex justify-between text-sm">
+            <button type="button" (click)="backToPassword()" class="text-muted-foreground hover:text-foreground">Volver</button>
+            <button type="button" (click)="toggleRecovery()" class="text-coral font-medium">
+              {{ useRecovery ? 'Usar la app de autenticación' : 'No tengo el móvil: usar un código de recuperación' }}
+            </button>
+          </div>
+        </form>
+      } @else {
       <!-- Form -->
       <form [formGroup]="form" (ngSubmit)="submit()" class="p-8 pt-4 space-y-5">
         @if (isSignUp) {
@@ -215,6 +266,7 @@
           </button>
         </p>
       </form>
+      }
     </div>
   </div>
 }

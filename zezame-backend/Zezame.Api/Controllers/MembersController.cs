@@ -34,6 +34,12 @@ namespace Zezame.Api.Controllers {
         public async Task<ActionResult<MemberDto>> Reactivate(Guid id)
             => Ok(await members.ReactivateAsync(CurrentUserId, id));
 
+        // BL-32: quita la verificación en dos pasos a quien perdió el móvil y los códigos.
+        [HttpDelete("{id:guid}/two-factor")]
+        [Authorize(Policy = "RequireAdmin")]
+        public async Task<ActionResult<MemberDto>> ResetTwoFactor(Guid id)
+            => Ok(await members.ResetTwoFactorAsync(CurrentUserId, id));
+
         // DELETE /api/members/{id}?anonymizeNow=false — baja definitiva (RGPD)
         [HttpDelete("{id:guid}")]
         [Authorize(Policy = "RequireAdmin")]

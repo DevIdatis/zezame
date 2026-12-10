@@ -15,7 +15,7 @@ import {
 } from 'rxjs';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { LoginRequest, RegisterRequest, TokenResponse, User } from '../models';
+import { LoginRequest, RegisterRequest, TokenResponse, TwoFactorChallenge, User, isTwoFactorChallenge } from '../models';
 import { isPlatformBrowser } from '@angular/common';
 import { OrganizationRole } from '../enum/organization-role.enum';
 
@@ -80,10 +80,24 @@ export class AuthService {
     this.restoreSession();
   }
 
-  login(body: LoginRequest): Observable<TokenResponse> {
+  /** Con verificación en dos pasos devuelve el reto: la sesión llega con loginTwoFactor. */
+  login(body: LoginRequest): Observable<TokenResponse | TwoFactorChallenge> {
     this.loading$.next(true);
     return this.http
-      .post<TokenResponse>(`${this.api}/auth/login`, body, { withCredentials: true })
+      .post<TokenResponse | TwoFactorChallenge>(`${this.api}/auth/login`, body, { withCredentials: true })
+      .pipe(
+        tap((res) => {
+          if (!isTwoFactorChallenge(res)) this.handleAuth(res);
+        }),
+        tap({ finalize: () => this.loading$.next(false) }),
+      );
+  }
+
+  /** BL-32: segundo paso del login (código de la app o de recuperación). */
+  loginTwoFactor(challenge: string, code: string): Observable<TokenResponse> {
+    this.loading$.next(true);
+    return this.http
+      .post<TokenResponse>(`${this.api}/auth/login/2fa`, { challenge, code }, { withCredentials: true })
       .pipe(
         tap((res) => this.handleAuth(res)),
         tap({ finalize: () => this.loading$.next(false) }),

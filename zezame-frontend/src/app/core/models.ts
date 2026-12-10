@@ -16,6 +16,29 @@ export interface TokenResponse {
   /** Ya no llega en el cuerpo: la API lo pone en una cookie HttpOnly. */
   refreshToken?: string | null;
 }
+/** BL-32: el login pide el código de la app de autenticación. */
+export interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  challenge: string;
+}
+
+export function isTwoFactorChallenge(value: unknown): value is TwoFactorChallenge {
+  return !!value && typeof value === 'object' && (value as TwoFactorChallenge).twoFactorRequired === true;
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesLeft: number;
+}
+
+export interface TwoFactorSetup {
+  /** Clave en grupos de 4 para teclearla en la app. */
+  manualKey: string;
+  /** otpauth:// — en el móvil abre la app de autenticación. */
+  otpAuthUri: string;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -78,6 +101,8 @@ export interface Member {
   emailConfirmed: boolean;
   createdAt: string;
   isCurrentUser: boolean;
+  /** BL-32: verificación en dos pasos activada. */
+  twoFactorEnabled?: boolean;
 }
 
 /** Resultado de una baja (RGPD): anonimizada ya o nombre conservado hasta retainUntil. */

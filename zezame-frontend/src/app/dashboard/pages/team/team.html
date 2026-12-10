@@ -222,6 +222,12 @@
                 } @else if (!m.emailConfirmed) {
                   <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-yellow/20 text-yellow-700">Email sin verificar</span>
                 }
+                @if (m.twoFactorEnabled) {
+                  <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-cyan/10 text-foreground"
+                    title="Verificación en dos pasos activada">
+                    <lucide-icon [img]="icons.ShieldCheck" class="w-3.5 h-3.5 text-cyan" aria-hidden="true"></lucide-icon> 2 pasos
+                  </span>
+                }
 
                 @if (canManage(m) && m.isActive) {
                   <app-select
@@ -238,6 +244,19 @@
                   </span>
                 }
 
+                @if (canManage(m) && m.twoFactorEnabled) {
+                  <button
+                    type="button"
+                    (click)="askResetTwoFactor(m)"
+                    [disabled]="busyId() === m.id"
+                    [attr.aria-label]="'Quitar la verificación en dos pasos de ' + m.fullName"
+                    title="Quitar la verificación en dos pasos"
+                    class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+                  >
+                    <lucide-icon [img]="icons.ShieldOff" class="w-4 h-4" aria-hidden="true"></lucide-icon>
+                    <span class="hidden xl:inline">Quitar 2 pasos</span>
+                  </button>
+                }
                 @if (canManage(m)) {
                   @if (m.isActive) {
                     <button

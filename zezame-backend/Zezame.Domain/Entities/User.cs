@@ -31,6 +31,15 @@ namespace Zezame.Domain.Entities {
         // tras varios intentos fallidos seguidos, el login queda bloqueado un tiempo.
         public int FailedLoginAttempts { get; set; }
         public DateTime? LockoutEndsAt { get; set; }
+
+        // BL-32: verificación en dos pasos (TOTP). El secreto se guarda cifrado (AES-GCM);
+        // el pendiente es el de una activación sin confirmar. Último paso usado: evita
+        // reutilizar un código. Códigos de recuperación: solo su hash, se borran al usarse.
+        public string? TwoFactorSecret { get; set; }
+        public string? TwoFactorPendingSecret { get; set; }
+        public DateTime? TwoFactorEnabledAt { get; set; }
+        public long? TwoFactorLastStep { get; set; }
+        public string[] TwoFactorRecoveryCodes { get; set; } = [];
         public string? Timezone { get; set; }
         public string? Language { get; set; }
         // Jornada propia (lunes..domingo, minutos). Null = hereda la de la organización.

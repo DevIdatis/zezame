@@ -22,6 +22,7 @@ El build del frontend falla si no se indica la URL de la API (`PUBLIC_API_URL` �
 
 - `ReverseProxy no configurado` — detrás de un proxy, todos los usuarios compartirían el límite de peticiones.
 - `Stripe sin SecretKey o WebhookSecret` — los planes de pago no funcionarán.
+- `TwoFactor:EncryptionKey no definida` — la verificación en dos pasos funciona, pero su clave se deriva de `JWT_KEY`. Define `TWO_FACTOR_KEY` (32+ caracteres) **antes** de que nadie la active y no la cambies después: cambiarla obliga a todos a volver a activarla.
 - `Stripe usa una clave de PRUEBAS` — no se cobrará de verdad.
 
 ### Lo que hay que comprobar a mano en producción

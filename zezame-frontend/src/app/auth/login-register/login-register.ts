@@ -1,6 +1,8 @@
 import {
   Component,
   EventEmitter,
+  Injector,
+  afterNextRender,
   inject,
   Input,
   OnChanges,
@@ -8,10 +10,10 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LucideAngularModule, Eye, EyeOff, Lock, Mail, Sparkles, X } from 'lucide-angular';
+import { LucideAngularModule, Eye, EyeOff, Lock, Mail, Sparkles, X, ShieldCheck } from 'lucide-angular';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
-import { LoginRequest, RegisterRequest } from '../../core/models';
+import { LoginRequest, RegisterRequest, isTwoFactorChallenge } from '../../core/models';
 import { AsyncPipe } from '@angular/common';
 import { PasswordInput, PasswordMatch, passwordsMatch, strongPassword } from '../../shared/password-input/password-input';
 import { ErrorModalService } from '../../core/services/error-modal.service';
@@ -27,6 +29,7 @@ export class LoginRegister implements OnChanges {
   protected auth = inject(AuthService);
   private router = inject(Router);
   private errorModal = inject(ErrorModalService);
+  private injector = inject(Injector);
 
   Eye = Eye;
   EyeOff = EyeOff;
@@ -34,6 +37,14 @@ export class LoginRegister implements OnChanges {
   Mail = Mail;
   Sparkles = Sparkles;
   X = X;
+  ShieldCheck = ShieldCheck;
+
+  /** BL-32: reto del segundo paso (null mientras se pide la contraseña). */
+  challenge: string | null = null;
+  code = '';
+  codeError = '';
+  /** Muestra el campo para un código de recuperación en lugar del de la app. */
+  useRecovery = false;
 
   @Input() isOpen = false;
   @Input() isSignUp = false;
@@ -71,7 +82,17 @@ export class LoginRegister implements OnChanges {
     if (this.form.invalid) return;
     if (!this.isSignUp) {
       this.auth.login(this.form.value as LoginRequest).subscribe({
-        next: () => this.router.navigate(['/dashboard']),
+        next: (res) => {
+          if (isTwoFactorChallenge(res)) {
+            this.challenge = res.challenge;
+            this.code = '';
+            this.codeError = '';
+            this.useRecovery = false;
+            this.focusCode();
+            return;
+          }
+          this.router.navigate(['/dashboard']);
+        },
         error: (e) =>
           this.errorModal.open({
             title: 'No se pudo iniciar sesión',
@@ -98,7 +119,54 @@ export class LoginRegister implements OnChanges {
     }
   }
 
+  submitCode(): void {
+    const code = this.code.trim();
+    if (!this.challenge || !code) {
+      this.codeError = 'Escribe el código.';
+      return;
+    }
+    this.codeError = '';
+    this.auth.loginTwoFactor(this.challenge, code).subscribe({
+      next: () => {
+        this.challenge = null;
+        this.router.navigate(['/dashboard']);
+      },
+      error: (e) => {
+        const message: string = e.error?.message ?? 'Revisa tu conexión e inténtalo de nuevo.';
+        // Reto caducado o bloqueo: hay que volver a la contraseña.
+        if (e.status === 429 || message.includes('caducado')) {
+          this.challenge = null;
+          this.errorModal.open({ title: 'No se pudo iniciar sesión', message });
+          return;
+        }
+        this.codeError = message;
+        this.code = '';
+        this.focusCode();
+      },
+    });
+  }
+
+  toggleRecovery(): void {
+    this.useRecovery = !this.useRecovery;
+    this.code = '';
+    this.codeError = '';
+    this.focusCode();
+  }
+
+  backToPassword(): void {
+    this.challenge = null;
+    this.code = '';
+    this.codeError = '';
+  }
+
+  private focusCode(): void {
+    afterNextRender(() => document.getElementById('login-2fa-code')?.focus(), { injector: this.injector });
+  }
+
   closeModal(): void {
+    this.challenge = null;
+    this.code = '';
+    this.codeError = '';
     this.form.reset({
       fullname: '',
       organizationName: '',

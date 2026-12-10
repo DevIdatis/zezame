@@ -64,6 +64,21 @@ namespace Zezame.Api.Services {
             return ToDto(target, actorId);
         }
 
+        /// <summary>BL-32: misma jerarquía que para cambiar el rol (nunca al propietario).</summary>
+        public async Task<MemberDto> ResetTwoFactorAsync(Guid actorId, Guid targetId) {
+            var orgId = RequireOrganization();
+            var actor = await RequireActorAsync(orgId, actorId);
+            var target = await RequireManageableTargetAsync(orgId, actor, targetId);
+            if (target.TwoFactorEnabledAt is not null || target.TwoFactorPendingSecret is not null) {
+                TwoFactorService.Clear(target);
+                await users.UpdateAsync(target);
+                await notifications.NotifyAsync(target.Id, "Verificación en dos pasos desactivada",
+                    $"{actor.FullName} ha quitado tu verificación en dos pasos. Vuelve a activarla en Ajustes › Seguridad.",
+                    NotificationType.Info);
+            }
+            return ToDto(target, actorId);
+        }
+
         public async Task<MemberDto> DeactivateAsync(Guid actorId, Guid targetId) {
             var orgId = RequireOrganization();
             var actor = await RequireActorAsync(orgId, actorId);
@@ -158,6 +173,7 @@ namespace Zezame.Api.Services {
         }
 
         private static MemberDto ToDto(User u, Guid actorId) =>
-            new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.IsActive, u.EmailConfirmed, u.CreatedAt, u.Id == actorId);
+            new(u.Id, u.Email, u.FullName, u.Role.ToString(), u.IsActive, u.EmailConfirmed, u.CreatedAt, u.Id == actorId,
+                u.TwoFactorEnabledAt is not null);
     }
 }

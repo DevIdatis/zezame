@@ -1022,6 +1022,27 @@ namespace Zezame.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("timezone");
 
+                    b.Property<DateTime?>("TwoFactorEnabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("twofactorenabledat");
+
+                    b.Property<long?>("TwoFactorLastStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("twofactorlaststep");
+
+                    b.Property<string>("TwoFactorPendingSecret")
+                        .HasColumnType("text")
+                        .HasColumnName("twofactorpendingsecret");
+
+                    b.Property<string[]>("TwoFactorRecoveryCodes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("twofactorrecoverycodes");
+
+                    b.Property<string>("TwoFactorSecret")
+                        .HasColumnType("text")
+                        .HasColumnName("twofactorsecret");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updatedat");

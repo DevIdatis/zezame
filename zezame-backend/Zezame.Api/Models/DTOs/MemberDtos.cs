@@ -7,7 +7,9 @@ namespace Zezame.Api.Models.DTOs {
         bool IsActive,
         bool EmailConfirmed,
         DateTime CreatedAt,
-        bool IsCurrentUser
+        bool IsCurrentUser,
+        // BL-32: verificación en dos pasos activada.
+        bool TwoFactorEnabled = false
     );
 
     public record ChangeRoleDto(string Role);

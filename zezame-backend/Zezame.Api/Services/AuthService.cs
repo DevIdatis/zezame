@@ -23,6 +23,7 @@ namespace Zezame.Api.Services {
         NotificationService notifications,
         IUnitOfWork unitOfWork,
         SubscriptionService subscriptions,
+        TwoFactorService twoFactor,
         ILogger<AuthService> logger) : ITokenIssuer {
 
         private readonly IUserRepository _users = users;
@@ -37,6 +38,8 @@ namespace Zezame.Api.Services {
 
         private static readonly TimeSpan VerificationTtl = TimeSpan.FromHours(48);
         private static readonly TimeSpan ResetTtl = TimeSpan.FromHours(2);
+        // BL-32: tiempo para introducir el código tras acertar la contraseña.
+        private static readonly TimeSpan TwoFactorChallengeTtl = TimeSpan.FromMinutes(5);
 
         private int AccessMinutes => int.TryParse(_cfg["Jwt:AccessTokenMinutes"], out var m) ? m : 15;
         private int RefreshDays => int.TryParse(_cfg["Jwt:RefreshTokenDays"], out var d) ? d : 7;
@@ -92,7 +95,11 @@ namespace Zezame.Api.Services {
         private int MaxFailedLogins => _cfg.GetValue("Auth:MaxFailedLogins", 5);
         private TimeSpan LockoutDuration => TimeSpan.FromMinutes(_cfg.GetValue("Auth:LockoutMinutes", 15));
 
-        public async Task<TokenDto> LoginAsync(LoginDto dto) {
+        /// <summary>
+        /// Login con contraseña. Si la persona tiene la verificación en dos pasos, no se emite la
+        /// sesión: se devuelve un reto de un solo uso (5 min) para <see cref="LoginTwoFactorAsync"/>.
+        /// </summary>
+        public async Task<LoginOutcome> LoginAsync(LoginDto dto) {
             var email = dto.Email.ToLower();
             var user = await _users.GetByEmailAsync(email);
 
@@ -120,6 +127,50 @@ namespace Zezame.Api.Services {
                 throw new UnauthorizedAccessException("Credenciales inválidas");
             }
 
+            await EnsureActiveAsync(user);
+            if (user.TwoFactorEnabledAt is not null) {
+                // Los intentos fallidos NO se ponen a cero hasta acertar también el código: si no,
+                // con la contraseña se podría probar códigos sin llegar nunca al bloqueo.
+                var challenge = await IssueUserTokenAsync(user, UserTokenPurpose.TwoFactorLogin, TwoFactorChallengeTtl);
+                return new LoginOutcome(null, challenge);
+            }
+            if (user.FailedLoginAttempts > 0 || user.LockoutEndsAt is not null)
+                await _users.SetLoginStateAsync(user.Id, 0, null);
+            return new LoginOutcome(await IssueTokensAsync(user), null);
+        }
+
+        /// <summary>Segundo paso del login: código de la app o de recuperación.</summary>
+        public async Task<TokenDto> LoginTwoFactorAsync(TwoFactorLoginDto dto) {
+            var token = string.IsNullOrWhiteSpace(dto.Challenge) ? null
+                : await _userTokens.GetByHashAsync(UserTokenPurpose.TwoFactorLogin, HashToken(dto.Challenge));
+            if (token is null || !token.IsValid)
+                throw new UnauthorizedAccessException("La verificación ha caducado. Vuelve a introducir tu contraseña.");
+            var user = token.User;
+
+            var now = DateTime.UtcNow;
+            if (user.LockoutEndsAt is DateTime until && until > now) {
+                var minutes = (int)Math.Ceiling((until - now).TotalMinutes);
+                throw new TooManyRequestsException(
+                    $"Demasiados intentos fallidos. Vuelve a intentarlo en {minutes} min.");
+            }
+
+            if (!await twoFactor.VerifyLoginAsync(user, dto.Code)) {
+                user.FailedLoginAttempts++;
+                if (user.FailedLoginAttempts >= MaxFailedLogins) {
+                    user.LockoutEndsAt = now.Add(LockoutDuration);
+                    user.FailedLoginAttempts = 0;
+                    // Bloqueada: el reto deja de servir y hay que empezar de nuevo.
+                    token.UsedAt = now;
+                    await _userTokens.UpdateAsync(token);
+                    _logger.LogWarning("Cuenta {UserId} bloqueada {Minutes} min por códigos de verificación erróneos",
+                        user.Id, LockoutDuration.TotalMinutes);
+                }
+                await _users.SetLoginStateAsync(user.Id, user.FailedLoginAttempts, user.LockoutEndsAt);
+                throw new UnauthorizedAccessException("El código no es correcto.");
+            }
+
+            token.UsedAt = now;
+            await _userTokens.UpdateAsync(token);
             await EnsureActiveAsync(user);
             if (user.FailedLoginAttempts > 0 || user.LockoutEndsAt is not null)
                 await _users.SetLoginStateAsync(user.Id, 0, null);

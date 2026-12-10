@@ -296,6 +296,9 @@ builder.Services.AddScoped<RequestTimeZone>();
 builder.Services.AddScoped<RangeReportService>();
 builder.Services.AddScoped<TeamStatusService>();
 builder.Services.AddScoped<CorrectionService>();
+// BL-32: verificación en dos pasos (TOTP).
+builder.Services.AddSingleton<Zezame.Api.Security.TwoFactorSecretProtector>();
+builder.Services.AddScoped<TwoFactorService>();
 builder.Services.AddScoped<WorkWeekService>();
 builder.Services.AddScoped<NotificationService>();
 
@@ -347,6 +350,9 @@ static void LogProductionWarnings(WebApplication app, bool proxyConfigured) {
     if (!proxyConfigured)
         app.Logger.LogWarning("ReverseProxy no configurado: si la API está detrás de un proxy, el límite de peticiones " +
                               "y los logs verán la IP del proxy. Define ReverseProxy__KnownProxies o ReverseProxy__KnownNetworks.");
+    if (string.IsNullOrWhiteSpace(cfg["TwoFactor:EncryptionKey"]))
+        app.Logger.LogWarning("TwoFactor:EncryptionKey no definida: los secretos de la verificación en dos pasos se cifran con " +
+                              "una clave derivada de Jwt:Key; cambiar Jwt:Key obligaría a todos a volver a activarla.");
     var stripeKey = cfg["Stripe:SecretKey"] ?? cfg["ApiKeys:Stripe"];
     if (string.IsNullOrWhiteSpace(stripeKey) || string.IsNullOrWhiteSpace(cfg["Stripe:WebhookSecret"]))
         app.Logger.LogWarning("Stripe sin SecretKey o WebhookSecret: los planes de pago no funcionarán.");
