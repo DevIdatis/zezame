@@ -61,7 +61,10 @@ describe('Cumpleaños en Ajustes (BL-38)', () => {
     expect(component.consent()).toBeFalse();
     expect(el.querySelector('[role="status"]')!.textContent).toContain('ya no lo ve');
   });
+});
 
+// Sin componente ni HTTP: fuera del bloque anterior, cuyo afterEach verifica las peticiones.
+describe('birthdayLabel (BL-38)', () => {
   it('escribe la fecha en español', () => {
     expect(birthdayLabel(2, 29)).toBe('29 de febrero');
   });
