@@ -22,6 +22,7 @@ namespace Zezame.Infrastructure.Persistence {
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
         public DbSet<PlatformAuditLog> PlatformAuditLogs => Set<PlatformAuditLog>();
         public DbSet<TimeEntryAudit> TimeEntryAudits => Set<TimeEntryAudit>();
+        public DbSet<TimeCorrectionRequest> TimeCorrectionRequests => Set<TimeCorrectionRequest>();
 
         public ZezameDbContext(DbContextOptions<ZezameDbContext> options, ITenantContext tenant)
             : base(options) {
@@ -79,6 +80,8 @@ namespace Zezame.Infrastructure.Persistence {
             modelBuilder.Entity<TimeEntry>().HasQueryFilter(
                 e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
             modelBuilder.Entity<TimeEntryAudit>().HasQueryFilter(
+                e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
+            modelBuilder.Entity<TimeCorrectionRequest>().HasQueryFilter(
                 e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
 
             // Índices únicos
@@ -266,6 +269,20 @@ namespace Zezame.Infrastructure.Persistence {
             timeAudit.Property(a => a.After).HasMaxLength(2000);
             timeAudit.HasIndex(a => new { a.TimeEntryId, a.CreatedAt });
             timeAudit.HasIndex(a => new { a.OrganizationId, a.UserId, a.CreatedAt });
+            timeAudit.Property(a => a.ApprovedByName).HasMaxLength(200);
+
+            // Correcciones pendientes de aprobación (BL-30). Sin FKs por la misma razón.
+            var correction = modelBuilder.Entity<TimeCorrectionRequest>();
+            correction.ToTable("time_correction_requests");
+            correction.Property(r => r.Kind).HasMaxLength(10).IsRequired();
+            correction.Property(r => r.Status).HasMaxLength(12).IsRequired();
+            correction.Property(r => r.Description).HasMaxLength(1000);
+            correction.Property(r => r.Before).HasMaxLength(2000);
+            correction.Property(r => r.Reason).HasMaxLength(500);
+            correction.Property(r => r.ReviewComment).HasMaxLength(500);
+            correction.HasIndex(r => new { r.OrganizationId, r.Status, r.CreatedAt });
+            correction.HasIndex(r => new { r.UserId, r.CreatedAt });
+            correction.HasIndex(r => r.TimeEntryId);
         }
 
         // ===== Planes y suscripciones (Fase 7) =====

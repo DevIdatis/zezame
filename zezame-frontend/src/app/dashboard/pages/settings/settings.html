@@ -357,6 +357,30 @@
               }
             </div>
           </div>
+
+          <!-- BL-30: aprobación de correcciones -->
+          <div class="bg-card/80 backdrop-blur-sm border border-border rounded-xl p-6">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span id="approval-title" class="block text-xl font-display font-semibold">Aprobar correcciones</span>
+                <span id="approval-desc" class="block text-sm text-muted-foreground">
+                  Las entradas manuales, ediciones y borrados de empleados y responsables quedan pendientes hasta que
+                  los aprueba un responsable de su proyecto, un administrador o el propietario. Nadie aprueba los suyos.
+                  Propietario y administradores corrigen al momento. El temporizador no necesita aprobación.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="mt-1 h-5 w-9 shrink-0 accent-coral"
+                aria-labelledby="approval-title"
+                aria-describedby="approval-desc"
+                [checked]="requireCorrectionApproval()"
+                [disabled]="savingApproval()"
+                (change)="toggleCorrectionApproval($any($event.target).checked)"
+              />
+            </label>
+          </div>
         }
       }
 

@@ -88,7 +88,7 @@ export class Dashboard {
   private static readonly ROLE_LABELS: Record<number, string> = {
     [OrganizationRole.Owner]: 'Propietario',
     [OrganizationRole.Admin]: 'Administrador',
-    [OrganizationRole.Manager]: 'Coordinador',
+    [OrganizationRole.Manager]: 'Responsable',
     [OrganizationRole.Employee]: 'Empleado',
   };
 

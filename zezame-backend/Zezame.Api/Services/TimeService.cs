@@ -46,7 +46,7 @@ namespace Zezame.Api.Services {
                 throw new ConflictException("Ese intervalo se solapa con otro registro de tiempo. Corrige o borra el otro primero.");
         }
 
-        private static string Snapshot(TimeEntry e) => JsonSerializer.Serialize(new {
+        public static string Snapshot(TimeEntry e) => JsonSerializer.Serialize(new {
             start = e.StartTime, end = e.EndTime, minutes = e.DurationMin, type = e.Type.ToString(),
             projectId = e.ProjectId, activityId = e.ActivityId,
             // Recortada: la instantánea cabe siempre en la columna (2000).
@@ -60,11 +60,13 @@ namespace Zezame.Api.Services {
             return r;
         }
 
-        private Task AuditAsync(User actor, TimeEntry entry, string action, string? reason, string? before, string? after)
+        private Task AuditAsync(User actor, TimeEntry entry, string action, string? reason, string? before, string? after,
+                User? approvedBy = null)
             => _repo.AddAuditAsync(new TimeEntryAudit {
                 OrganizationId = entry.OrganizationId, TimeEntryId = entry.Id, UserId = entry.UserId,
                 ActorUserId = actor.Id, ActorName = actor.FullName, Action = action,
                 Reason = reason, Before = before, After = after,
+                ApprovedByUserId = approvedBy?.Id, ApprovedByName = approvedBy?.FullName,
             });
 
         private async Task NotifyOwnerIfOtherAsync(User actor, TimeEntry entry, string verb) {
@@ -74,49 +76,78 @@ namespace Zezame.Api.Services {
                 NotificationType.Info);
         }
 
-        /// <summary>Corrige un registro cerrado (propio, o de otra persona si eres Owner/Admin).</summary>
-        public async Task<EntryVm> UpdateAsync(Guid actorId, Guid entryId, UpdateEntryDto dto) {
+        // ===== Correcciones (BL-11) y su aprobación (BL-30) =====
+        // Cada operación se divide en «comprobar» (permisos, motivo, datos válidos) y «aplicar».
+        // El camino directo hace las dos; con aprobación (CorrectionService) se comprueba al
+        // pedirla y se aplica al aprobarla, validando otra vez por si algo cambió entretanto.
+
+        /// <summary>Permisos y motivo para corregir un registro cerrado (sin guardar nada).</summary>
+        public async Task<(User Actor, TimeEntry Entry, string Reason)> CheckUpdateAsync(Guid actorId, Guid entryId, UpdateEntryDto dto) {
             var entry = await _repo.GetByIdAsync(entryId) ?? throw new NotFoundException("Registro no encontrado");
             var (actor, _) = await _access.EnsureCanEditAsync(actorId, entry.UserId);
             if (!entry.EndTime.HasValue)
                 throw new ConflictException("No se puede editar un registro en curso: detén el temporizador primero.");
             var reason = RequireReason(dto.Reason);
+            await ValidateUpdateDataAsync(entry, dto);
+            return (actor, entry, reason);
+        }
 
+        /// <summary>Intervalo válido y proyecto/tarea a los que la persona puede imputar.</summary>
+        public async Task ValidateUpdateDataAsync(TimeEntry entry, UpdateEntryDto dto) {
             var start = DateTime.SpecifyKind(dto.StartTime, DateTimeKind.Utc);
             var end = DateTime.SpecifyKind(dto.EndTime, DateTimeKind.Utc);
             await ValidateRangeAsync(entry.UserId, start, end, entry.Id);
+            if (entry.Type == EntryType.Work) await EnsureCanLogTimeAsync(entry.UserId, dto.ProjectId, dto.ActivityId);
+        }
 
+        /// <summary>Guarda la corrección (ya comprobada) con su rastro en el historial.</summary>
+        public async Task<EntryVm> ApplyUpdateAsync(User actor, TimeEntry entry, UpdateEntryDto dto, string reason, User? approvedBy = null) {
             var isWork = entry.Type == EntryType.Work;
-            if (isWork) await EnsureCanLogTimeAsync(entry.UserId, dto.ProjectId, dto.ActivityId);
-
             var before = Snapshot(entry);
-            entry.StartTime = start;
-            entry.EndTime = end;
-            entry.DurationMin = Durations.RoundedMinutes(start, end);
+            entry.StartTime = DateTime.SpecifyKind(dto.StartTime, DateTimeKind.Utc);
+            entry.EndTime = DateTime.SpecifyKind(dto.EndTime, DateTimeKind.Utc);
+            entry.DurationMin = Durations.RoundedMinutes(entry.StartTime, entry.EndTime.Value);
             entry.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
             entry.ProjectId = isWork ? dto.ProjectId : null;
             entry.ActivityId = isWork ? dto.ActivityId : null;
             entry.UpdatedAt = DateTime.UtcNow;
             await _repo.UpdateAsync(entry);
 
-            await AuditAsync(actor, entry, TimeEntryAudit.Updated, reason, before, Snapshot(entry));
+            await AuditAsync(actor, entry, TimeEntryAudit.Updated, reason, before, Snapshot(entry), approvedBy);
             await NotifyOwnerIfOtherAsync(actor, entry, "corregido");
             return ToVm(entry);
         }
 
-        /// <summary>Borra (de forma lógica) un registro cerrado; queda en el historial.</summary>
-        public async Task DeleteAsync(Guid actorId, Guid entryId, DeleteEntryDto dto) {
+        /// <summary>Corrige un registro cerrado (propio, o de otra persona si eres Owner/Admin).</summary>
+        public async Task<EntryVm> UpdateAsync(Guid actorId, Guid entryId, UpdateEntryDto dto) {
+            var (actor, entry, reason) = await CheckUpdateAsync(actorId, entryId, dto);
+            return await ApplyUpdateAsync(actor, entry, dto, reason);
+        }
+
+        /// <summary>Permisos y motivo para borrar un registro cerrado (sin guardar nada).</summary>
+        public async Task<(User Actor, TimeEntry Entry, string Reason)> CheckDeleteAsync(Guid actorId, Guid entryId, DeleteEntryDto dto) {
             var entry = await _repo.GetByIdAsync(entryId) ?? throw new NotFoundException("Registro no encontrado");
             var (actor, _) = await _access.EnsureCanEditAsync(actorId, entry.UserId);
             if (!entry.EndTime.HasValue)
                 throw new ConflictException("No se puede borrar un registro en curso: detén el temporizador primero.");
-            var reason = RequireReason(dto.Reason);
+            return (actor, entry, RequireReason(dto.Reason));
+        }
 
+        public async Task ApplyDeleteAsync(User actor, TimeEntry entry, string reason, User? approvedBy = null) {
             var before = Snapshot(entry);
             await _repo.DeleteAsync(entry.Id);
-            await AuditAsync(actor, entry, TimeEntryAudit.Deleted, reason, before, null);
+            await AuditAsync(actor, entry, TimeEntryAudit.Deleted, reason, before, null, approvedBy);
             await NotifyOwnerIfOtherAsync(actor, entry, "borrado");
         }
+
+        /// <summary>Borra (de forma lógica) un registro cerrado; queda en el historial.</summary>
+        public async Task DeleteAsync(Guid actorId, Guid entryId, DeleteEntryDto dto) {
+            var (actor, entry, reason) = await CheckDeleteAsync(actorId, entryId, dto);
+            await ApplyDeleteAsync(actor, entry, reason);
+        }
+
+        /// <summary>Registro por id (o null), para revalidar una corrección pendiente.</summary>
+        public Task<TimeEntry?> FindAsync(Guid entryId) => _repo.GetByIdAsync(entryId);
 
         /// <summary>Historial de cambios de un registro (incluidos los borrados).</summary>
         public async Task<IReadOnlyList<EntryAuditVm>> HistoryAsync(Guid viewerId, Guid entryId) {
@@ -128,7 +159,7 @@ namespace Zezame.Api.Services {
                 return [];
             }
             await _access.EnsureCanViewAsync(viewerId, audit[0].UserId);
-            return audit.Select(a => new EntryAuditVm(a.Id, a.Action, a.ActorUserId, a.ActorName, a.Reason, a.Before, a.After, a.CreatedAt)).ToList();
+            return audit.Select(a => new EntryAuditVm(a.Id, a.Action, a.ActorUserId, a.ActorName, a.Reason, a.Before, a.After, a.CreatedAt, a.ApprovedByName)).ToList();
         }
 
         // La organización (tenant) de cada entrada se deriva del usuario que ficha.
@@ -182,18 +213,23 @@ namespace Zezame.Api.Services {
             return ToVm(entry);
         }
 
-        // Crea una entrada de tiempo manual (con inicio y fin explícitos).
-        public async Task<EntryVm> CreateManualAsync(Guid userId, CreateManualEntryDto dto) {
+        /// <summary>Comprueba una entrada manual sin guardarla (intervalo, proyecto y tarea).</summary>
+        public async Task ValidateManualAsync(Guid userId, CreateManualEntryDto dto) {
             var start = DateTime.SpecifyKind(dto.StartTime, DateTimeKind.Utc);
             var end = DateTime.SpecifyKind(dto.EndTime, DateTimeKind.Utc);
             await ValidateRangeAsync(userId, start, end, excludeId: null);
-
             await EnsureCanLogTimeAsync(userId, dto.ProjectId, dto.ActivityId);
+        }
 
+        /// <summary>Guarda una entrada manual ya comprobada, con su rastro en el historial.</summary>
+        public async Task<EntryVm> ApplyManualAsync(User owner, CreateManualEntryDto dto, string? reason = null, User? approvedBy = null) {
+            var start = DateTime.SpecifyKind(dto.StartTime, DateTimeKind.Utc);
+            var end = DateTime.SpecifyKind(dto.EndTime, DateTimeKind.Utc);
             var now = DateTime.UtcNow;
             var entry = new TimeEntry {
-                UserId = userId,
-                OrganizationId = await ResolveOrganizationIdAsync(userId),
+                UserId = owner.Id,
+                OrganizationId = owner.OrganizationId
+                    ?? throw new InvalidOperationException("El usuario no pertenece a ninguna organización"),
                 StartTime = start,
                 EndTime = end,
                 DurationMin = Durations.RoundedMinutes(start, end),
@@ -206,10 +242,17 @@ namespace Zezame.Api.Services {
             };
 
             await _repo.AddAsync(entry);
-            var actor = await _users.GetByIdAsync(userId) ?? throw new UnauthorizedException();
-            await AuditAsync(actor, entry, TimeEntryAudit.Created, null, null, Snapshot(entry));
+            await AuditAsync(owner, entry, TimeEntryAudit.Created, reason, null, Snapshot(entry), approvedBy);
             return ToVm(entry);
         }
+
+        // Crea una entrada de tiempo manual (con inicio y fin explícitos).
+        public async Task<EntryVm> CreateManualAsync(Guid userId, CreateManualEntryDto dto) {
+            await ValidateManualAsync(userId, dto);
+            var owner = await _users.GetByIdAsync(userId) ?? throw new UnauthorizedException();
+            return await ApplyManualAsync(owner, dto, string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim());
+        }
+
         public async Task<EntryVm> StopAsync(Guid userId, StopEntryDto dto) {
             // Cierra la entrada activa sea del tipo que sea (trabajo o pausa),
             // para poder detener el cronómetro también estando en pausa.

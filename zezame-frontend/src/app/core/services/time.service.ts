@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { BehaviorSubject, Observable, tap, shareReplay, map, distinctUntilChanged } from 'rxjs';
-import { EntryAudit, TimeEntry } from '../models';
+import { EntryAudit, PendingCorrection, TimeEntry } from '../models';
 import { SignalRService } from './signalR.service';
 import { AuthService } from './auth.service';
 
@@ -86,9 +86,10 @@ export class TimeService {
     description?: string | null;
     projectId?: string | null;
     activityId?: string | null;
-  }): Observable<TimeEntry> {
+    reason?: string | null;
+  }): Observable<TimeEntry | PendingCorrection> {
     this.invalidateTodayCache();
-    return this.http.post<TimeEntry>(`${this.api}/timeEntries/createManual`, body);
+    return this.http.post<TimeEntry | PendingCorrection>(`${this.api}/timeEntries/createManual`, body);
   }
 
   /** Corrige un registro cerrado. El motivo es obligatorio y queda en el historial. */
@@ -102,15 +103,15 @@ export class TimeService {
       activityId?: string | null;
       reason: string;
     },
-  ): Observable<TimeEntry> {
+  ): Observable<TimeEntry | PendingCorrection> {
     this.invalidateTodayCache();
-    return this.http.put<TimeEntry>(`${this.api}/timeEntries/${id}`, body);
+    return this.http.put<TimeEntry | PendingCorrection>(`${this.api}/timeEntries/${id}`, body);
   }
 
   /** Borra un registro cerrado indicando el motivo. */
-  remove(id: string, reason: string): Observable<void> {
+  remove(id: string, reason: string): Observable<PendingCorrection | null> {
     this.invalidateTodayCache();
-    return this.http.delete<void>(`${this.api}/timeEntries/${id}`, { body: { reason } });
+    return this.http.delete<PendingCorrection | null>(`${this.api}/timeEntries/${id}`, { body: { reason } });
   }
 
   /** Historial de cambios de un registro. */

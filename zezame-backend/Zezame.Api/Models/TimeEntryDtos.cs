@@ -1,4 +1,4 @@
-﻿using Zezame.Domain.Entities;
+using Zezame.Domain.Entities;
 
 namespace Zezame.Api.Models {
     public class TimeEntryDtos {
@@ -14,7 +14,9 @@ namespace Zezame.Api.Models {
             DateTime EndTime,
             string? Description,
             Guid? ProjectId = null,
-            Guid? ActivityId = null
+            Guid? ActivityId = null,
+            // Motivo (opcional; lo ve quien aprueba si la organización exige aprobación).
+            string? Reason = null
         );
         // Corrección de un registro cerrado. El motivo es obligatorio y queda en el historial.
         public record UpdateEntryDto(
@@ -34,7 +36,9 @@ namespace Zezame.Api.Models {
             string? Reason,
             string? Before,
             string? After,
-            DateTime CreatedAt
+            DateTime CreatedAt,
+            // BL-30: quién aprobó la corrección (null si se aplicó sin aprobación).
+            string? ApprovedByName = null
         );
         public record EntryVm(
             Guid Id,

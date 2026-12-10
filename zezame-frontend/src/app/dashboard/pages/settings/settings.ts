@@ -32,6 +32,7 @@ import { AuthService } from 'services/auth.service';
 import { ThemeService, Theme } from 'services/theme.service';
 import { ErrorModalService } from 'services/error-modal.service';
 import { AuthorizationService } from 'services/authorization.service';
+import { CorrectionsService } from '../../../core/services/corrections.service';
 import { WorkWeekService } from '../../../core/services/work-week.service';
 import { WorkWeekEditor } from '../../../shared/work-week-editor/work-week-editor';
 import { SelectField, type SelectOption } from '../../../shared/form-controls';
@@ -59,6 +60,7 @@ export class Settings implements OnInit {
   private errorModal = inject(ErrorModalService);
   private platformId = inject(PLATFORM_ID);
   private workWeekService = inject(WorkWeekService);
+  private correctionsService = inject(CorrectionsService);
   private isBrowser = isPlatformBrowser(this.platformId);
 
   icons = {
@@ -185,6 +187,34 @@ export class Settings implements OnInit {
         this.orgWorkWeek.set(w.organizationDays);
       },
       error: () => this.myWorkWeek.set(null),
+    });
+    if (this.isOwner() || this.isAdmin()) {
+      this.correctionsService.settings().subscribe({
+        next: (s) => this.requireCorrectionApproval.set(s.requireApproval),
+        error: () => {},
+      });
+    }
+  }
+
+  // ===== BL-30: aprobación de correcciones =====
+  readonly requireCorrectionApproval = signal(false);
+  readonly savingApproval = signal(false);
+
+  toggleCorrectionApproval(value: boolean): void {
+    this.savingApproval.set(true);
+    this.correctionsService.setRequireApproval(value).subscribe({
+      next: (s) => {
+        this.requireCorrectionApproval.set(s.requireApproval);
+        this.savingApproval.set(false);
+      },
+      error: (e) => {
+        this.savingApproval.set(false);
+        this.requireCorrectionApproval.set(!value);
+        this.errorModal.open({
+          title: 'No se pudo guardar el ajuste',
+          message: e.error?.message ?? 'Inténtalo de nuevo',
+        });
+      },
     });
   }
 

@@ -13,6 +13,10 @@ namespace Zezame.Domain.Entities {
         // Jornada semanal de la organización en minutos por día (lunes..domingo). Ver WorkWeek.
         public int[] WorkWeekMinutes { get; set; } = WorkWeek.Default;
 
+        // BL-30: si está activo, las correcciones de Employee y Manager (entradas manuales,
+        // ediciones y borrados de sus registros) quedan pendientes hasta que se aprueban.
+        public bool RequireCorrectionApproval { get; set; }
+
         // Plan contratado (1:1). El límite de plazas sale de aquí (ver SubscriptionService).
         public Subscription? Subscription { get; set; }
 

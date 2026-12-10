@@ -24,16 +24,28 @@ namespace Zezame.Infrastructure.Repositories {
                 .Where(a => a.AssignedToId == userId &&
                             (a.Status == ActivityStatus.Todo || a.Status == ActivityStatus.InProgress))
                 .ExecuteUpdateAsync(s => s.SetProperty(a => a.AssignedToId, (Guid?)null).SetProperty(a => a.UpdatedAt, now));
+            // BL-30: sus correcciones pendientes ya no se van a revisar.
+            await db.TimeCorrectionRequests.IgnoreQueryFilters()
+                .Where(r => r.UserId == userId && r.Status == TimeCorrectionRequest.Pending)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(r => r.Status, TimeCorrectionRequest.Cancelled)
+                    .SetProperty(r => r.ReviewComment, "Cancelada al dar de baja a la persona.")
+                    .SetProperty(r => r.UpdatedAt, now));
             // Las invitaciones guardan su email: se borran las de esta organización.
             await db.Invitations.IgnoreQueryFilters()
                 .Where(i => i.OrganizationId == organizationId && i.Email == formerEmail)
                 .ExecuteDeleteAsync();
         }
 
-        public Task ReplaceAuditNameAsync(Guid userId, string replacement)
-            => db.TimeEntryAudits.IgnoreQueryFilters()
+        public async Task ReplaceAuditNameAsync(Guid userId, string replacement) {
+            await db.TimeEntryAudits.IgnoreQueryFilters()
                 .Where(a => a.ActorUserId == userId)
                 .ExecuteUpdateAsync(s => s.SetProperty(a => a.ActorName, replacement));
+            // BL-30: también cuando aparece como quien aprobó una corrección.
+            await db.TimeEntryAudits.IgnoreQueryFilters()
+                .Where(a => a.ApprovedByUserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.ApprovedByName, replacement));
+        }
 
         public async Task<IReadOnlyList<Guid>> GetDueForAnonymizationAsync(DateTime now)
             => await db.Users.IgnoreQueryFilters()

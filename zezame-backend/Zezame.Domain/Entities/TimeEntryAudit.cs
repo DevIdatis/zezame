@@ -22,6 +22,9 @@ namespace Zezame.Domain.Entities {
         public string? Reason { get; set; }
         // Instantánea JSON del registro antes y después del cambio.
         public string? Before { get; set; }
+        // BL-30: si la corrección pasó por aprobación, quién la aprobó (copia del nombre).
+        public Guid? ApprovedByUserId { get; set; }
+        public string? ApprovedByName { get; set; }
         public string? After { get; set; }
     }
 }

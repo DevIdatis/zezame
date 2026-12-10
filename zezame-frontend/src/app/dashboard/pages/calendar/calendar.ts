@@ -14,8 +14,17 @@ import {
   Pencil,
 } from 'lucide-angular';
 import { ReportService } from '../../../core/services/report.service';
-import { CalendarDay, DayEntry, DaySummary } from '../../../core/models';
+import { CalendarDay, CorrectionRequest, DayEntry, DaySummary } from '../../../core/models';
+import { CorrectionsService } from '../../../core/services/corrections.service';
+import { ErrorModalService } from '../../../core/services/error-modal.service';
+import { apiErrorMessage } from '../../../core/api-error';
 import { EntryFormDialog } from './components/entry-form-dialog/entry-form-dialog';
+
+/** YYYY-MM-DD local de una fecha ISO. */
+function localIsoDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 interface WeekdaySummary {
   day: string;
@@ -31,6 +40,8 @@ interface WeekdaySummary {
 })
 export class Calendar implements OnInit {
   private reports = inject(ReportService);
+  private corrections = inject(CorrectionsService);
+  private errorModal = inject(ErrorModalService);
 
   icons = { CalendarIcon, ChevronLeft, ChevronRight, Clock, Plus, Filter, Target, Sparkles, Pencil };
 
@@ -43,6 +54,18 @@ export class Calendar implements OnInit {
   days = signal<CalendarDay[]>([]);
   selectedDay = signal(this.now.getDate());
   daySummary = signal<DaySummary | null>(null);
+
+  /** BL-30: mis correcciones (para marcar las pendientes de aprobar). */
+  myCorrections = signal<CorrectionRequest[]>([]);
+  private readonly pending = computed(() => this.myCorrections().filter((c) => c.status === 'pending'));
+  /** Registro → solicitud pendiente sobre él (corregir o borrar). */
+  readonly pendingByEntry = computed(
+    () => new Map(this.pending().filter((c) => c.timeEntryId).map((c) => [c.timeEntryId!, c])),
+  );
+  /** Entradas manuales pedidas para el día seleccionado que aún no se han aprobado. */
+  readonly pendingCreatesOfDay = computed(() =>
+    this.pending().filter((c) => c.kind === 'create' && c.startTime && localIsoDate(c.startTime) === this.selectedDateStr()),
+  );
 
   showEntry = signal(false);
   editEntry = signal<DayEntry | null>(null);
@@ -104,6 +127,26 @@ export class Calendar implements OnInit {
   ngOnInit(): void {
     this.loadMonth();
     this.loadDay(this.selectedDay());
+    this.loadCorrections();
+  }
+
+  private loadCorrections(): void {
+    this.corrections.mine().subscribe({
+      next: (list) => this.myCorrections.set(list),
+      error: () => this.myCorrections.set([]),
+    });
+  }
+
+  /** Retira una corrección que aún no se ha revisado. */
+  cancelCorrection(c: CorrectionRequest): void {
+    this.corrections.cancel(c.id).subscribe({
+      next: () => this.loadCorrections(),
+      error: (err) => this.errorModal.open({ title: 'No se pudo cancelar', message: apiErrorMessage(err, 'No se pudo cancelar la solicitud') }),
+    });
+  }
+
+  pendingLabel(c: CorrectionRequest): string {
+    return c.kind === 'delete' ? 'Borrado pendiente de aprobar' : 'Corrección pendiente de aprobar';
   }
 
   private monthParam(): string {
@@ -136,6 +179,7 @@ export class Calendar implements OnInit {
   onEntryCreated(): void {
     this.loadMonth();
     this.loadDay(this.selectedDay());
+    this.loadCorrections();
   }
 
   prevMonth(): void {

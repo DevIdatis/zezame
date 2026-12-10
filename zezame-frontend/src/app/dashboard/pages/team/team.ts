@@ -35,8 +35,10 @@ import { WorkWeekEditor, minutesLabel } from '../../../shared/work-week-editor/w
 import { INVITATION_STATUS_INFO, ROLE_INFO } from './team-labels';
 import { SelectField, type SelectOption } from '../../../shared/form-controls';
 import { TeamNow } from './components/team-now/team-now';
+import { TeamCorrections } from './components/team-corrections/team-corrections';
+import { CorrectionsService } from '../../../core/services/corrections.service';
 
-type Tab = 'members' | 'invitations';
+type Tab = 'members' | 'invitations' | 'corrections';
 type InvitationFilter = 'all' | InvitationStatus;
 
 interface PendingConfirm {
@@ -56,7 +58,7 @@ interface PendingConfirm {
  */
 @Component({
   selector: 'app-team',
-  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor, SelectField, TeamNow],
+  imports: [LucideAngularModule, DatePipe, RouterLink, ConfirmDialog, InviteDialog, WorkWeekEditor, SelectField, TeamNow, TeamCorrections],
   templateUrl: './team.html',
 })
 export class Team implements OnInit {
@@ -65,12 +67,15 @@ export class Team implements OnInit {
   private readonly authorization = inject(AuthorizationService);
   private readonly auth = inject(AuthService);
   private readonly workWeeks = inject(WorkWeekService);
+  private readonly corrections = inject(CorrectionsService);
 
   readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search, Briefcase, UserX };
   readonly roleInfo = ROLE_INFO;
   readonly statusInfo = INVITATION_STATUS_INFO;
 
   readonly tab = signal<Tab>('members');
+  /** BL-30: correcciones pendientes que puede revisar esta persona. */
+  readonly correctionsCount = signal(0);
   readonly loading = signal(true);
   readonly loadError = signal('');
   readonly banner = signal<{ kind: 'success' | 'warning' | 'error'; text: string } | null>(null);
@@ -140,6 +145,8 @@ export class Team implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    // El número de la pestaña se ve antes de abrirla.
+    this.corrections.pending().subscribe({ next: (list) => this.correctionsCount.set(list.length), error: () => {} });
   }
 
   load(): void {

@@ -272,6 +272,40 @@ export interface EntryAudit {
   before: string | null;
   after: string | null;
   createdAt: string;
+  /** BL-30: quién aprobó la corrección (null si se aplicó sin aprobación). */
+  approvedByName?: string | null;
+}
+
+/** BL-30: corrección de un registro pendiente de aprobación (o ya decidida). */
+export interface CorrectionRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  kind: 'create' | 'update' | 'delete';
+  timeEntryId: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  description: string | null;
+  projectId: string | null;
+  activityId: string | null;
+  /** Instantánea JSON del registro al pedirla (corregir o borrar). */
+  before: string | null;
+  reason: string | null;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  createdAt: string;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  reviewComment: string | null;
+}
+
+/** Respuesta 202 cuando la organización exige aprobar las correcciones. */
+export interface PendingCorrection {
+  pending: true;
+  request: CorrectionRequest;
+}
+
+export function isPendingCorrection(value: unknown): value is PendingCorrection {
+  return !!value && typeof value === 'object' && (value as PendingCorrection).pending === true;
 }
 
 export interface DaySummary {

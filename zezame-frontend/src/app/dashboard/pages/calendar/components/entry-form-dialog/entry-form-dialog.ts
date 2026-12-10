@@ -13,7 +13,9 @@ import { DatePipe } from '@angular/common';
 import { LucideAngularModule, X, Clock, Trash2, History } from 'lucide-angular';
 import { TimeService } from '../../../../../core/services/time.service';
 import { ProjectService } from 'services/project.service';
-import { DayEntry, EntryAudit, Project } from '../../../../../core/models';
+import { DayEntry, EntryAudit, Project, isPendingCorrection } from '../../../../../core/models';
+import { CorrectionsService } from '../../../../../core/services/corrections.service';
+import { AuthorizationService } from '../../../../../core/services/authorization.service';
 import { apiErrorMessage } from '../../../../../core/api-error';
 import { SelectField, DatePicker, TimeInput, type SelectOption } from '../../../../../shared/form-controls';
 
@@ -43,6 +45,8 @@ function localDate(iso: string): string {
 export class EntryFormDialog implements OnChanges {
   private time = inject(TimeService);
   private projectService = inject(ProjectService);
+  private corrections = inject(CorrectionsService);
+  private authorization = inject(AuthorizationService);
 
   @Input() open = false;
   @Input() date = ''; // YYYY-MM-DD
@@ -69,6 +73,10 @@ export class EntryFormDialog implements OnChanges {
   error = signal('');
   confirmDelete = signal(false);
   history = signal<EntryAudit[] | null>(null);
+  /** BL-30: la organización revisa las correcciones de esta persona antes de aplicarlas. */
+  readonly needsApproval = signal(false);
+  /** Mensaje tras enviar una corrección que queda pendiente de aprobar. */
+  readonly sent = signal<string | null>(null);
 
   readonly editing = signal(false);
   readonly isBreak = signal(false);
@@ -89,6 +97,8 @@ export class EntryFormDialog implements OnChanges {
       this.reason.set('');
       this.confirmDelete.set(false);
       this.history.set(null);
+      this.sent.set(null);
+      this.loadApprovalSetting();
       if (e) {
         this.dateStr.set(localDate(e.startTime));
         this.start.set(localTime(e.startTime));
@@ -109,6 +119,18 @@ export class EntryFormDialog implements OnChanges {
         });
       }
     }
+  }
+
+  /** Owner y Admin aplican sus cambios al momento; el resto, según el ajuste de la organización. */
+  private loadApprovalSetting(): void {
+    if (this.authorization.canManageUsers()) {
+      this.needsApproval.set(false);
+      return;
+    }
+    this.corrections.settings().subscribe({
+      next: (s) => this.needsApproval.set(s.requireApproval),
+      error: () => this.needsApproval.set(false),
+    });
   }
 
   private range(): { startIso: string; endIso: string } | null {
@@ -152,13 +174,13 @@ export class EntryFormDialog implements OnChanges {
       const activityId = projectId && projectId === (e.projectId ?? null) ? (e.activityId ?? null) : null;
       request = this.time.update(e.id, { ...body, activityId, reason });
     } else {
-      request = this.time.createManual(body);
+      request = this.time.createManual({ ...body, reason: this.reason().trim() || null });
     }
 
     this.saving.set(true);
     this.error.set('');
     request.subscribe({
-      next: () => this.done(),
+      next: (res) => this.done(res),
       error: (err) => this.fail(err, e ? 'No se pudo guardar la corrección' : 'No se pudo crear la entrada'),
     });
   }
@@ -175,7 +197,7 @@ export class EntryFormDialog implements OnChanges {
     this.saving.set(true);
     this.error.set('');
     this.time.remove(e.id, reason).subscribe({
-      next: () => this.done(),
+      next: (res) => this.done(res),
       error: (err) => this.fail(err, 'No se pudo borrar el registro'),
     });
   }
@@ -193,9 +215,16 @@ export class EntryFormDialog implements OnChanges {
     });
   }
 
-  private done(): void {
+  private done(res?: unknown): void {
     this.saving.set(false);
     this.created.emit();
+    if (isPendingCorrection(res)) {
+      // BL-30: no cambia nada hasta que se apruebe; se queda abierto con el aviso.
+      this.sent.set(
+        'Corrección enviada para aprobación. Tus horas no cambian hasta que un responsable la apruebe; te avisaremos con una notificación.',
+      );
+      return;
+    }
     this.close();
   }
 
