@@ -85,11 +85,12 @@ class Client:
             with urllib.request.urlopen(r, context=CTX, timeout=60) as resp:
                 res = Resp(resp.status, resp.read(), resp.headers)
         except urllib.error.HTTPError as e:
+            # Otro nombre que «body»: el reintento por límite de peticiones reenvía el cuerpo original.
             try:
-                body = e.read()
+                err_body = e.read()
             except Exception:  # p. ej. 413: el servidor corta la conexión antes de leer el cuerpo
-                body = b""
-            res = Resp(e.code, body, e.headers)
+                err_body = b""
+            res = Resp(e.code, err_body, e.headers)
         # Límite por IP de /api/auth (10/min): esperar y reintentar. El bloqueo de cuenta NO se reintenta.
         if res.status == 429 and retry and res.msg and "Demasiadas peticiones" in res.msg:
             wait = int(res.headers.get("Retry-After") or 30) + 1
@@ -187,9 +188,23 @@ def main():
         "organizationName": "Organización Beta QA"}, auth=False))
     record("API-AUTH-03", "Registro de organización B", "anónimo", "POST", "/auth/register", 200, r)
 
-    r = Client("x").req("POST", "/auth/register", {"email": "owner.a@zezame.test", "password": PW,
+    # BL-37: un email que ya tiene cuenta puede crear otra organización, pero solo con la
+    # contraseña que ya usa (si no, cualquiera podría enlazarse con una cuenta ajena).
+    r = Client("x").req("POST", "/auth/register", {"email": "owner.a@zezame.test", "password": "OtraClave123",
                                                     "fullName": "Dup", "organizationName": "Dup"}, auth=False)
-    record("API-AUTH-04", "Registro con email duplicado", "anónimo", "POST", "/auth/register", [400, 409], r)
+    record("API-AUTH-04", "Registro con email existente y otra contraseña", "anónimo", "POST", "/auth/register", 401, r,
+           note=f"mensaje: {r.msg}")
+    # Con un email propio de esta prueba, para no cambiar el login de Owner A.
+    for org in ("Gestoría Núñez QA", "Cliente Peñalver QA"):
+        r = Client("x").req("POST", "/auth/register", {"email": "consultor@zezame.test", "password": PW,
+                                                        "fullName": "Íñigo Consultor", "organizationName": org}, auth=False)
+        record("API-ORG-01" if org.startswith("Gestoría") else "API-ORG-02",
+               f"Registro de «{org}» con el mismo email y contraseña (cuentas enlazadas, BL-37)",
+               "anónimo", "POST", "/auth/register", 200, r)
+    r = Client("x").req("POST", "/auth/login", {"email": "consultor@zezame.test", "password": PW}, auth=False)
+    orgs = (r.json or {}).get("organizations") if isinstance(r.json, dict) else None
+    record("API-ORG-03", "Login con cuenta en dos organizaciones pide elegir y no abre sesión", "anónimo", "POST",
+           "/auth/login", 2, len(orgs or []), ok=bool(orgs) and len(orgs) == 2 and "token" not in (r.json or {}))
     r = Client("x").req("POST", "/auth/register", {"email": "weak@zezame.test", "password": "password1",
                                                     "fullName": "Weak", "organizationName": "Weak"}, auth=False)
     record("API-AUTH-05", "Registro con contraseña sin mayúscula", "anónimo", "POST", "/auth/register", 400, r,
@@ -263,9 +278,14 @@ def main():
     r = oa.req("POST", "/invitations", {"email": "sexta@zezame.test", "role": "Employee"})
     record("API-SEAT-01", "Invitar a una 6.ª persona con el plan Gratis (5 plazas ocupadas)", "Owner A", "POST",
            "/invitations", [409, 400, 403], r, note=f"mensaje: {r.msg}")
+    # BL-37: tener cuenta en otra organización ya no impide la invitación; aquí la frena el
+    # límite de plazas (A está llena). Quien ya es miembro de A no se puede volver a invitar.
     r = oa.req("POST", "/invitations", {"email": "employee.b@zezame.test", "role": "Employee"})
-    record("API-INV-06", "Invitar a un email que ya tiene cuenta en otra organización", "Owner A", "POST",
-           "/invitations", [409, 400], r, note=f"mensaje: {r.msg}")
+    record("API-INV-06", "Invitar a alguien de otra organización con A llena (lo frena el límite de plazas)", "Owner A",
+           "POST", "/invitations", 409, r, note=f"mensaje: {r.msg}")
+    r = oa.req("POST", "/invitations", {"email": "employee.a@zezame.test", "role": "Employee"})
+    record("API-INV-07", "Invitar a quien ya es miembro de la organización", "Owner A", "POST", "/invitations", 409, r,
+           note=f"mensaje: {r.msg}")
 
     r = ea.req("GET", "/members")
     record("API-ROLE-04", "Employee lista miembros", "Employee A", "GET", "/members", 403, r)
