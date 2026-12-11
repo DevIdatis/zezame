@@ -131,7 +131,11 @@ def link_from_log(email, kind):
     """Último enlace (accept-invitation | reset-password | verify-email) enviado a 'email' según el log."""
     if not LOG:
         return None
-    with open(LOG, encoding="utf-8", errors="replace") as f:
+    # Windows PowerShell 5.1 escribe `>` en UTF-16: se reconoce por la marca BOM.
+    with open(LOG, "rb") as raw:
+        head = raw.read(2)
+    enc = "utf-16" if head in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+    with open(LOG, encoding=enc, errors="replace") as f:
         text = f.read()
     idx = text.rfind(f"Para: {email} ")
     if idx < 0:
@@ -635,11 +639,10 @@ def security_tail(oa, ea, ma, ob):
     record("API-AUTH-18", "Logout revoca el refresh token", "Owner A", "POST", "/auth/logout", 204, r)
     oa.rt = oa.rt or None
     r = oa.req("POST", "/auth/refresh", None, auth=False, headers={"X-Requested-With": "XMLHttpRequest"})
-    record("API-AUTH-19", "Refresh tras logout", "Owner A", "POST", "/auth/refresh", 401, r,
-           note="el access token emitido antes del logout sigue valiendo hasta 15 min")
+    record("API-AUTH-19", "Refresh tras logout", "Owner A", "POST", "/auth/refresh", 401, r)
+    # BL-36: cerrar sesión invalida al momento el access token emitido antes.
     r = oa.req("GET", "/users/me")
-    record("API-AUTH-20", "Access token anterior al logout", "Owner A", "GET", "/users/me", 401, r, known="BL-36",
-           note="sigue siendo válido hasta su caducidad" if r.status == 200 else "")
+    record("API-AUTH-20", "Access token anterior al logout", "Owner A", "GET", "/users/me", 401, r)
 
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump({"results": RESULTS, "context": CTXDATA}, f, ensure_ascii=False, indent=2)

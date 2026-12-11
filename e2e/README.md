@@ -1,12 +1,13 @@
 # Pruebas E2E y auditoría de la API (BL-25)
 
 Dos comprobaciones de extremo a extremo que se ejecutan en CI (`.github/workflows/ci.yml`, trabajo `e2e`)
-y que también se pueden lanzar en local.
+y que también se pueden lanzar en local. Para comprobar a mano cada mejora del roadmap, con datos de
+prueba ya preparados, ver `docs/QA/GUIA_DE_VERIFICACION.md`.
 
 | Qué | Dónde | Cubre |
 |---|---|---|
-| Pruebas E2E (Playwright, Chromium) | `e2e/tests/` | Alta de una organización y nuevo inicio de sesión · temporizador (empezar, recargar, pausar, reanudar, detener) · informe por persona con el escenario de cálculo y exportación a Excel · resumen mensual |
-| Auditoría de la API | `docs/QA/scripts/api_audit.py` | ~150 comprobaciones: autenticación, roles, aislamiento entre organizaciones, tareas, registros, informes, exportaciones, seguridad |
+| Pruebas E2E (Playwright, Chromium) | `e2e/tests/` | Alta de una organización y nuevo inicio de sesión · email ya registrado · temporizador (empezar, recargar, pausar, reanudar, detener) · informe por persona con el escenario de cálculo y exportación a Excel · resumen mensual · app instalable (manifiesto, service worker, sin conexión) · misma persona en dos organizaciones (elegir al entrar y cambiar) |
+| Auditoría de la API | `docs/QA/scripts/api_audit.py` | ~155 comprobaciones: autenticación, roles, aislamiento entre organizaciones, cuentas enlazadas, invitaciones, tareas, registros, informes, exportaciones, seguridad |
 | Escenario de cálculo | `zezame-backend/Zezame.Tests/CalculationScenarioTests.cs` | El resultado conocido de la auditoría (§6) en todos los informes; corre con `dotnet test` |
 
 > **Solo contra una base de datos vacía y de pruebas.** Ambas crean organizaciones y usuarios.
@@ -54,9 +55,11 @@ Requisitos: Docker, .NET 8, Node 22, Python 3.10+.
    python docs/QA/scripts/api_audit.py
    ```
 
-   Termina con código 1 si alguna comprobación falla. Las limitaciones conocidas y ya planificadas
-   salen como `KNOWN` con su elemento del roadmap (hoy: `API-AUTH-20`, revocación inmediata del
-   access token, BL-36) y no hacen fallar; cuando se resuelvan, quita la marca `known=`.
+   Termina con código 1 si alguna comprobación falla. Una limitación conocida y ya planificada puede
+   marcarse con `known=` y su elemento del roadmap: sale como `KNOWN` y no hace fallar. Hoy no hay
+   ninguna; cuando se resuelva una, quita la marca.
+
+   El script lee el log en UTF-8 o UTF-16 (lo que escribe `>` en Windows PowerShell 5.1).
 
 ## Mantenimiento
 
