@@ -115,20 +115,21 @@ namespace Zezame.Tests {
         }
 
         [Fact]
-        public async Task Email_with_existing_account_cannot_be_invited() {
+        public async Task Only_a_current_member_cannot_be_invited_again() {
             var ownerA = await _api.RegisterOwnerAsync();
             var ownerB = await _api.RegisterOwnerAsync();
 
-            // Cuenta existente en OTRA organización (modelo de organización única, D1).
+            // BL-37: una cuenta de OTRA organización sí puede ser invitada (cuentas enlazadas;
+            // antes, modelo de organización única D1, daba 409).
             var res = await ownerA.Client.PostAsJsonAsync("/api/invitations", new { email = ownerB.Email, role = "Employee" });
-            AssertStatus(HttpStatusCode.Conflict, res);
-            // Y en la propia.
+            AssertStatus(HttpStatusCode.OK, res);
+            // Alguien de la propia, no.
             AssertStatus(HttpStatusCode.Conflict,
                 await ownerA.Client.PostAsJsonAsync("/api/invitations", new { email = ownerA.Email, role = "Employee" }));
         }
 
         [Fact]
-        public async Task Account_created_after_invitation_blocks_acceptance() {
+        public async Task Account_created_after_invitation_is_linked_only_with_its_password() {
             var owner = await _api.RegisterOwnerAsync();
             var email = UniqueEmail();
             await EnsureOk(await owner.Client.PostAsJsonAsync("/api/invitations", new { email, role = "Employee" }));
@@ -138,7 +139,11 @@ namespace Zezame.Tests {
             await EnsureOk(await _api.Anonymous().PostAsJsonAsync("/api/auth/register",
                 new { email, password = Password, fullName = "Ya Registrada", organizationName = "Suya" }));
 
-            AssertStatus(HttpStatusCode.Conflict, await _api.AcceptAsync(token));
+            // BL-37: al aceptar se pide la contraseña de esa cuenta y quedan enlazadas.
+            AssertStatus(HttpStatusCode.Unauthorized, await _api.AcceptAsync(token, password: "OtraClave123"));
+            var accepted = await _api.AcceptAsync(token);
+            AssertStatus(HttpStatusCode.OK, accepted);
+            Assert.Equal(owner.OrganizationId, (await _api.ToSessionAsync(accepted, email)).OrganizationId);
         }
 
         [Fact]

@@ -37,6 +37,11 @@ namespace Zezame.Api.Controllers {
             return Ok(result);
         }
 
+        // BL-37: organizaciones en las que esta persona tiene cuenta (mismo email y contraseña).
+        [HttpGet("me/organizations")]
+        public async Task<ActionResult<IReadOnlyList<Models.AuthDtos.LinkedOrganizationDto>>> GetMyOrganizations()
+            => Ok(await _auth.GetOrganizationsAsync(UserGuid()));
+
         [HttpGet("me")]
         public async Task<ActionResult<ProfileDto>> GetMe() {
             var user = await _users.GetByIdAsync(UserGuid())
@@ -53,6 +58,8 @@ namespace Zezame.Api.Controllers {
             if (!string.IsNullOrWhiteSpace(dto.Email) &&
                 !dto.Email.Trim().Equals(user.Email, StringComparison.OrdinalIgnoreCase)) {
                 var newEmail = dto.Email.Trim().ToLowerInvariant();
+                // BL-37: tampoco vale el email de otra cuenta propia de otra organización: las
+                // cuentas solo se enlazan demostrando la contraseña (invitación o registro).
                 var existing = await _users.GetByEmailAsync(newEmail);
                 if (existing != null && existing.Id != user.Id)
                     throw new ConflictException("El email ya está en uso");

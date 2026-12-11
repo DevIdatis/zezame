@@ -85,9 +85,11 @@ namespace Zezame.Infrastructure.Persistence {
             modelBuilder.Entity<TimeCorrectionRequest>().HasQueryFilter(
                 e => !e.IsDeleted && e.OrganizationId == _tenant.CurrentOrganizationId);
 
-            // Índices únicos
+            // Índices únicos. BL-37: un mismo email puede tener una cuenta en cada organización
+            // (cuentas enlazadas), pero solo una por organización. Los administradores de la
+            // plataforma (sin organización) no comparten email: lo comprueba la aplicación.
             modelBuilder.Entity<User>()
-                .HasIndex(u => u.Email)
+                .HasIndex(u => new { u.Email, u.OrganizationId })
                 .IsUnique();
 
             // ===== Relaciones de organización (tenant) =====

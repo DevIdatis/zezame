@@ -1,6 +1,7 @@
 namespace Zezame.Api.Models.DTOs {
     public record CreateInvitationDto(string Email, string Role);
-    public record AcceptInvitationDto(string Token, string FullName, string Password);
+    // BL-37: si el email ya tiene cuenta, Password es la actual y FullName puede ir vacío.
+    public record AcceptInvitationDto(string Token, string? FullName, string Password);
     public record InvitationTokenRequest(string Token);
 
     /// <summary>Status: Pending | Accepted | Revoked | Expired (Expired se deriva de la fecha).</summary>
@@ -26,6 +27,8 @@ namespace Zezame.Api.Models.DTOs {
         string Email,
         string Role,
         string Status,
-        DateTime ExpiresAt
+        DateTime ExpiresAt,
+        // BL-37: el email ya tiene cuenta en otra organización; se acepta con la contraseña actual.
+        bool HasAccount = false
     );
 }

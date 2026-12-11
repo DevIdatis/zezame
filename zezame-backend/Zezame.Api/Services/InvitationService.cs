@@ -19,7 +19,8 @@ namespace Zezame.Api.Services {
     /// - Quien invita solo concede roles estrictamente inferiores al suyo (RolePolicy).
     /// - La organización sale siempre del tenant de la petición, nunca del cliente.
     /// - Cada invitación pendiente y vigente reserva una plaza (SeatService).
-    /// - Modelo de organización única (D1): un email que ya tiene cuenta no puede ser invitado.
+    /// - BL-37: un email con cuenta en otra organización sí puede ser invitado; al aceptar,
+    ///   escribe su contraseña actual y la nueva cuenta queda enlazada (LinkedAccountService).
     /// </summary>
     public class InvitationService(
         IUserRepository users,
@@ -31,6 +32,7 @@ namespace Zezame.Api.Services {
         ITokenIssuer tokenIssuer,
         ITenantContext tenant,
         NotificationService notifications,
+        LinkedAccountService links,
         IConfiguration cfg,
         ILogger<InvitationService> logger) {
 
@@ -56,8 +58,7 @@ namespace Zezame.Api.Services {
             var invitation = await unitOfWork.ExecuteInTransactionAsync(async () => {
                 await orgs.LockAsync(orgId);
 
-                if (await users.GetByEmailAsync(normalizedEmail) != null)
-                    throw new ConflictException("Ese email ya tiene una cuenta en Zezame y no puede unirse a otra organización.");
+                EnsureCanJoin(await links.FindAsync(normalizedEmail), orgId);
 
                 if (await invitations.HasUsablePendingAsync(orgId, normalizedEmail, now))
                     throw new ConflictException("Ya hay una invitación pendiente para ese email. Puedes reenviarla.");
@@ -158,13 +159,34 @@ namespace Zezame.Api.Services {
                 invitation.Email,
                 invitation.Role.ToString(),
                 invitation.GetEffectiveStatus(DateTime.UtcNow).ToString(),
-                invitation.ExpiresAt);
+                invitation.ExpiresAt,
+                (await links.FindAsync(invitation.Email)).Count > 0);
         }
 
         public async Task<TokenDto> AcceptAsync(AcceptInvitationDto dto) {
             var hash = TokenUtils.Hash(dto.Token);
             var orgId = await invitations.GetOrganizationIdByTokenHashAsync(hash)
                 ?? throw new NotFoundException("La invitación no existe o el enlace no es válido.");
+
+            // BL-37: si el email ya tiene cuenta en otra organización, la persona demuestra que es
+            // suya con la contraseña actual (con el bloqueo por intentos) y la nueva la comparte.
+            // Se comprueba antes de bloquear la organización: bcrypt es lento a propósito.
+            var preview = await invitations.GetByTokenHashAsync(hash)
+                ?? throw new NotFoundException("La invitación no existe o el enlace no es válido.");
+            EnsureAcceptable(preview, DateTime.UtcNow);
+            var linked = await links.FindAsync(preview.Email);
+            User? existing = null;
+            if (linked.Count > 0) {
+                EnsureCanJoin(linked, orgId, acceptance: true);
+                existing = (await links.VerifyPasswordAsync(linked, dto.Password,
+                    "La contraseña no coincide con la de tu cuenta de Zezame."))[0];
+                await links.ClearFailuresAsync(existing);
+            } else {
+                if (string.IsNullOrWhiteSpace(dto.FullName))
+                    throw new InvalidOperationException("El nombre es obligatorio.");
+                if (Validation.PasswordRules.FirstError(dto.Password) is string error)
+                    throw new InvalidOperationException(error);
+            }
 
             var (user, invitedBy) = await unitOfWork.ExecuteInTransactionAsync(async () => {
                 // Bloqueo y relectura: si otra petición aceptó la misma invitación, aquí
@@ -178,15 +200,22 @@ namespace Zezame.Api.Services {
                 if (!invitation.Organization.IsActive)
                     throw new ConflictException("La organización que te invitó no está activa.");
 
-                if (await users.GetByEmailAsync(invitation.Email) != null)
-                    throw new ConflictException("Ya existe una cuenta con este email. Inicia sesión con ella.");
+                // Relectura dentro del bloqueo: otra cuenta pudo crearse mientras tanto.
+                var now = await links.FindAsync(invitation.Email);
+                if (existing is null && now.Count > 0)
+                    throw new ConflictException("Ya existe una cuenta con este email. Vuelve a abrir el enlace de la invitación.");
+                EnsureCanJoin(now, orgId, acceptance: true);
 
                 await seats.EnsureSeatForAcceptanceAsync(orgId);
 
+                var fullName = string.IsNullOrWhiteSpace(dto.FullName) ? existing!.FullName : dto.FullName.Trim();
                 var newUser = new User {
                     Email = invitation.Email,
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
-                    FullName = dto.FullName.Trim(),
+                    PasswordHash = existing?.PasswordHash ?? BCrypt.Net.BCrypt.HashPassword(dto.Password),
+                    FullName = fullName,
+                    // Preferencias personales de la cuenta que ya tenía; lo de la organización, no.
+                    Timezone = existing?.Timezone,
+                    Language = existing?.Language,
                     Role = invitation.Role,
                     OrganizationId = invitation.OrganizationId,
                     Organization = invitation.Organization,
@@ -215,6 +244,19 @@ namespace Zezame.Api.Services {
         }
 
         // ===================== Helpers =====================
+
+        /// <summary>
+        /// BL-37: se puede invitar a un email con cuenta en otra organización, pero no a quien ya
+        /// es miembro de esta (aunque esté desactivado) ni a un administrador de la plataforma.
+        /// </summary>
+        private static void EnsureCanJoin(IReadOnlyList<User> linked, Guid orgId, bool acceptance = false) {
+            if (linked.Any(u => u.OrganizationId is null))
+                throw new ConflictException("Ese email pertenece a una cuenta de administración de la plataforma y no puede unirse a una organización.");
+            if (linked.Any(u => u.OrganizationId == orgId))
+                throw new ConflictException(acceptance
+                    ? "Ya formas parte de esta organización. Inicia sesión con tu cuenta."
+                    : "Esa persona ya es miembro de tu organización.");
+        }
 
         private static void EnsureAcceptable(Invitation invitation, DateTime now) {
             switch (invitation.GetEffectiveStatus(now)) {

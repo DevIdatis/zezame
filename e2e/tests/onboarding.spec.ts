@@ -35,7 +35,9 @@ test('alta de una organización desde la web pública y vuelta a entrar', async 
   await expect(page.getByRole('heading', { name: /¡Hola, Íñigo!/ })).toBeVisible();
 });
 
-test('el registro no deja usar un email ya registrado', async ({ page, request }) => {
+// BL-37: con la misma contraseña se crea otra organización enlazada (organizations.spec.ts);
+// con otra, se explica que hace falta la que ya usa y no se entra.
+test('el registro con un email ya registrado pide la contraseña que ya usa', async ({ page, request }) => {
   const email = uniqueEmail('dup');
   const first = await request.post(`${process.env.E2E_API ?? 'https://localhost:7107'}/api/auth/register`, {
     data: { email, password: PASSWORD, fullName: 'Primera', organizationName: 'Primera org' },
@@ -49,10 +51,11 @@ test('el registro no deja usar un email ya registrado', async ({ page, request }
   await dialog.getByLabel('Nombre completo').fill('Segunda');
   await dialog.getByLabel('Nombre de la organización').fill('Segunda org');
   await dialog.getByLabel('Email').fill(email);
-  await dialog.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
-  await dialog.getByLabel('Repite la contraseña').fill(PASSWORD);
+  const other = `Otra-${PASSWORD}`;
+  await dialog.getByLabel('Contraseña', { exact: true }).fill(other);
+  await dialog.getByLabel('Repite la contraseña').fill(other);
   await dialog.getByRole('button', { name: /Crear cuenta/ }).click();
 
+  await expect(page.getByText('Ese email ya tiene cuenta en Zezame', { exact: false })).toBeVisible();
   await expect(page).not.toHaveURL(/\/dashboard/);
-  await expect(page.getByText(/ya (está|existe)|en uso|registrad/i).first()).toBeVisible();
 });

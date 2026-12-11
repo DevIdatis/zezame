@@ -4,8 +4,21 @@ namespace Zezame.Domain.Interfaces {
     public interface IUserRepository : IRepository<User> {
         Task<User?> GetByEmailAsync(string email);
 
-        /// <summary>Actualiza solo el contador de intentos fallidos y el bloqueo (sin tocar el resto del grafo).</summary>
-        Task SetLoginStateAsync(Guid userId, int failedAttempts, DateTime? lockoutEndsAt);
+        /// <summary>
+        /// BL-37: cuentas enlazadas, las de ese email en todas las organizaciones (sin borradas ni
+        /// dadas de baja, que ya no conservan el email), con su organización y por nombre de esta.
+        /// </summary>
+        Task<IReadOnlyList<User>> GetLinkedAccountsAsync(string email);
+
+        /// <summary>BL-37: intentos fallidos y bloqueo de todas las cuentas de ese email a la vez.</summary>
+        Task SetLoginStateForEmailAsync(string email, int failedAttempts, DateTime? lockoutEndsAt);
+
+        /// <summary>BL-37: la contraseña es una para todas las cuentas del email.</summary>
+        Task SetPasswordHashForEmailAsync(string email, string passwordHash);
+
+        /// <summary>BL-37: verificar el email lo verifica en todas sus cuentas.</summary>
+        Task ConfirmEmailForEmailAsync(string email);
+
         Task<User?> GetByIdWithProjectsAsync(Guid id);
         Task<IEnumerable<User>> GetAllByOrganization(Guid orgId);
 

@@ -62,7 +62,39 @@
         </p>
       </div>
 
-      @if (challenge) {
+      @if (organizations && !challenge) {
+        <!-- BL-37: el email tiene cuenta en varias organizaciones -->
+        <div class="p-8 pt-4 space-y-5" role="group" aria-labelledby="login-org-title">
+          <div class="flex items-start gap-3 rounded-xl bg-muted/50 p-4">
+            <lucide-icon [img]="Building" class="w-6 h-6 text-cyan shrink-0" aria-hidden="true"></lucide-icon>
+            <div>
+              <p id="login-org-title" class="font-semibold">¿En qué organización entras?</p>
+              <p class="text-sm text-muted-foreground">
+                Tienes cuenta en varias. Luego puedes cambiar desde el panel sin volver a escribir la contraseña.
+              </p>
+            </div>
+          </div>
+          <ul class="space-y-2">
+            @for (org of organizations; track org.organizationId; let i = $index) {
+              <li>
+                <button
+                  type="button"
+                  [id]="'login-org-' + i"
+                  (click)="chooseOrganization(org.organizationId)"
+                  [disabled]="auth.isLoading$ | async"
+                  class="w-full flex items-center justify-between gap-3 rounded-xl border-2 border-border/50 px-4 py-3 text-left hover:border-coral focus:border-coral transition-colors disabled:opacity-60"
+                >
+                  <span class="font-medium">{{ org.organizationName }}</span>
+                  <span class="text-sm text-muted-foreground">{{ roleName(org.role) }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          <div class="text-sm">
+            <button type="button" (click)="backToPassword()" class="text-muted-foreground hover:text-foreground">Volver</button>
+          </div>
+        </div>
+      } @else if (challenge) {
         <!-- BL-32: segundo paso del login -->
         <form (ngSubmit)="submitCode()" class="p-8 pt-4 space-y-5" aria-labelledby="login-2fa-title">
           <div class="flex items-start gap-3 rounded-xl bg-muted/50 p-4">

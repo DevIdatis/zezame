@@ -12,10 +12,21 @@ import {
   switchMap,
   take,
   tap,
+  throwError,
 } from 'rxjs';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { LoginRequest, RegisterRequest, TokenResponse, TwoFactorChallenge, User, isTwoFactorChallenge } from '../models';
+import {
+  LinkedOrganization,
+  LoginRequest,
+  OrganizationChoiceRequired,
+  RegisterRequest,
+  TokenResponse,
+  TwoFactorChallenge,
+  User,
+  isOrganizationChoice,
+  isTwoFactorChallenge,
+} from '../models';
 import { isPlatformBrowser } from '@angular/common';
 import { OrganizationRole } from '../enum/organization-role.enum';
 
@@ -80,14 +91,20 @@ export class AuthService {
     this.restoreSession();
   }
 
-  /** Con verificación en dos pasos devuelve el reto: la sesión llega con loginTwoFactor. */
-  login(body: LoginRequest): Observable<TokenResponse | TwoFactorChallenge> {
+  /**
+   * Con verificación en dos pasos devuelve el reto: la sesión llega con loginTwoFactor.
+   * BL-37: si el email tiene cuenta en varias organizaciones, devuelve la lista para elegir
+   * y hay que repetir el login con `organizationId`.
+   */
+  login(body: LoginRequest): Observable<TokenResponse | TwoFactorChallenge | OrganizationChoiceRequired> {
     this.loading$.next(true);
     return this.http
-      .post<TokenResponse | TwoFactorChallenge>(`${this.api}/auth/login`, body, { withCredentials: true })
+      .post<TokenResponse | TwoFactorChallenge | OrganizationChoiceRequired>(`${this.api}/auth/login`, body, {
+        withCredentials: true,
+      })
       .pipe(
         tap((res) => {
-          if (!isTwoFactorChallenge(res)) this.handleAuth(res);
+          if (!isTwoFactorChallenge(res) && !isOrganizationChoice(res)) this.handleAuth(res);
         }),
         tap({ finalize: () => this.loading$.next(false) }),
       );
@@ -222,7 +239,8 @@ export class AuthService {
   }
 
   // La persona invitada crea su cuenta y queda logueada (la API pone la cookie de sesión).
-  acceptInvitation(token: string, fullName: string, password: string): Observable<TokenResponse> {
+  // BL-37: con cuenta en otra organización, password es la actual y fullName puede ir vacío.
+  acceptInvitation(token: string, fullName: string | null, password: string): Observable<TokenResponse> {
     return this.http
       .post<TokenResponse>(
         `${this.api}/auth/accept-invitation`,
@@ -230,6 +248,33 @@ export class AuthService {
         { withCredentials: true },
       )
       .pipe(tap((res) => this.handleAuth(res)));
+  }
+
+  /** BL-37: organizaciones en las que esta persona tiene cuenta (la actual incluida). */
+  linkedOrganizations(): Observable<LinkedOrganization[]> {
+    return this.http.get<LinkedOrganization[]>(`${this.api}/users/me/organizations`);
+  }
+
+  /**
+   * BL-37: pasa a la cuenta de otra organización. La API pone la cookie de la nueva sesión y
+   * cierra la de esta; si esa cuenta tiene verificación en dos pasos devuelve el reto (se
+   * termina con loginTwoFactor). Como es un endpoint /auth/, el 401 por access token caducado
+   * no lo renueva el interceptor: se renueva aquí y se reintenta una vez.
+   */
+  switchOrganization(organizationId: string): Observable<TokenResponse | TwoFactorChallenge> {
+    const call = () =>
+      this.http.post<TokenResponse | TwoFactorChallenge>(
+        `${this.api}/auth/switch-organization`,
+        { organizationId },
+        { withCredentials: true },
+      );
+    return call().pipe(
+      catchError((err: HttpErrorResponse) =>
+        err.status === 401
+          ? this.refreshAccessToken().pipe(switchMap((token) => (token ? call() : throwError(() => err))))
+          : throwError(() => err),
+      ),
+    );
   }
 
   // Actualiza en memoria el usuario actual (p. ej. tras editar el perfil)

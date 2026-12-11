@@ -63,6 +63,7 @@
           </button>
         }
         <div class="pt-4 border-t border-border/50">
+          <app-organization-switcher variant="menu" [current]="user().organization" />
           @if (pwa.canPrompt()) {
             <button
               type="button"
@@ -184,12 +185,7 @@
       </div>
 
       <div class="flex items-center gap-3">
-        <div
-          class="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-card border border-border/80"
-        >
-          <lucide-icon [img]="icons.Building" class="w-5 h-5"></lucide-icon>
-          <h5 class="font-medium text-foreground">{{ user().organization }}</h5>
-        </div>
+        <app-organization-switcher [current]="user().organization" />
         <app-notification-bell></app-notification-bell>
         <a routerLink="/dashboard/settings" class="rounded-xl hover:scale-105 transition-transform" [attr.aria-label]="'Tu perfil: ' + user().name">
           <app-user-avatar [name]="user().name" [avatarKey]="user().avatarKey" [size]="40" decorative class="rounded-xl border-2 border-coral/30" />

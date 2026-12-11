@@ -265,6 +265,7 @@ builder.Services.AddScoped<ITenantContext, TenantContext>();
 // Servicios
 builder.Services.AddScoped<IAuthorizationService, AuthorizationService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<LinkedAccountService>();
 builder.Services.AddScoped<ITokenIssuer>(sp => sp.GetRequiredService<AuthService>());
 builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<SubscriptionService>();

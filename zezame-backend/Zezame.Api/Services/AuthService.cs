@@ -24,6 +24,7 @@ namespace Zezame.Api.Services {
         IUnitOfWork unitOfWork,
         SubscriptionService subscriptions,
         TwoFactorService twoFactor,
+        LinkedAccountService links,
         ILogger<AuthService> logger) : ITokenIssuer {
 
         private readonly IUserRepository _users = users;
@@ -48,8 +49,20 @@ namespace Zezame.Api.Services {
         public async Task<TokenDto> RegisterAsync(RegisterDto dto) {
             var email = dto.Email.Trim().ToLowerInvariant();
 
-            if (await _users.GetByEmailAsync(email) != null)
-                throw new InvalidOperationException("Email ya registrado");
+            // BL-37: un email que ya tiene cuenta puede crear otra organización si demuestra que es
+            // suyo con la contraseña que ya usa; la nueva cuenta queda enlazada y la comparte.
+            var linked = await links.FindAsync(email);
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+            var emailConfirmed = false;
+            if (linked.Count > 0) {
+                if (linked.Any(u => u.OrganizationId is null))
+                    throw new InvalidOperationException("Email ya registrado");
+                var sharing = await links.VerifyPasswordAsync(linked, dto.Password,
+                    "Ese email ya tiene cuenta en Zezame. Para crear otra organización con él, escribe la contraseña que ya usas.");
+                passwordHash = sharing[0].PasswordHash;
+                emailConfirmed = sharing.Any(u => u.EmailConfirmed);
+                await links.ClearFailuresAsync(sharing[0]);
+            }
 
             // El registro público crea una organización nueva y convierte al
             // registrante en su Owner. El resto de usuarios entra por invitación.
@@ -65,7 +78,8 @@ namespace Zezame.Api.Services {
 
                 var owner = new User {
                     Email = email,
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+                    PasswordHash = passwordHash,
+                    EmailConfirmed = emailConfirmed,
                     FullName = dto.FullName.Trim(),
                     Role = OrganizationRole.Owner,
                     OrganizationId = organization.Id,
@@ -77,7 +91,8 @@ namespace Zezame.Api.Services {
             });
 
             // Enviar email de verificación (verificación soft: no bloquea el login).
-            await SendVerificationEmailAsync(user);
+            if (!user.EmailConfirmed)
+                await SendVerificationEmailAsync(user);
 
             await _notifications.NotifyAsync(
                 user.Id,
@@ -88,55 +103,85 @@ namespace Zezame.Api.Services {
             return await IssueTokensAsync(user);
         }
 
-        // Hash con el mismo coste que los reales: si el email no existe se verifica contra
-        // él igualmente, para que el tiempo de respuesta no revele qué emails tienen cuenta.
-        private static readonly string DummyPasswordHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"));
-
-        private int MaxFailedLogins => _cfg.GetValue("Auth:MaxFailedLogins", 5);
-        private TimeSpan LockoutDuration => TimeSpan.FromMinutes(_cfg.GetValue("Auth:LockoutMinutes", 15));
-
         /// <summary>
         /// Login con contraseña. Si la persona tiene la verificación en dos pasos, no se emite la
         /// sesión: se devuelve un reto de un solo uso (5 min) para <see cref="LoginTwoFactorAsync"/>.
+        /// BL-37: si el email tiene cuenta en varias organizaciones y no se indica cuál, se
+        /// devuelve la lista para elegir (la contraseña ya es correcta) y no se abre sesión.
         /// </summary>
         public async Task<LoginOutcome> LoginAsync(LoginDto dto) {
-            var email = dto.Email.ToLower();
-            var user = await _users.GetByEmailAsync(email);
-
-            if (user is null) {
-                BCrypt.Net.BCrypt.Verify(dto.Password, DummyPasswordHash);
-                throw new UnauthorizedAccessException("Credenciales inválidas");
+            var accounts = await links.VerifyPasswordAsync(await links.FindAsync(dto.Email), dto.Password);
+            var usable = accounts.Where(LinkedAccountService.IsUsable).ToList();
+            if (usable.Count == 0) {
+                await EnsureActiveAsync(accounts[0]); // explica por qué no puede entrar
+                throw new UnauthorizedAccessException("La cuenta está desactivada");
             }
 
-            var now = DateTime.UtcNow;
-            if (user.LockoutEndsAt is DateTime until && until > now) {
-                var minutes = (int)Math.Ceiling((until - now).TotalMinutes);
-                throw new TooManyRequestsException(
-                    $"Demasiados intentos fallidos. Vuelve a intentarlo en {minutes} min o restablece tu contraseña.");
+            User user;
+            if (dto.OrganizationId is Guid orgId) {
+                user = usable.FirstOrDefault(u => u.OrganizationId == orgId)
+                    ?? throw new UnauthorizedAccessException("No tienes acceso a esa organización.");
+            } else if (usable.Count > 1) {
+                return new LoginOutcome(null, null, usable.Select(ToChoice).ToList());
+            } else {
+                user = usable[0];
             }
 
-            if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash)) {
-                user.FailedLoginAttempts++;
-                if (user.FailedLoginAttempts >= MaxFailedLogins) {
-                    user.LockoutEndsAt = now.Add(LockoutDuration);
-                    user.FailedLoginAttempts = 0;
-                    _logger.LogWarning("Cuenta {UserId} bloqueada {Minutes} min por intentos fallidos de login",
-                        user.Id, LockoutDuration.TotalMinutes);
-                }
-                await _users.SetLoginStateAsync(user.Id, user.FailedLoginAttempts, user.LockoutEndsAt);
-                throw new UnauthorizedAccessException("Credenciales inválidas");
-            }
+            return await OpenSessionAsync(user);
+        }
 
-            await EnsureActiveAsync(user);
+        /// <summary>Sesión de la cuenta o, si tiene verificación en dos pasos, el reto.</summary>
+        private async Task<LoginOutcome> OpenSessionAsync(User user) {
             if (user.TwoFactorEnabledAt is not null) {
                 // Los intentos fallidos NO se ponen a cero hasta acertar también el código: si no,
                 // con la contraseña se podría probar códigos sin llegar nunca al bloqueo.
                 var challenge = await IssueUserTokenAsync(user, UserTokenPurpose.TwoFactorLogin, TwoFactorChallengeTtl);
                 return new LoginOutcome(null, challenge);
             }
-            if (user.FailedLoginAttempts > 0 || user.LockoutEndsAt is not null)
-                await _users.SetLoginStateAsync(user.Id, 0, null);
+            await links.ClearFailuresAsync(user);
             return new LoginOutcome(await IssueTokensAsync(user), null);
+        }
+
+        private static OrganizationChoiceDto ToChoice(User u)
+            => new(u.OrganizationId!.Value, u.Organization?.Name ?? string.Empty, u.Role.ToString());
+
+        /// <summary>BL-37: organizaciones en las que la persona puede entrar con esta cuenta.</summary>
+        public async Task<IReadOnlyList<LinkedOrganizationDto>> GetOrganizationsAsync(Guid userId) {
+            var user = await _users.GetByIdAsync(userId) ?? throw new UnauthorizedAccessException("Usuario no encontrado");
+            if (user.OrganizationId is null) return [];
+            return (await links.FindAsync(user.Email))
+                .Where(a => a.PasswordHash == user.PasswordHash && LinkedAccountService.IsUsable(a))
+                .Select(a => new LinkedOrganizationDto(a.OrganizationId!.Value, a.Organization?.Name ?? string.Empty,
+                    a.Role.ToString(), a.Id == user.Id, a.TwoFactorEnabledAt is not null))
+                .ToList();
+        }
+
+        /// <summary>
+        /// BL-37: pasa a la cuenta enlazada de otra organización sin volver a escribir la contraseña.
+        /// Si esa cuenta tiene verificación en dos pasos, devuelve su reto (se termina en login/2fa).
+        /// La sesión de la cuenta anterior en este dispositivo se cierra al abrir la nueva.
+        /// </summary>
+        public async Task<LoginOutcome> SwitchOrganizationAsync(Guid userId, Guid? currentSessionId, Guid organizationId) {
+            var user = await _users.GetByIdAsync(userId) ?? throw new UnauthorizedAccessException("Usuario no encontrado");
+            if (user.OrganizationId is null)
+                throw new ForbiddenException("Tu cuenta no pertenece a ninguna organización.");
+            if (user.OrganizationId == organizationId)
+                throw new InvalidOperationException("Ya estás en esa organización.");
+
+            var target = (await links.FindAsync(user.Email))
+                .FirstOrDefault(a => a.OrganizationId == organizationId && a.PasswordHash == user.PasswordHash)
+                ?? throw new NotFoundException("No tienes cuenta en esa organización.");
+            await EnsureActiveAsync(target);
+            LinkedAccountService.EnsureNotLockedOut(target);
+
+            if (target.TwoFactorEnabledAt is not null)
+                return new LoginOutcome(null,
+                    await IssueUserTokenAsync(target, UserTokenPurpose.TwoFactorLogin, TwoFactorChallengeTtl));
+
+            var tokens = await IssueTokensAsync(target);
+            if (currentSessionId is Guid sid)
+                await _refreshTokens.RevokeSessionAsync(user.Id, sid, DateTime.UtcNow);
+            return new LoginOutcome(tokens, null);
         }
 
         /// <summary>Segundo paso del login: código de la app o de recuperación.</summary>
@@ -147,33 +192,21 @@ namespace Zezame.Api.Services {
                 throw new UnauthorizedAccessException("La verificación ha caducado. Vuelve a introducir tu contraseña.");
             var user = token.User;
 
-            var now = DateTime.UtcNow;
-            if (user.LockoutEndsAt is DateTime until && until > now) {
-                var minutes = (int)Math.Ceiling((until - now).TotalMinutes);
-                throw new TooManyRequestsException(
-                    $"Demasiados intentos fallidos. Vuelve a intentarlo en {minutes} min.");
-            }
+            LinkedAccountService.EnsureNotLockedOut(user);
 
             if (!await twoFactor.VerifyLoginAsync(user, dto.Code)) {
-                user.FailedLoginAttempts++;
-                if (user.FailedLoginAttempts >= MaxFailedLogins) {
-                    user.LockoutEndsAt = now.Add(LockoutDuration);
-                    user.FailedLoginAttempts = 0;
+                if (await links.RecordFailureAsync(user)) {
                     // Bloqueada: el reto deja de servir y hay que empezar de nuevo.
-                    token.UsedAt = now;
+                    token.UsedAt = DateTime.UtcNow;
                     await _userTokens.UpdateAsync(token);
-                    _logger.LogWarning("Cuenta {UserId} bloqueada {Minutes} min por códigos de verificación erróneos",
-                        user.Id, LockoutDuration.TotalMinutes);
                 }
-                await _users.SetLoginStateAsync(user.Id, user.FailedLoginAttempts, user.LockoutEndsAt);
                 throw new UnauthorizedAccessException("El código no es correcto.");
             }
 
-            token.UsedAt = now;
+            token.UsedAt = DateTime.UtcNow;
             await _userTokens.UpdateAsync(token);
             await EnsureActiveAsync(user);
-            if (user.FailedLoginAttempts > 0 || user.LockoutEndsAt is not null)
-                await _users.SetLoginStateAsync(user.Id, 0, null);
+            await links.ClearFailuresAsync(user);
             return await IssueTokensAsync(user);
         }
 
@@ -233,12 +266,22 @@ namespace Zezame.Api.Services {
             if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
                 throw new UnauthorizedAccessException("La contraseña actual no es correcta");
 
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+            var hash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+            user.PasswordHash = hash;
             await _users.UpdateAsync(user);
 
-            // Cambiar la contraseña invalida el resto de sesiones del usuario (también sus
-            // access tokens, BL-36); la de este dispositivo sigue abierta.
-            await _refreshTokens.RevokeAllActiveForUserAsync(userId, DateTime.UtcNow, currentSessionId);
+            // Cambiar la contraseña invalida el resto de sesiones (también sus access tokens,
+            // BL-36); la de este dispositivo sigue abierta. BL-37: la contraseña es la misma en
+            // todas las organizaciones del email, y sus sesiones también se cierran.
+            await SetSharedPasswordAsync(user, hash, currentSessionId);
+        }
+
+        private async Task SetSharedPasswordAsync(User user, string hash, Guid? keepSessionId) {
+            var linkedIds = (await links.FindAsync(user.Email)).Select(a => a.Id).Append(user.Id).Distinct().ToList();
+            await _users.SetPasswordHashForEmailAsync(user.Email, hash);
+            var now = DateTime.UtcNow;
+            foreach (var id in linkedIds)
+                await _refreshTokens.RevokeAllActiveForUserAsync(id, now, keepSessionId);
         }
 
         public async Task VerifyEmailAsync(string rawToken) {
@@ -251,20 +294,23 @@ namespace Zezame.Api.Services {
 
             token.User.EmailConfirmed = true;
             await _users.UpdateAsync(token.User);
+            // BL-37: el email es el mismo en todas sus cuentas enlazadas.
+            await _users.ConfirmEmailForEmailAsync(token.User.Email);
         }
 
         // No revela si el email existe (evita enumeración de usuarios).
         public async Task ResendVerificationAsync(string email) {
-            var user = await _users.GetByEmailAsync(email.ToLower());
-            if (user is { EmailConfirmed: false })
+            var user = (await links.FindAsync(email)).FirstOrDefault(u => !u.EmailConfirmed);
+            if (user is not null)
                 await SendVerificationEmailAsync(user);
         }
 
         // No revela si el email existe.
         public async Task ForgotPasswordAsync(string email) {
-            var user = await _users.GetByEmailAsync(email.ToLower());
-            // Una cuenta desactivada no puede recuperar el acceso por esta vía.
-            if (user is null || !user.IsActive) return;
+            // Una cuenta desactivada no puede recuperar el acceso por esta vía. BL-37: con cuentas
+            // en varias organizaciones basta una activa; la nueva contraseña vale para todas.
+            var user = (await links.FindAsync(email)).FirstOrDefault(u => u.IsActive);
+            if (user is null) return;
 
             var raw = await IssueUserTokenAsync(user, UserTokenPurpose.PasswordReset, ResetTtl);
             await TrySendAsync(EmailTemplates.PasswordReset(user.Email, user.FullName,
@@ -276,7 +322,8 @@ namespace Zezame.Api.Services {
             if (token is null || !token.IsValid || !token.User.IsActive)
                 throw new InvalidOperationException("Token de restablecimiento no válido o caducado");
 
-            token.User.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            var hash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            token.User.PasswordHash = hash;
             // Quien demuestra controlar el email desbloquea su cuenta.
             token.User.FailedLoginAttempts = 0;
             token.User.LockoutEndsAt = null;
@@ -285,8 +332,10 @@ namespace Zezame.Api.Services {
             token.UsedAt = DateTime.UtcNow;
             await _userTokens.UpdateAsync(token);
 
-            // Restablecer la contraseña cierra el resto de sesiones del usuario.
-            await _refreshTokens.RevokeAllActiveForUserAsync(token.UserId, DateTime.UtcNow);
+            // Restablecer la contraseña cierra el resto de sesiones. BL-37: en todas las
+            // organizaciones del email (comparten contraseña y bloqueo).
+            await _users.SetLoginStateForEmailAsync(token.User.Email, 0, null);
+            await SetSharedPasswordAsync(token.User, hash, keepSessionId: null);
         }
 
         private async Task SendVerificationEmailAsync(User user) {

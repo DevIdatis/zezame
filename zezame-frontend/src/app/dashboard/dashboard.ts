@@ -28,6 +28,7 @@ import { AuthorizationService } from 'services/authorization.service';
 import { NotificationBell } from './components/notification-bell/notification-bell';
 import { OrganizationRole } from '../core/enum/organization-role.enum';
 import { UserAvatar } from '../shared/user-avatar/user-avatar';
+import { OrganizationSwitcher } from './components/organization-switcher/organization-switcher';
 
 interface NavItem {
   icon: LucideIconData;
@@ -47,7 +48,7 @@ interface UserCard {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterOutlet, RouterLink, LucideAngularModule, NotificationBell, UserAvatar, OfflineBanner],
+  imports: [RouterOutlet, RouterLink, LucideAngularModule, NotificationBell, UserAvatar, OfflineBanner, OrganizationSwitcher],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })

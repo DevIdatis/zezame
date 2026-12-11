@@ -64,6 +64,7 @@ export class AcceptInvitation implements OnInit {
     this.invitations.preview(this.token).subscribe({
       next: (p) => {
         this.preview.set(p);
+        if (p.hasAccount) this.useExistingAccount();
         this.state.set('ready');
       },
       error: (e) => {
@@ -71,6 +72,19 @@ export class AcceptInvitation implements OnInit {
         this.state.set('invalid');
       },
     });
+  }
+
+  /** BL-37: ya tiene cuenta en otra organización: basta su contraseña actual (sin política ni repetirla). */
+  readonly hasAccount = computed(() => !!this.preview()?.hasAccount);
+
+  private useExistingAccount(): void {
+    const { fullName, password, confirmPassword } = this.form.controls;
+    fullName.setValidators([Validators.maxLength(120)]);
+    password.setValidators([Validators.required]);
+    confirmPassword.clearValidators();
+    this.form.clearValidators();
+    for (const c of [fullName, password, confirmPassword]) c.updateValueAndValidity();
+    this.form.updateValueAndValidity();
   }
 
   submit(): void {
@@ -82,7 +96,8 @@ export class AcceptInvitation implements OnInit {
     this.error.set('');
     const { fullName, password } = this.form.getRawValue();
 
-    this.auth.acceptInvitation(this.token, fullName.trim(), password).subscribe({
+    // Con cuenta, sin nombre se conserva el que ya tiene.
+    this.auth.acceptInvitation(this.token, fullName.trim() || null, password).subscribe({
       next: () => this.router.navigate(['/dashboard']),
       error: (e) => {
         this.error.set(apiErrorMessage(e, 'No se pudo aceptar la invitación. Inténtalo de nuevo.'));

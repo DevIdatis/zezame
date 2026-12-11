@@ -5,16 +5,38 @@ using Zezame.Infrastructure.Persistence;
 
 namespace Zezame.Infrastructure.Repositories {
     public class UserRepository(ZezameDbContext db) : Repository<User>(db), IUserRepository {
-        public Task SetLoginStateAsync(Guid userId, int failedAttempts, DateTime? lockoutEndsAt)
-            => _dbSet.Where(u => u.Id == userId).ExecuteUpdateAsync(x => x
-                .SetProperty(u => u.FailedLoginAttempts, failedAttempts)
-                .SetProperty(u => u.LockoutEndsAt, lockoutEndsAt));
-
         public async Task<User?> GetByEmailAsync(string email)
         => await _dbSet
             .AsNoTracking()
             .Include(x => x.Organization)
             .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower() && !u.IsDeleted);
+
+        public async Task<IReadOnlyList<User>> GetLinkedAccountsAsync(string email) {
+            var normalized = email.Trim().ToLowerInvariant();
+            return await _dbSet
+                .AsNoTracking()
+                .Include(u => u.Organization)
+                .Where(u => u.Email.ToLower() == normalized && !u.IsDeleted && u.RemovedAt == null)
+                .OrderBy(u => u.Organization == null ? "" : u.Organization.Name)
+                .ThenBy(u => u.CreatedAt)
+                .ToListAsync();
+        }
+
+        private IQueryable<User> SameEmail(string email) {
+            var normalized = email.Trim().ToLowerInvariant();
+            return _dbSet.Where(u => u.Email.ToLower() == normalized && !u.IsDeleted && u.RemovedAt == null);
+        }
+
+        public Task SetLoginStateForEmailAsync(string email, int failedAttempts, DateTime? lockoutEndsAt)
+            => SameEmail(email).ExecuteUpdateAsync(x => x
+                .SetProperty(u => u.FailedLoginAttempts, failedAttempts)
+                .SetProperty(u => u.LockoutEndsAt, lockoutEndsAt));
+
+        public Task SetPasswordHashForEmailAsync(string email, string passwordHash)
+            => SameEmail(email).ExecuteUpdateAsync(x => x.SetProperty(u => u.PasswordHash, passwordHash));
+
+        public Task ConfirmEmailForEmailAsync(string email)
+            => SameEmail(email).ExecuteUpdateAsync(x => x.SetProperty(u => u.EmailConfirmed, true));
 
         public async Task<User?> GetByIdWithProjectsAsync(Guid id)
             => await _dbSet
