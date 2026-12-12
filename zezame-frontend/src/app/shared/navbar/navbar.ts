@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { LucideAngularModule, Clock, Menu } from 'lucide-angular';
+import { LucideAngularModule, Menu } from 'lucide-angular';
 import { LoginRegister } from '../../auth/login-register/login-register';
 import { AuthModalService } from '../../core/services/auth-modal.service';
 
@@ -12,7 +12,6 @@ import { AuthModalService } from '../../core/services/auth-modal.service';
 })
 export class Navbar {
   private router = inject(Router);
-  Clock = Clock;
   Menu = Menu;
   readonly modal = inject(AuthModalService);
   isOpen = false;

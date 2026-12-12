@@ -1,7 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { loginViaUi, registerViaApi } from './helpers';
 
-/** BL-39: Zezame se puede instalar como app y avisa cuando no hay conexión. */
+/**
+ * BL-39: Zezame se puede instalar como app y avisa cuando no hay conexión.
+ * Con `ng serve` el service worker está apagado (ver core/pwa.ts): se activa a propósito.
+ */
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('zezame:pwa-dev', '1'));
+});
+
 test('es instalable: manifiesto, iconos y service worker', async ({ page, request }) => {
   await page.goto('/main');
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');

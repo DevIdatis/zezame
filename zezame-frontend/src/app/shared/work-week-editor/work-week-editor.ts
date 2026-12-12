@@ -12,6 +12,7 @@ export function minutesLabel(minutes: number): string {
  */
 @Component({
   selector: 'app-work-week-editor',
+  host: { class: 'block' },
   standalone: true,
   template: `
     <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">

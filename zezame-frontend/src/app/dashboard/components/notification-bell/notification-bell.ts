@@ -12,12 +12,14 @@ import {
   Info,
   LucideIconData,
 } from 'lucide-angular';
+import { Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { NotificationService } from 'services/notification.service';
 import { AppNotification } from '../../../core/models';
 
 @Component({
   selector: 'app-notification-bell',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, RouterLink],
   templateUrl: './notification-bell.html',
   styleUrl: './notification-bell.scss',
 })
@@ -25,7 +27,9 @@ export class NotificationBell implements OnInit, OnDestroy {
   private service = inject(NotificationService);
   private platformId = inject(PLATFORM_ID);
   private isBrowser = isPlatformBrowser(this.platformId);
+  private router = inject(Router);
   private pollId: number | null = null;
+  private changes?: Subscription;
 
   Bell = Bell;
   Check = Check;
@@ -43,6 +47,8 @@ export class NotificationBell implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.refreshCount();
+    // Lo que se marca o borra en la página de notificaciones se refleja en el contador.
+    this.changes = this.service.changed.subscribe(() => this.refreshCount());
     if (this.isBrowser) {
       // Refresca el contador cada 45s para mantener el badge al día
       this.pollId = window.setInterval(() => this.refreshCount(), 45000);
@@ -51,6 +57,7 @@ export class NotificationBell implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.pollId !== null) clearInterval(this.pollId);
+    this.changes?.unsubscribe();
   }
 
   toggle(): void {
@@ -78,6 +85,11 @@ export class NotificationBell implements OnInit, OnDestroy {
   }
 
   onClick(n: AppNotification): void {
+    // Lleva a lo que avisa (si tiene enlace) y la marca como leída.
+    if (n.link) {
+      this.close();
+      this.router.navigateByUrl(n.link);
+    }
     if (n.isRead) return;
     this.service.markRead(n.id).subscribe({
       next: () => {

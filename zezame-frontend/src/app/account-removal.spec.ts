@@ -57,7 +57,7 @@ describe('Baja y datos personales (BL-23)', () => {
     modal.detectChanges();
     const html = (modal.nativeElement as HTMLElement).innerHTML;
     expect(html).toContain('Te has dado de baja');
-    expect(html).toContain('text-green-500');
+    expect(html).toContain('text-success');
     TestBed.inject(ErrorModalService).close();
   });
 

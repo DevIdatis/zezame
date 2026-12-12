@@ -4,8 +4,6 @@ import { LucideAngularModule, X, Plus, Pencil, Trash2, Check, Clock, User as Use
 import { ActivityService } from '../../../../../core/services/activity.service';
 import { ProjectService } from 'services/project.service';
 import { AuthService } from 'services/auth.service';
-import { AuthorizationService } from 'services/authorization.service';
-import { OrganizationRole } from '../../../../../core/enum/organization-role.enum';
 import { apiErrorMessage } from '../../../../../core/api-error';
 import { ConfirmDialog } from '../../../../../shared/confirm-dialog/confirm-dialog';
 import {
@@ -32,8 +30,8 @@ const EMPTY_DRAFT: Draft = { name: '', description: '', assignedToId: '', estima
 
 /**
  * Tareas de un proyecto (BL-20): alta, edición, asignación, estado y borrado.
- * Quien gestiona el proyecto (Manager o superior con acceso) puede todo; la persona
- * asignada puede cambiar el estado de su tarea. El resto solo la ve.
+ * Quien gestiona el proyecto (lo dice la API en project.canManage) puede todo; quien participa
+ * crea tareas para sí mismo (BL-19) y cambia el estado de las suyas. El resto solo las ve.
  */
 @Component({
   selector: 'app-project-tasks-dialog',
@@ -43,7 +41,6 @@ const EMPTY_DRAFT: Draft = { name: '', description: '', assignedToId: '', estima
 export class ProjectTasksDialog {
   private activities = inject(ActivityService);
   private projects = inject(ProjectService);
-  private authorization = inject(AuthorizationService);
   private readonly me = toSignal(inject(AuthService).currentUser$);
 
   readonly open = input(false);
@@ -70,7 +67,7 @@ export class ProjectTasksDialog {
   readonly saving = signal(false);
   readonly toDelete = signal<Activity | null>(null);
 
-  readonly canManage = computed(() => this.authorization.hasMinimumRole(OrganizationRole.Manager));
+  readonly canManage = computed(() => this.project()?.canManage ?? false);
 
   readonly sorted = computed(() =>
     [...this.tasks()]
@@ -179,7 +176,8 @@ export class ProjectTasksDialog {
     const body: UpdateActivityRequest = {
       name: d.name.trim(),
       description: d.description.trim() || null,
-      assignedToId: d.assignedToId || null,
+      // Sin gestionar el proyecto, la tarea es para uno mismo (la API lo exige).
+      assignedToId: this.canManage() ? d.assignedToId || null : (this.me()?.id ?? null),
       estimatedMinutes,
     };
     this.saving.set(true);

@@ -15,7 +15,7 @@ export const COOKIE_NOTICE_KEY = 'zezame_cookie_notice';
       <div
         role="region"
         aria-label="Aviso de cookies"
-        class="fixed bottom-4 inset-x-4 md:left-auto md:right-6 md:max-w-md z-[60] bg-card border border-border rounded-2xl shadow-2xl p-4 text-sm"
+        class="fixed bottom-4 inset-x-4 md:left-auto md:right-6 md:max-w-md z-[60] bg-popover border border-border/60 rounded-2xl shadow-2xl p-4 text-sm"
       >
         <p class="mb-3">
           Solo usamos cookies técnicas, necesarias para iniciar sesión y recordar tus preferencias. No usamos cookies

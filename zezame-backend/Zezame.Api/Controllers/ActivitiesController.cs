@@ -14,8 +14,9 @@ namespace Zezame.Api.Controllers {
             _activityService = activityService;
         }
 
+        // BL-19: cualquier miembro del proyecto crea tareas; el servicio decide a quién se asignan
+        // (quien no gestiona el proyecto, solo para sí).
         [HttpPost]
-        [Authorize(Policy = "RequireManager")]
         public async Task<ActionResult<ActivityDto>> Create(CreateActivityDto dto) {
             var userId = GetCurrentUserId();
             var activity = await _activityService.CreateAsync(userId, dto);

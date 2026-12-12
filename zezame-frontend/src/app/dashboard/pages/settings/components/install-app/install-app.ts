@@ -5,6 +5,7 @@ import { InstallPrompt } from '../../../../../core/pwa';
 /** BL-39: instalar Zezame como app en el móvil o el ordenador. */
 @Component({
   selector: 'app-install-app',
+  host: { class: 'block' },
   imports: [LucideAngularModule],
   templateUrl: './install-app.html',
 })

@@ -135,7 +135,7 @@ import { roleName } from '../../../core/organizations';
         </ul>
       }
       @if (error()) {
-        <p role="alert" class="mt-2 text-sm text-coral">{{ error() }}</p>
+        <p role="alert" class="mt-2 text-sm text-destructive">{{ error() }}</p>
       }
     </ng-template>
   `,

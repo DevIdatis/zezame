@@ -16,7 +16,7 @@
         type="button"
         (click)="exportFile('xlsx')"
         [disabled]="!report() || exporting()"
-        class="flex items-center gap-2 bg-gradient-to-r from-yellow to-lime hover:opacity-90 text-foreground shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity disabled:opacity-50"
+        class="flex items-center gap-2 bg-yellow hover:bg-yellow/90 text-foreground shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity disabled:opacity-50"
       >
         <lucide-icon [img]="icons.FileSpreadsheet" class="w-4 h-4"></lucide-icon>
         {{ exporting() === 'xlsx' ? 'Generando…' : 'Exportar Excel' }}
@@ -91,8 +91,8 @@
         Diferencia:
         <span
           class="font-bold"
-          [class.text-emerald-700]="t.tone === 'positive'"
-          [class.text-coral]="t.tone === 'negative'"
+          [class.text-success]="t.tone === 'positive'"
+          [class.text-destructive]="t.tone === 'negative'"
           [class.text-foreground]="t.tone === 'neutral'"
           >{{ t.balance }}</span
         >
@@ -111,7 +111,7 @@
   </div>
 
   @if (error()) {
-    <p role="alert" class="text-sm text-coral bg-coral/10 rounded-xl px-4 py-3">{{ error() }}</p>
+    <p role="alert" class="text-sm text-destructive bg-destructive/10 rounded-xl px-4 py-3">{{ error() }}</p>
   }
 
   <!-- Resumen -->
@@ -184,7 +184,7 @@
                 <span class="font-semibold">{{ hm(p.minutes) }} · {{ p.percentage }}%</span>
               </div>
               <div class="h-2 bg-muted rounded-full overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-coral to-yellow rounded-full" [style.width.%]="p.percentage"></div>
+                <div class="h-full bg-gradient-to-r from-brand to-brand-end rounded-full" [style.width.%]="p.percentage"></div>
               </div>
             </div>
           }

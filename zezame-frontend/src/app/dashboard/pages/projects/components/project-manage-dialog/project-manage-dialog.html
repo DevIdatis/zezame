@@ -1,21 +1,23 @@
 @if (open && project) {
   <!-- Overlay -->
   <div
-    class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm animate-fade-in"
+    class="fixed inset-0 z-50 bg-overlay/50 backdrop-blur-sm animate-fade-in"
     (click)="close()"
   ></div>
 
   <!-- Dialog -->
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-    <div
-      class="w-full max-w-2xl bg-card border border-border rounded-2xl shadow-2xl pointer-events-auto max-h-[90vh] flex flex-col"
+    <div role="dialog" aria-modal="true" aria-labelledby="project-manage-title"
+      class="w-full max-w-2xl bg-popover border border-border/60 rounded-2xl shadow-2xl pointer-events-auto max-h-[90vh] flex flex-col"
     >
       <!-- Header -->
       <div class="flex items-center justify-between px-6 py-3 border-b border-border/80">
         <div class="flex items-center gap-3">
           <span class="text-3xl">{{ project.emoji || '📁' }}</span>
           <div>
-            <h2 class="text-xl font-display font-bold text-foreground">Gestionar Proyecto</h2>
+            <h2 id="project-manage-title" class="text-xl font-display font-bold text-foreground">
+              {{ canManage ? 'Gestionar proyecto' : 'Detalles del proyecto' }}
+            </h2>
             <p class="text-sm text-muted-foreground">{{ project.name }}</p>
           </div>
         </div>
@@ -27,6 +29,7 @@
       <!-- Body -->
       <div class="flex-1 overflow-y-auto px-6 py-3 space-y-6">
         <!-- Info básica -->
+        @if (canManage) {
         <div class="space-y-4">
           <div>
             <label for="manage-name" class="text-sm font-medium text-foreground mb-1 block">Nombre</label>
@@ -46,16 +49,41 @@
               class="w-full rounded-xl border border-border/50 bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
             ></textarea>
           </div>
+          <div>
+            <label for="manage-deadline" class="text-sm font-medium text-foreground mb-1 block">Fecha de finalización</label>
+            <app-date-picker inputId="manage-deadline" [clearable]="true" [(value)]="editableDeadline" />
+          </div>
         </div>
+        } @else {
+          <dl class="space-y-3 text-sm">
+            <div>
+              <dt class="font-medium text-muted-foreground">Descripción</dt>
+              <dd class="text-foreground whitespace-pre-line">{{ project.description || 'Sin descripción' }}</dd>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <dt class="font-medium text-muted-foreground">Fecha de finalización</dt>
+                <dd class="text-foreground">{{ project.deadline ? (project.deadline | date: 'd MMM y') : 'Sin fecha' }}</dd>
+              </div>
+              <div>
+                <dt class="font-medium text-muted-foreground">Responsable</dt>
+                <dd class="text-foreground">{{ project.ownerName }}</dd>
+              </div>
+            </div>
+          </dl>
+        }
 
         <!-- Estado -->
-        <div>
-          <label class="text-sm font-medium text-foreground mb-2 block">Estado</label>
+        <div role="group" aria-labelledby="manage-status-label">
+          <p id="manage-status-label" class="text-sm font-medium text-foreground mb-2">Estado</p>
           <div class="flex gap-2">
             @for (s of statuses; track s.value) {
               <button
+                type="button"
                 (click)="changeStatus($any(s.value))"
-                class="flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors"
+                [disabled]="!canManage"
+                [attr.aria-pressed]="selectedStatus() === s.value"
+                class="flex-1 disabled:cursor-default px-3 py-2 rounded-lg text-sm font-medium border transition-colors"
                 [class]="
                   selectedStatus() === s.value
                     ? s.color + ' ring-2 ring-coral/40'
@@ -74,7 +102,7 @@
             Miembros ({{ members().length }})
           </label>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 gap-3" [ngClass]="{ 'md:grid-cols-2': canManage }">
             <!-- Columna izquierda: miembros actuales -->
             <div>
               <p class="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
@@ -93,13 +121,17 @@
                         </p>
                         <p class="text-xs text-muted-foreground truncate">{{ member.email }}</p>
                       </div>
+                      @if (canManage) {
                       <button
+                        type="button"
                         (click)="removeMember(member)"
-                        class="p-1 hover:bg-coral/10 text-muted-foreground hover:text-coral rounded-md transition-colors flex-shrink-0"
+                        [attr.aria-label]="'Quitar a ' + member.fullName + ' del proyecto'"
+                        class="p-1 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-md transition-colors flex-shrink-0"
                         title="Quitar del proyecto"
                       >
                         <lucide-icon [img]="icons.X" class="w-3.5 h-3.5"></lucide-icon>
                       </button>
+                      }
                     </div>
                   } @empty {
                     <p class="text-sm text-muted-foreground text-center py-8">
@@ -111,6 +143,7 @@
             </div>
 
             <!-- Columna derecha: buscador + resultados -->
+            @if (canManage) {
             <div>
               <p class="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
                 Añadir miembro
@@ -159,28 +192,37 @@
                 </div>
               </div>
             </div>
+            }
           </div>
         </div>
+
+        @if (error()) {
+          <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+        }
       </div>
 
       <!-- Footer -->
       <div class="flex items-center justify-end gap-3 p-6 border-t border-border/50">
         <button
+          type="button"
           (click)="close()"
           class="px-4 py-2 rounded-xl border border-border text-foreground hover:bg-muted transition-colors font-medium"
         >
-          Cancelar
+          {{ canManage ? 'Cancelar' : 'Cerrar' }}
         </button>
+        @if (canManage) {
         <button
+          type="button"
           (click)="save()"
           [disabled]="saving()"
-          class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white font-semibold transition-opacity disabled:opacity-50"
+          class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white font-semibold transition-opacity disabled:opacity-50"
         >
           @if (saving()) {
             <lucide-icon [img]="icons.Loader2" class="w-4 h-4 animate-spin"></lucide-icon>
           }
           Guardar cambios
         </button>
+        }
       </div>
     </div>
   </div>

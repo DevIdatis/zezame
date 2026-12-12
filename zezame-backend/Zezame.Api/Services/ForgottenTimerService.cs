@@ -52,7 +52,9 @@ namespace Zezame.Api.Services {
                 var message = paused
                     ? $"Llevas {elapsed} en pausa. Si ya terminaste, detén el temporizador y corrige la hora de fin desde el calendario."
                     : $"Llevas {elapsed} con el temporizador en marcha. Si se te olvidó pararlo, detenlo y corrige la hora de fin desde el calendario.";
-                await notifications.NotifyAsync(user.Id, Title, message, NotificationType.Activity);
+                // Categoría Timer (para filtrar); el email lo envía este servicio con su propia plantilla.
+                await notifications.NotifyAsync(user.Id, Title, message, NotificationType.Activity,
+                    NotificationCategory.Timer, sendEmail: false);
 
                 // BL-35: el email solo si la persona lo quiere (por defecto, sí).
                 if (NotificationPreferences.WantsEmail(user, NotificationCategory.Timer)) try {

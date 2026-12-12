@@ -9,5 +9,9 @@ namespace Zezame.Domain.Interfaces {
         Task<bool> MarkReadAsync(Guid id, Guid userId);
         Task<int> MarkAllReadAsync(Guid userId);
         Task<bool> DeleteForUserAsync(Guid id, Guid userId);
+        Task<(IReadOnlyList<Notification> Items, int Total)> GetPageAsync(Guid userId, bool unreadOnly, NotificationCategory? category, int skip, int take);
+        Task<bool> MarkUnreadAsync(Guid id, Guid userId);
+        Task<int> SetReadAsync(IReadOnlyCollection<Guid> ids, Guid userId, bool read);
+        Task<int> DeleteManyForUserAsync(IReadOnlyCollection<Guid> ids, Guid userId);
     }
 }

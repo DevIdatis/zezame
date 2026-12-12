@@ -1,19 +1,19 @@
 @if (open) {
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 backdrop-blur-sm"
     (click)="close()"
   >
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="assign-title"
-      class="relative max-w-3xl w-full mx-4 p-0 overflow-hidden border border-border/50 bg-card/95 backdrop-blur-xl rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto"
+      class="relative max-w-3xl w-full mx-4 p-0 overflow-hidden border border-border/60 bg-popover rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto"
       (click)="$event.stopPropagation()"
       (keydown.escape)="close()"
     >
       <div class="relative">
         <div
-          class="absolute inset-0 bg-gradient-to-br from-coral/10 via-yellow/5 to-cyan/10 pointer-events-none"
+          class="absolute inset-0 bg-gradient-to-br from-coral/10 to-cyan/10 pointer-events-none"
         ></div>
 
         <!-- Close -->
@@ -30,7 +30,7 @@
           <!-- Header -->
           <div class="flex items-center gap-3 mb-2">
             <div
-              class="w-12 h-12 rounded-2xl bg-gradient-to-br from-coral via-yellow to-cyan flex items-center justify-center shadow-lg shadow-coral/30"
+              class="w-12 h-12 rounded-2xl bg-gradient-to-br from-coral to-cyan flex items-center justify-center shadow-lg shadow-coral/30"
             >
               <lucide-icon [img]="Sparkles" class="w-6 h-6 text-white"></lucide-icon>
             </div>
@@ -43,7 +43,7 @@
           </div>
 
           @if (error()) {
-            <p role="alert" class="mt-4 text-sm text-coral bg-coral/10 rounded-lg px-3 py-2">{{ error() }}</p>
+            <p role="alert" class="mt-4 text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{{ error() }}</p>
           }
 
           <!-- Mis tareas (asignadas a mí, pendientes o en curso) -->
@@ -100,7 +100,7 @@
                     class="w-full flex items-center gap-3 p-3 rounded-xl border transition-all text-left"
                     [class]="
                       p.id === selectedProjectId()
-                        ? 'bg-gradient-to-r from-coral/10 to-yellow/10 border-coral/40 shadow-sm'
+                        ? 'bg-gradient-to-r from-coral/10 to-cyan/10 border-coral/40 shadow-sm'
                         : 'bg-muted/40 border-transparent hover:bg-muted/60'
                     "
                   >
@@ -237,7 +237,7 @@
               <button
                 (click)="handleAssign()"
                 [disabled]="!canAssign"
-                class="px-4 py-2 rounded-xl font-semibold bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white shadow-lg shadow-coral/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                class="px-4 py-2 rounded-xl font-semibold bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white shadow-lg shadow-coral/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Asociar al tiempo
               </button>

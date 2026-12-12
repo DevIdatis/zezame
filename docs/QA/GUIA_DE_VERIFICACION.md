@@ -140,8 +140,8 @@ nombre de la que falla salen al final de cada comando.
 
 | Batería | Comando | Necesita | Resultado esperado |
 |---|---|---|---|
-| Backend (xUnit + Testcontainers) | `dotnet test zezame-backend/Zezame.Tests` | Docker | 180 correctas |
-| Frontend (Karma, orden aleatorio) | `cd zezame-frontend; npx ng test --watch=false --browsers=ChromeHeadless` | Chrome | 180 correctas |
+| Backend (xUnit + Testcontainers) | `dotnet test zezame-backend/Zezame.Tests` | Docker | 185 correctas |
+| Frontend (Karma, orden aleatorio) | `cd zezame-frontend; npx ng test --watch=false --browsers=ChromeHeadless` | Chrome | 187 correctas |
 | E2E (Playwright) | `cd e2e; npm ci; npx playwright install chromium; npx playwright test` | API del §1.2 en marcha | 8 correctas |
 | Auditoría de la API | ver `e2e/README.md`, paso 3 | Una base **vacía** (no la de esta guía) | 155 PASS, 0 FAIL |
 
@@ -337,11 +337,17 @@ incógnito para tener dos personas a la vez).
 
 #### BL-19 · El «+» del temporizador ofrece tus tareas y crea tareas reales
 - **Antes:** el «+» solo pedía texto libre.
-- **Comprueba:** como `lucia.demo` → **Elegir tarea o proyecto**: arriba salen sus tareas asignadas. Crea una tarea nueva en «Web corporativa» desde ese diálogo → **Crear tarea**.
-- **Debes ver:** «Diseño de portada» entre sus tareas; la tarea nueva aparece en **Proyectos › Tareas** de ese proyecto.
+- **Comprueba:**
+  1. Como `lucia.demo` → **Elegir tarea o proyecto**: arriba salen sus tareas asignadas. Crea una tarea nueva en «Web corporativa» desde ese diálogo → **Crear tarea**.
+  2. Como `lucia.demo` → **Proyectos** → «Web corporativa» → **Tareas** → **Nueva tarea**.
+- **Debes ver:**
+  - «Diseño de portada» entre sus tareas;
+  - la tarea nueva aparece en **Proyectos › Tareas** de ese proyecto, asignada a Lucía;
+  - en el formulario de **Nueva tarea** pone «Se asignará a ti.», sin elegir persona: una empleada crea tareas solo para sí. Asignarlas a otra persona sigue siendo cosa de quien gestiona el proyecto.
 - **Automatizado en:** `assign-activity-dialog` specs, `ActivityLifecycleTests.cs`.
 - [ ] Hecho
 - **Resultado:** No aparece el botón para crear la tarea en la moodal, soloo se pueden crear "notas"
+- **Corregido:** la API solo dejaba crear tareas a partir de Manager. Ahora cualquier miembro del proyecto crea las suyas. Vuelve a comprobarlo.
 
 #### BL-20 · Tareas: crear, editar y cambiar de estado
 - **Comprueba:** como `inigo.demo`: **Proyectos** → «Web corporativa» → **Tareas** → **Nueva tarea**; edita una; cambia «Revisión final» a completada y otra a cancelada; **Ocultar canceladas**.
@@ -507,7 +513,7 @@ incógnito para tener dos personas a la vez).
 - **Resultado:** El cambio lo hace, pero el problema existe a la hora de recargar la página, te lo he puesto en los comentarios
 
 #### BL-38 · Cumpleaños
-- **Comprueba:** como `jose.demo`, mira **Cumpleaños esta semana** en el temporizador. Como `lucia.demo`: **Ajustes › Perfil › Cumpleaños** → **Quitar mi cumpleaños**. Intenta guardar una fecha sin marcar el consentimiento.
+- **Comprueba:** como `jose.demo`, mira **Cumpleaños esta semana** en el temporizador. Como `lucia.demo`: **Ajustes › Perfil** (campo **Cumpleaños**, junto a la zona horaria) → **Quitar mi cumpleaños**. Intenta guardar una fecha sin marcar el consentimiento.
 - **Debes ver:**
   - Lucía en el bloque de cumpleaños (en 2 días); después de quitarlo, ya no sale;
   - sin consentimiento no deja guardar;
@@ -527,9 +533,77 @@ incógnito para tener dos personas a la vez).
   - la app se abre en su propia ventana, en `/dashboard`;
   - sin red: el aviso «Sin conexión.» en el panel y la página «Sin conexión» con **Reintentar** al navegar;
   - **Application › Cache storage** solo guarda ficheros estáticos e iconos, nunca respuestas de `/api/`.
-- **Para limpiar después:** **Application › Service workers › Unregister** y **Storage › Clear site data**.
+- **En desarrollo (`npm start`)** el service worker no se registra, y si había uno se borra al cargar. Así, F5 no sirve ficheros viejos tras reiniciar el servidor (era el error «504 Outdated Optimize Dep»). Para probar la PWA en local, ejecuta en la consola del navegador `localStorage.setItem('zezame:pwa-dev', '1')` y recarga. El E2E lo hace solo. Con `npm run build:prod` se registra siempre.
+- **Para limpiar después:** **Application › Service workers › Unregister** y **Storage › Clear site data** (y `localStorage.removeItem('zezame:pwa-dev')`).
 - **Automatizado en:** `pwa.spec.ts`, `pwa-assets.spec.ts`, E2E `pwa.spec.ts`.
 - [x] Hecho
+
+### Mejoras tras la primera verificación
+
+Lo que salió al recorrer la guía. Entra con las cuentas del §2.
+
+#### F5 sin errores en desarrollo
+- **Antes:** F5 llenaba la consola de `504 (Outdated Optimize Dep)` y había que hacer Ctrl+F5.
+- **Comprueba:** con `npm start` en marcha, entra en el panel; para el frontend, arráncalo otra vez y pulsa F5.
+- **Debes ver:** la página carga sin errores en la consola. F12 › **Application › Service workers** está vacío.
+- **Automatizado en:** `pwa.spec.ts`.
+- [ ] Hecho
+
+#### Quién gestiona un proyecto
+- **Comprueba:**
+  1. Como `lucia.demo` → **Proyectos**.
+  2. Como `inigo.demo` → **Proyectos** → **Ver** en «Web corporativa» → cambia la **Fecha de finalización** → **Guardar**; vuelve a abrirlo y quítala con la ✕.
+- **Debes ver:**
+  - Lucía no ve el menú de los tres puntos (editar o borrar), y en **Ver** solo lee los datos («Detalles del proyecto»);
+  - Íñigo cambia y quita la fecha de finalización.
+- **Automatizado en:** `ProjectManagementTests.cs`.
+- [ ] Hecho
+
+#### Ventanas, sesión y registro
+- **Comprueba:**
+  1. Abre cualquier ventana (por ejemplo **Nueva tarea** o el «+» del temporizador) e intenta desplazar la página con la rueda del ratón.
+  2. Entra con el formulario de **Iniciar sesión** y después **Cerrar sesión**.
+  3. En la web pública, **Empezar gratis**, en una pantalla de portátil.
+- **Debes ver:**
+  - con una ventana abierta, la página de fondo no se mueve;
+  - al cerrar sesión vuelves a la portada sin que se abra el formulario de entrada;
+  - el registro, más ancho y en dos columnas, cabe sin desplazar.
+- [ ] Hecho
+
+#### Panel del temporizador y meta del día
+- **Comprueba:** como `lucia.demo`, el panel en un portátil y en el móvil (F12 › modo dispositivo). Empieza el temporizador un minuto.
+- **Debes ver:**
+  - en pantalla ancha, el temporizador a la izquierda (2/3) y las 4 tarjetas en una cuadrícula de 2×2 a la derecha; en el móvil, uno debajo de otro;
+  - dentro del temporizador, el anillo de la **meta del día**: el porcentaje, lo que llevas, la meta y lo que te falta (o «Hoy no tienes jornada prevista» en un día sin jornada);
+  - **Hoy**, **Esta semana**, **Este mes** abren su desglose.
+- [ ] Hecho
+
+#### Página de notificaciones
+- **Comprueba:** como `lucia.demo` → campana → **Ver todas las notificaciones**.
+  1. Filtra por **Sin leer** y por tipo (**Tareas y proyectos**, **Correcciones**…).
+  2. Pulsa una notificación.
+  3. Marca varias con las casillas → **Marcar leídas** / **Marcar no leídas** / **Borrar**.
+  4. En una sola: el botón para marcarla como leída o no leída y la papelera.
+- **Debes ver:**
+  - los filtros cambian la lista y el contador «Tienes N sin leer»; con más de 20 hay **Anterior / Siguiente**;
+  - al pulsarla se marca como leída y te lleva a lo que avisa: Proyectos (tareas), Calendario (correcciones resueltas), Equipo › Correcciones (correcciones por aprobar, como responsable), Ajustes › Seguridad (dos pasos);
+  - borrar varias pide confirmación;
+  - el número de la campana se actualiza.
+- **Automatizado en:** `NotificationPageTests.cs`, `notifications.spec.ts`.
+- [ ] Hecho
+
+#### Colores de IDATIS
+- **Comprueba:** la portada, el panel, Equipo, Facturación y **Ajustes › Apariencia** en modo claro y oscuro; abre **Eliminar proyecto** y entra con una contraseña errónea; mira un email en `api.log`, el icono de la pestaña y la página «Sin conexión».
+- **Debes ver:**
+  - la paleta «Petróleo + ámbar» (el petróleo del pie de idatis.org, `#2E849C`, con ámbar de acento), con textos legibles en los dos modos;
+  - los errores y las acciones peligrosas (borrar, dar de baja, suspender, revocar) en rojo, no en petróleo;
+  - los emails, el icono y la página «Sin conexión» con los mismos colores;
+  - los botones principales en un mismo degradado de petróleo con texto blanco (sin tonos grisáceos); el ámbar solo como acento (Exportar, Pausar, avisos);
+  - el éxito en verde y los avisos en ámbar oscuro, legibles en los dos modos;
+  - todas las ventanas con el mismo fondo oscuro detrás y el mismo panel; el foco de los campos, siempre en petróleo;
+  - el logo nuevo (anillo de la jornada con agujas y punto ámbar, sobre petróleo) en la pestaña, la portada, el menú lateral y la app instalada. Si la pestaña sigue con el icono antiguo, recarga con Ctrl+F5;
+  - separación entre los bloques de cada página (p. ej. **Equipo**: resumen, «Ahora mismo» y pestañas; **Temporizador**: reloj y cumpleaños).
+- [ ] Hecho
 
 ---
 

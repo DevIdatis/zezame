@@ -12,7 +12,7 @@
     <div class="flex items-center gap-3">
       <button
         (click)="openEntry(null)"
-        class="flex items-center gap-2 bg-gradient-to-r from-cyan to-lime hover:opacity-90 text-white shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity"
+        class="flex items-center gap-2 bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white shadow-lg px-4 py-2 rounded-xl font-semibold transition-opacity"
       >
         <lucide-icon [img]="icons.Plus" class="w-4 h-4"></lucide-icon>
         Añadir Entrada
@@ -133,14 +133,14 @@
         </div>
         <div class="px-6 pb-6 space-y-4">
           <div class="grid grid-cols-2 gap-4">
-            <div class="p-4 rounded-xl bg-gradient-to-br from-coral/10 to-yellow/10 text-center">
+            <div class="p-4 rounded-xl bg-gradient-to-br from-coral/10 to-cyan/10 text-center">
               <p class="text-2xl font-display font-bold text-coral">
                 {{ formatHm(daySummary()?.totalMinutes ?? 0) }}
               </p>
               <p class="text-sm text-muted-foreground">Registradas</p>
             </div>
             <div class="p-4 rounded-xl bg-gradient-to-br from-cyan/10 to-lime/10 text-center">
-              <p class="text-2xl font-display font-bold text-cyan">
+              <p class="text-2xl font-display font-bold text-coral">
                 {{ daySummary()?.taskCount ?? 0 }}
               </p>
               <p class="text-sm text-muted-foreground">Tareas</p>
@@ -232,7 +232,7 @@
                 <span class="text-sm text-muted-foreground w-10">{{ d.day }}</span>
                 <div class="flex-1 h-3 bg-muted rounded-full overflow-hidden">
                   <div
-                    class="h-full bg-gradient-to-r from-coral to-yellow rounded-full"
+                    class="h-full bg-gradient-to-r from-brand to-brand-end rounded-full"
                     [style.width.%]="d.pct"
                   ></div>
                 </div>

@@ -23,18 +23,19 @@ export class ProjectFormDialog {
   name = signal('');
   description = signal('');
   emoji = signal('');
-  color = signal('from-coral to-yellow');
+  color = signal('from-coral to-cyan');
   deadline = signal('');
   saving = signal(false);
   error = signal('');
 
+  // Pares de tonos vecinos; el ámbar va solo (mezclado con petróleo o verde da grises).
   readonly colors = [
-    'from-coral to-yellow',
-    'from-cyan to-lime',
-    'from-yellow to-lime',
-    'from-lime to-cyan',
     'from-coral to-cyan',
-    'from-purple to-coral',
+    'from-cyan to-lime',
+    'from-lime to-cyan',
+    'from-purple to-cyan',
+    'from-coral to-purple',
+    'from-yellow to-amber-500',
   ];
   readonly emojiOptions = ['🎨', '📱', '📊', '⚙️', '📣', '📚', '🚀', '💡'];
 
@@ -72,7 +73,7 @@ export class ProjectFormDialog {
     this.name.set('');
     this.description.set('');
     this.emoji.set('');
-    this.color.set('from-coral to-yellow');
+    this.color.set('from-coral to-cyan');
     this.deadline.set('');
   }
 

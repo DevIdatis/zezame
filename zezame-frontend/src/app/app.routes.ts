@@ -80,6 +80,11 @@ export const routes: Routes = [
         path: 'settings',
         loadComponent: () => import('./dashboard/pages/settings/settings').then((m) => m.Settings),
       },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./dashboard/pages/notifications/notifications').then((m) => m.Notifications),
+      },
     ],
   },
 

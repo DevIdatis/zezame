@@ -20,7 +20,7 @@
                 class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200"
                 [class]="
                   activeTab() === tab.id
-                    ? 'bg-gradient-to-r from-coral/20 to-yellow/10 text-coral'
+                    ? 'bg-gradient-to-r from-coral/15 to-cyan/10 text-coral'
                     : 'hover:bg-muted text-muted-foreground hover:text-foreground'
                 "
               >
@@ -78,7 +78,7 @@
                       type="button"
                       (click)="removeAvatar()"
                       [disabled]="avatarBusy()"
-                      class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-muted-foreground hover:text-coral hover:bg-coral/10 transition-colors"
+                      class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                     >
                       <lucide-icon [img]="icons.Trash2" class="w-4 h-4" aria-hidden="true"></lucide-icon>
                       Quitar foto
@@ -91,9 +91,9 @@
                 @if (avatarBusy()) {
                   <p class="text-xs text-muted-foreground" role="status">Guardando la foto…</p>
                 } @else if (avatarError()) {
-                  <p class="text-xs text-coral" role="alert">{{ avatarError() }}</p>
+                  <p class="text-xs text-destructive" role="alert">{{ avatarError() }}</p>
                 } @else {
-                  <p class="text-xs text-lime-700" role="status">{{ avatarStatus() }}</p>
+                  <p class="text-xs text-success" role="status">{{ avatarStatus() }}</p>
                 }
               </div>
             </div>
@@ -125,23 +125,25 @@
                 <app-select inputId="profile-timezone" [options]="timeZoneOptions()" [(value)]="timezone" />
                 <p class="text-xs text-muted-foreground">Los informes agrupan las horas por días de esta zona.</p>
               </div>
+              <!-- BL-38: se guarda con su propio botón, porque necesita el consentimiento. -->
+              <app-birthday-settings />
             </div>
 
             <div class="flex justify-end items-center gap-3">
               @if (profileSaved()) {
-                <span class="text-sm text-lime font-medium">✓ Guardado</span>
+                <span class="text-sm text-success font-medium">✓ Guardado</span>
               }
               <button
                 (click)="saveProfile()"
                 [disabled]="savingProfile()"
-                class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
+                class="bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
               >
                 {{ savingProfile() ? 'Guardando...' : 'Guardar cambios' }}
               </button>
             </div>
+
           </div>
         </div>
-        <app-birthday-settings class="block mt-6" />
       }
 
       <!-- Apariencia -->
@@ -253,7 +255,7 @@
                     <button
                       type="submit"
                       [disabled]="changingPassword() || passwordForm.invalid"
-                      class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
+                      class="bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
                     >
                       {{ changingPassword() ? 'Cambiando...' : 'Actualizar contraseña' }}
                     </button>
@@ -290,9 +292,9 @@
                 </button>
               </div>
               @if (sessionsError()) {
-                <p class="mt-3 text-sm text-coral" role="alert">{{ sessionsError() }}</p>
+                <p class="mt-3 text-sm text-destructive" role="alert">{{ sessionsError() }}</p>
               } @else {
-                <p class="mt-3 text-sm text-lime-700 empty:hidden" role="status">{{ sessionsStatus() }}</p>
+                <p class="mt-3 text-sm text-success empty:hidden" role="status">{{ sessionsStatus() }}</p>
               }
             </div>
 
@@ -319,11 +321,11 @@
               </div>
             </div>
 
-            <div class="p-4 rounded-xl border border-coral/30 bg-coral/5">
+            <div class="p-4 rounded-xl border border-destructive/30 bg-destructive/5">
               <div class="flex items-center justify-between gap-4">
                 <div class="flex items-center gap-4">
-                  <div class="w-10 h-10 rounded-xl bg-coral/10 flex items-center justify-center">
-                    <lucide-icon [img]="icons.UserX" class="w-5 h-5 text-coral"></lucide-icon>
+                  <div class="w-10 h-10 rounded-xl bg-destructive/10 flex items-center justify-center">
+                    <lucide-icon [img]="icons.UserX" class="w-5 h-5 text-destructive"></lucide-icon>
                   </div>
                   <div>
                     <p class="font-medium text-foreground">Darme de baja</p>
@@ -334,7 +336,7 @@
                   <button
                     type="button"
                     (click)="showLeave.set(!showLeave()); leaveError.set(null)"
-                    class="border border-coral/40 text-coral px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-coral/10 transition-colors shrink-0"
+                    class="border border-destructive/40 text-destructive px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-destructive/10 transition-colors shrink-0"
                   >
                     Darme de baja
                   </button>
@@ -365,7 +367,7 @@
                     />
                   </div>
                   @if (leaveError()) {
-                    <p role="alert" class="text-sm text-coral">{{ leaveError() }}</p>
+                    <p role="alert" class="text-sm text-destructive">{{ leaveError() }}</p>
                   }
                   <div class="flex justify-end gap-2">
                     <button type="button" (click)="showLeave.set(false)" class="h-9 px-3 rounded-lg border border-border text-sm hover:bg-muted">
@@ -374,7 +376,7 @@
                     <button
                       type="submit"
                       [disabled]="leaving() || !leavePassword()"
-                      class="h-9 px-3 rounded-lg bg-coral text-white text-sm font-semibold disabled:opacity-50"
+                      class="h-9 px-3 rounded-lg bg-destructive text-white text-sm font-semibold disabled:opacity-50"
                     >
                       {{ leaving() ? 'Dando de baja…' : 'Darme de baja definitivamente' }}
                     </button>
@@ -424,12 +426,12 @@
                 type="button"
                 (click)="saveOrgWorkWeek()"
                 [disabled]="savingWorkWeek()"
-                class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
+                class="bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity disabled:opacity-50"
               >
                 {{ savingWorkWeek() ? 'Guardando…' : 'Guardar jornada' }}
               </button>
               @if (workWeekSaved()) {
-                <span class="text-sm text-emerald-700 flex items-center gap-1">
+                <span class="text-sm text-success flex items-center gap-1">
                   <lucide-icon [img]="icons.Check" class="w-4 h-4"></lucide-icon> Guardada
                 </span>
               }
@@ -474,7 +476,7 @@
             </div>
             <a
               routerLink="/dashboard/billing"
-              class="inline-flex items-center gap-2 bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity"
+              class="inline-flex items-center gap-2 bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity"
             >
               <lucide-icon [img]="icons.CreditCard" class="w-4 h-4"></lucide-icon>
               Ir a Facturación

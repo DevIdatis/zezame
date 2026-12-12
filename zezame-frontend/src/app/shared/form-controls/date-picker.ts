@@ -75,7 +75,7 @@ import {
       </button>
     </div>
     @if (invalid()) {
-      <p class="mt-1 text-xs text-coral" aria-live="polite">{{ invalidMessage() }}</p>
+      <p class="mt-1 text-xs text-destructive" aria-live="polite">{{ invalidMessage() }}</p>
     }
     @if (open()) {
       <div

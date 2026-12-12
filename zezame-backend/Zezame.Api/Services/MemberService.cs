@@ -143,7 +143,8 @@ namespace Zezame.Api.Services {
             });
 
             await notifications.NotifyAsync(newOwnerId, "Ahora eres el propietario 👑",
-                $"{actor.FullName} te ha transferido la propiedad de la organización.", NotificationType.Info, NotificationCategory.Team);
+                $"{actor.FullName} te ha transferido la propiedad de la organización.", NotificationType.Info, NotificationCategory.Team,
+                link: "/dashboard/team");
         }
 
         // ===================== Helpers =====================

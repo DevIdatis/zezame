@@ -16,12 +16,13 @@ export function initialsOf(name: string | null | undefined): string {
 }
 
 // Fondos de la paleta de la marca, elegidos por el nombre para que cada persona tenga siempre el mismo.
+// Pares de tonos vecinos (petróleo, turquesa, verde, azul): sin mezclar con el ámbar, que da grises.
 const TONES = [
-  'from-coral to-yellow',
-  'from-cyan to-lime',
-  'from-yellow to-lime',
   'from-coral to-cyan',
+  'from-cyan to-lime',
+  'from-purple to-cyan',
   'from-lime to-cyan',
+  'from-coral to-purple',
 ];
 
 /**

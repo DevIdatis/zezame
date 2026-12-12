@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HoursHmPipe } from '../../../core/hours-hm.pipe';
 import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import {
@@ -57,7 +58,7 @@ export function forgottenElapsed(seconds: number): string {
 
 @Component({
   selector: 'app-timer',
-  imports: [HoursHmPipe, LucideAngularModule, BreakDownDialog, AssignActivityDialog, RouterLink, UpcomingBirthdays],
+  imports: [HoursHmPipe, LucideAngularModule, BreakDownDialog, AssignActivityDialog, RouterLink, UpcomingBirthdays, NgTemplateOutlet],
   templateUrl: './timer.html',
   styleUrl: './timer.scss',
 })
@@ -126,6 +127,8 @@ export class Timer implements OnInit, OnDestroy {
     if (!goal) return this.workElapsed() > 0 ? 100 : 0;
     return Math.min(100, Math.round((this.workElapsed() / goal) * 100));
   });
+  /** Perímetro del anillo de la meta (r = 52 en el SVG). */
+  readonly goalCircumference = 2 * Math.PI * 52;
   readonly workedTodayLabel = computed(() => this.formatHm(this.workElapsed()));
   readonly goalRemainingLabel = computed(() => {
     const remaining = (this.goalSeconds() ?? 0) - this.workElapsed();
@@ -145,7 +148,7 @@ export class Timer implements OnInit, OnDestroy {
   stats = computed<Stat[]>(() => [
     {
       label: 'Hoy',
-      value: this.format(this.workElapsed()),
+      value: formatSecondsHm(this.workElapsed()),
       icon: Clock,
       color: 'coral',
       period: 'day',

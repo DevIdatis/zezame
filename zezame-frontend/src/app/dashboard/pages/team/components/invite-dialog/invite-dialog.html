@@ -1,6 +1,6 @@
 @if (open()) {
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 backdrop-blur-sm p-4"
     (click)="close()"
     (keydown.escape)="close()"
   >
@@ -8,10 +8,10 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="invite-title"
-      class="relative w-full max-w-lg bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] scroll-area"
+      class="relative w-full max-w-lg bg-popover border border-border/60 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] scroll-area"
       (click)="$event.stopPropagation()"
     >
-      <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-coral to-yellow"></div>
+      <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-brand to-brand-end"></div>
       <button
         type="button"
         aria-label="Cerrar"
@@ -24,7 +24,7 @@
       <form class="p-7" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <div class="flex items-center gap-3 mb-5">
           <div
-            class="w-11 h-11 rounded-2xl bg-gradient-to-br from-coral to-yellow flex items-center justify-center shadow-lg shadow-coral/30"
+            class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand to-brand-end flex items-center justify-center shadow-lg shadow-coral/30"
           >
             <lucide-icon [img]="icons.UserPlus" class="w-5 h-5 text-white"></lucide-icon>
           </div>
@@ -35,7 +35,7 @@
         </div>
 
         @if (noSeats()) {
-          <p class="mb-4 text-sm text-coral bg-coral/10 rounded-xl px-4 py-3">
+          <p class="mb-4 text-sm text-destructive bg-destructive/10 rounded-xl px-4 py-3">
             No quedan plazas libres en el plan {{ seats()?.planName }} ({{ seats()?.limit }} en total).
             Revoca una invitación pendiente, desactiva a un usuario o amplía el plan desde Facturación.
           </p>
@@ -74,7 +74,7 @@
           </fieldset>
 
           @if (error()) {
-            <p role="alert" class="text-sm text-coral bg-coral/10 rounded-xl px-4 py-2">{{ error() }}</p>
+            <p role="alert" class="text-sm text-destructive bg-destructive/10 rounded-xl px-4 py-2">{{ error() }}</p>
           }
 
           <div class="flex justify-end gap-3 pt-1">
@@ -88,7 +88,7 @@
             <button
               type="submit"
               [disabled]="saving() || noSeats()"
-              class="h-11 px-5 rounded-xl bg-gradient-to-r from-coral to-yellow text-white font-semibold shadow-lg hover:opacity-90 transition-opacity disabled:opacity-60"
+              class="h-11 px-5 rounded-xl bg-gradient-to-r from-brand to-brand-end text-white font-semibold shadow-lg hover:opacity-90 transition-opacity disabled:opacity-60"
             >
               {{ saving() ? 'Enviando…' : 'Enviar invitación' }}
             </button>

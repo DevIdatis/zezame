@@ -15,6 +15,7 @@ type Step = 'idle' | 'password' | 'scan' | 'codes' | 'disable' | 'regenerate';
  */
 @Component({
   selector: 'app-two-factor-settings',
+  host: { class: 'block' },
   imports: [LucideAngularModule, DatePipe, NgTemplateOutlet],
   templateUrl: './two-factor-settings.html',
 })

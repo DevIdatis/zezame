@@ -1,10 +1,10 @@
 @if (open) {
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 backdrop-blur-sm p-4"
     (click)="close()"
   >
-    <div
-      class="relative w-full max-w-lg bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] scroll-area"
+    <div role="dialog" aria-modal="true" aria-labelledby="project-form-title"
+      class="relative w-full max-w-lg bg-popover border border-border/60 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] scroll-area"
       (click)="$event.stopPropagation()"
     >
       <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r" [class]="color()"></div>
@@ -21,12 +21,12 @@
       <div class="p-7">
         <div class="flex items-center gap-3 mb-5">
           <div
-            class="w-11 h-11 rounded-2xl bg-gradient-to-br from-coral to-yellow flex items-center justify-center shadow-lg shadow-coral/30"
+            class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand to-brand-end flex items-center justify-center shadow-lg shadow-coral/30"
           >
             <lucide-icon [img]="FolderPlus" class="w-5 h-5 text-white"></lucide-icon>
           </div>
           <div>
-            <h2 class="text-xl font-display font-semibold">Nuevo proyecto</h2>
+            <h2 id="project-form-title" class="text-xl font-display font-semibold">Nuevo proyecto</h2>
             <p class="text-sm text-muted-foreground">Crea un proyecto para organizar tu tiempo</p>
           </div>
         </div>
@@ -94,7 +94,7 @@
           </div>
 
           @if (error()) {
-            <p class="text-sm text-red-500">{{ error() }}</p>
+            <p class="text-sm text-destructive">{{ error() }}</p>
           }
         </div>
 
@@ -110,7 +110,7 @@
             type="button"
             (click)="submit()"
             [disabled]="saving()"
-            class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white shadow-lg shadow-coral/30 transition-all disabled:opacity-50"
+            class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white shadow-lg shadow-coral/30 transition-all disabled:opacity-50"
           >
             {{ saving() ? 'Creando...' : 'Crear proyecto' }}
           </button>

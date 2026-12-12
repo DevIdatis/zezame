@@ -1,6 +1,6 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 import {
   LucideAngularModule,
@@ -71,6 +71,7 @@ export class Team implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly workWeeks = inject(WorkWeekService);
   private readonly corrections = inject(CorrectionsService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly icons = { Users, UserPlus, Mail, RefreshCw, Ban, RotateCcw, Crown, Search, Briefcase, UserX, ShieldCheck, ShieldOff };
   readonly roleInfo = ROLE_INFO;
@@ -147,6 +148,9 @@ export class Team implements OnInit {
   ];
 
   ngOnInit(): void {
+    // Enlace directo a una pestaña (p. ej. desde una notificación: ?tab=corrections).
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    if (tab === 'members' || tab === 'invitations' || tab === 'corrections') this.tab.set(tab);
     this.load();
     // El número de la pestaña se ve antes de abrirla.
     this.corrections.pending().subscribe({ next: (list) => this.correctionsCount.set(list.length), error: () => {} });

@@ -14,7 +14,6 @@ import { LucideAngularModule, Search, Plus, Check, Folder, Sparkles, X, User } f
 import { ActivityService } from 'services/activity.service';
 import { AuthService } from 'services/auth.service';
 import { AuthorizationService } from 'services/authorization.service';
-import { OrganizationRole } from '../../../../../core/enum/organization-role.enum';
 import { apiErrorMessage } from '../../../../../core/api-error';
 import { ACTIVITY_STATUS_LABELS, Activity, ActivityStatus } from '../../../../../core/models';
 
@@ -75,8 +74,11 @@ export class AssignActivityDialog implements OnChanges {
   creating = signal(false);
   error = signal<string | null>(null);
 
-  /** Managers, admins y owners pueden crear tareas (la API comprueba además el proyecto). */
-  readonly canCreate = computed(() => this.authorization.hasMinimumRole(OrganizationRole.Manager));
+  /**
+   * Cualquiera puede crear tareas en sus proyectos, asignadas a sí mismo (BL-19); quien gestiona
+   * el proyecto, además, para otros. La API lo comprueba.
+   */
+  readonly canCreate = computed(() => this.authorization.getRole() !== null);
 
   filtered = computed<Activity[]>(() => {
     const q = this.search().toLowerCase();

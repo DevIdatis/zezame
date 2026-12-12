@@ -1,12 +1,12 @@
 @if (open() && project(); as p) {
-  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" (click)="close()"></div>
+  <div class="fixed inset-0 z-50 bg-overlay/50 backdrop-blur-sm" (click)="close()"></div>
 
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="tasks-title"
-      class="w-full max-w-2xl bg-card border border-border rounded-2xl shadow-2xl pointer-events-auto max-h-[90vh] flex flex-col"
+      class="w-full max-w-2xl bg-popover border border-border/60 rounded-2xl shadow-2xl pointer-events-auto max-h-[90vh] flex flex-col"
       (keydown.escape)="close()"
     >
       <!-- Cabecera -->
@@ -27,7 +27,7 @@
 
       <div class="flex-1 overflow-y-auto px-6 py-4 space-y-3">
         @if (error()) {
-          <p role="alert" class="text-sm text-coral bg-coral/10 rounded-lg px-3 py-2">{{ error() }}</p>
+          <p role="alert" class="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{{ error() }}</p>
         }
 
         <!-- Formulario de alta/edición -->
@@ -58,6 +58,7 @@
               ></textarea>
             </div>
             <div class="grid sm:grid-cols-2 gap-3">
+              @if (canManage()) {
               <div class="space-y-1">
                 <label for="task-assignee" class="text-sm font-medium">Asignada a</label>
                 <app-select
@@ -67,6 +68,9 @@
                   (valueChange)="setDraft('assignedToId', $event)"
                 />
               </div>
+              } @else {
+              <p class="text-sm text-muted-foreground self-end pb-2">Se asignará a ti.</p>
+              }
               <div class="space-y-1">
                 <label for="task-estimate" class="text-sm font-medium">Estimación (horas)</label>
                 <input
@@ -93,7 +97,7 @@
               </button>
             </div>
           </form>
-        } @else if (canManage()) {
+        } @else {
           <button
             type="button"
             (click)="startNew()"
@@ -108,7 +112,7 @@
           <p class="text-sm text-muted-foreground py-6 text-center">Cargando tareas…</p>
         } @else if (sorted().length === 0) {
           <p class="text-sm text-muted-foreground py-6 text-center">
-            Este proyecto aún no tiene tareas{{ canManage() ? '. Crea la primera con «Nueva tarea».' : '.' }}
+            Este proyecto aún no tiene tareas. Crea la primera con «Nueva tarea».
           </p>
         } @else {
           <ul class="space-y-2">
@@ -158,7 +162,7 @@
                     type="button"
                     (click)="toDelete.set(t)"
                     [attr.aria-label]="'Borrar ' + t.name"
-                    class="p-1.5 rounded-lg hover:bg-coral/10 text-coral"
+                    class="p-1.5 rounded-lg hover:bg-destructive/10 text-destructive"
                   >
                     <lucide-icon [img]="icons.Trash2" class="w-4 h-4"></lucide-icon>
                   </button>

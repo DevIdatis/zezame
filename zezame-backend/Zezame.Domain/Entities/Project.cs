@@ -10,7 +10,7 @@ namespace Zezame.Domain.Entities {
     public class Project : BaseEntity {
         public string Name { get; set; } = null!;
         public string? Description { get; set; }
-        public string Color { get; set; } = "from-coral to-yellow"; // Tailwind class
+        public string Color { get; set; } = "from-coral to-cyan"; // Tailwind class
         public string? Emoji { get; set; }
         public ProjectStatus Status { get; set; } = ProjectStatus.Active;
         public DateTime? Deadline { get; set; }

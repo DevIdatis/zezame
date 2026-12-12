@@ -35,10 +35,10 @@ export function passwordsMatch(passwordKey: string, confirmKey: string): Validat
   template: `
     <p class="text-xs min-h-4 flex items-center gap-1.5" aria-live="polite">
       @if (state() === 'match') {
-        <lucide-icon [img]="icons.Check" class="w-3.5 h-3.5 text-emerald-700"></lucide-icon>
-        <span class="text-emerald-700">Las contraseñas coinciden</span>
+        <lucide-icon [img]="icons.Check" class="w-3.5 h-3.5 text-success"></lucide-icon>
+        <span class="text-success">Las contraseñas coinciden</span>
       } @else if (state() === 'mismatch') {
-        <span class="text-coral">Las contraseñas no coinciden</span>
+        <span class="text-destructive">Las contraseñas no coinciden</span>
       }
     </p>
   `,
@@ -90,7 +90,7 @@ export class PasswordMatch {
     @if (showRules()) {
       <ul class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs" aria-live="polite">
         @for (rule of rules; track rule.label) {
-          <li class="flex items-center gap-1.5" [class]="rule.test(value()) ? 'text-emerald-700' : 'text-muted-foreground'">
+          <li class="flex items-center gap-1.5" [class]="rule.test(value()) ? 'text-success' : 'text-muted-foreground'">
             <lucide-icon [img]="rule.test(value()) ? icons.Check : icons.Circle" class="w-3.5 h-3.5"></lucide-icon>
             {{ rule.label }}
           </li>

@@ -1,10 +1,10 @@
 @if (open) {
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 backdrop-blur-sm p-4"
     (click)="close()"
   >
-    <div
-      class="relative w-full max-w-md bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] scroll-area"
+    <div role="dialog" aria-modal="true" aria-labelledby="entry-dialog-title"
+      class="relative w-full max-w-md bg-popover border border-border/60 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] scroll-area"
       (click)="$event.stopPropagation()"
     >
       <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-cyan to-lime"></div>
@@ -26,7 +26,7 @@
             <lucide-icon [img]="icons.Clock" class="w-5 h-5 text-white"></lucide-icon>
           </div>
           <div>
-            <h2 class="text-xl font-display font-semibold">
+            <h2 id="entry-dialog-title" class="text-xl font-display font-semibold">
               {{ editing() ? (isBreak() ? 'Corregir pausa' : 'Corregir entrada') : 'Añadir entrada' }}
             </h2>
             <p class="text-sm text-muted-foreground">
@@ -41,7 +41,7 @@
             <button
               type="button"
               (click)="close()"
-              class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-cyan to-lime hover:opacity-90 text-white shadow-lg shadow-cyan/30 transition-all"
+              class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white shadow-lg shadow-cyan/30 transition-all"
             >
               Entendido
             </button>
@@ -88,7 +88,7 @@
               placeholder="¿En qué trabajaste? (opcional)"
               [value]="description()"
               (input)="description.set($any($event.target).value)"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
+              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
             />
           </div>
 
@@ -102,7 +102,7 @@
                 placeholder="p. ej. Olvidé fichar la reunión"
                 [value]="reason()"
                 (input)="reason.set($any($event.target).value)"
-                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
+                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
               />
             </div>
           }
@@ -117,11 +117,11 @@
                 placeholder="p. ej. Olvidé parar el temporizador"
                 [value]="reason()"
                 (input)="reason.set($any($event.target).value)"
-                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50"
+                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50"
               />
             </div>
 
-            <button type="button" (click)="toggleHistory()" class="flex items-center gap-1 text-sm text-cyan hover:underline">
+            <button type="button" (click)="toggleHistory()" class="flex items-center gap-1 text-sm text-coral hover:underline">
               <lucide-icon [img]="icons.History" class="w-4 h-4"></lucide-icon>
               {{ history() ? 'Ocultar historial' : 'Ver historial' }}
             </button>
@@ -147,7 +147,7 @@
           }
 
           @if (error()) {
-            <p class="text-sm text-red-500">{{ error() }}</p>
+            <p class="text-sm text-destructive">{{ error() }}</p>
           }
         </div>
 
@@ -157,7 +157,7 @@
               type="button"
               (click)="remove()"
               [disabled]="saving()"
-              class="mr-auto flex items-center gap-1 px-4 py-2 rounded-lg font-semibold text-red-500 border-2 border-red-500/40 hover:bg-red-500/10 transition-all disabled:opacity-50"
+              class="mr-auto flex items-center gap-1 px-4 py-2 rounded-lg font-semibold text-destructive border-2 border-destructive/40 hover:bg-destructive/10 transition-all disabled:opacity-50"
             >
               <lucide-icon [img]="icons.Trash2" class="w-4 h-4"></lucide-icon>
               {{ confirmDelete() ? 'Confirmar borrado' : 'Borrar' }}
@@ -174,7 +174,7 @@
             type="button"
             (click)="submit()"
             [disabled]="saving()"
-            class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-cyan to-lime hover:opacity-90 text-white shadow-lg shadow-cyan/30 transition-all disabled:opacity-50"
+            class="px-4 py-2 rounded-lg font-semibold bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white shadow-lg shadow-cyan/30 transition-all disabled:opacity-50"
           >
             {{ saving() ? 'Guardando...' : needsApproval() ? 'Enviar para aprobación' : editing() ? 'Guardar cambios' : 'Añadir entrada' }}
           </button>

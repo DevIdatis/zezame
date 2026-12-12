@@ -44,6 +44,44 @@ namespace Zezame.Infrastructure.Repositories {
             return unread.Count;
         }
 
+        public async Task<(IReadOnlyList<Notification> Items, int Total)> GetPageAsync(
+            Guid userId, bool unreadOnly, NotificationCategory? category, int skip, int take) {
+            var query = _dbSet.Where(n => n.UserId == userId && !n.IsDeleted);
+            if (unreadOnly) query = query.Where(n => !n.IsRead);
+            if (category is not null) query = query.Where(n => n.Category == category);
+            var total = await query.CountAsync();
+            var items = await query.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
+                .Skip(skip).Take(take).ToListAsync();
+            return (items, total);
+        }
+
+        public async Task<bool> MarkUnreadAsync(Guid id, Guid userId)
+            => await SetReadAsync([id], userId, false) > 0;
+
+        public async Task<int> SetReadAsync(IReadOnlyCollection<Guid> ids, Guid userId, bool read) {
+            if (ids.Count == 0) return 0;
+            var list = await _dbSet
+                .Where(n => ids.Contains(n.Id) && n.UserId == userId && !n.IsDeleted && n.IsRead != read)
+                .ToListAsync();
+            foreach (var n in list) {
+                n.IsRead = read;
+                n.UpdatedAt = DateTime.UtcNow;
+            }
+            await _context.SaveChangesAsync();
+            return list.Count;
+        }
+
+        public async Task<int> DeleteManyForUserAsync(IReadOnlyCollection<Guid> ids, Guid userId) {
+            if (ids.Count == 0) return 0;
+            var list = await _dbSet.Where(n => ids.Contains(n.Id) && n.UserId == userId && !n.IsDeleted).ToListAsync();
+            foreach (var n in list) {
+                n.IsDeleted = true;
+                n.UpdatedAt = DateTime.UtcNow;
+            }
+            await _context.SaveChangesAsync();
+            return list.Count;
+        }
+
         public async Task<bool> DeleteForUserAsync(Guid id, Guid userId) {
             var notification = await _dbSet
                 .FirstOrDefaultAsync(n => n.Id == id && n.UserId == userId && !n.IsDeleted);

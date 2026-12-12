@@ -74,7 +74,7 @@ export class FeatureSection {
     {
       icon: Palette,
       title: 'Personalizable',
-      description: 'Tema claro u oscuro y color de acento a tu gusto.',
+      description: 'Tema claro, oscuro o el de tu sistema, y tu foto de perfil.',
       color: 'text-coral',
       bgColor: 'bg-coral/10',
     },

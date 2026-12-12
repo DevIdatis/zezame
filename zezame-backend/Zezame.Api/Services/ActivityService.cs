@@ -27,8 +27,16 @@ namespace Zezame.Api.Services {
         }
 
         public async Task<ActivityDto> CreateAsync(Guid coordinatorId, CreateActivityDto dto) {
-            // Verificar acceso al proyecto
-            await _auth.EnsureCanManageProjectAsync(coordinatorId, dto.ProjectId);
+            // Quien gestiona el proyecto crea tareas para cualquiera. BL-19: quien solo participa
+            // en él (p. ej. un empleado desde el temporizador) puede crearlas, pero para sí mismo.
+            try {
+                await _auth.EnsureCanManageProjectAsync(coordinatorId, dto.ProjectId);
+            } catch (ForbiddenException) {
+                await _auth.EnsureCanAccessProjectAsync(coordinatorId, dto.ProjectId);
+                if (dto.AssignedToId.HasValue && dto.AssignedToId.Value != coordinatorId)
+                    throw new ForbiddenException("Solo puedes crear tareas asignadas a ti. Pide a tu responsable que la asigne a otra persona.");
+                dto = dto with { AssignedToId = coordinatorId };
+            }
 
             var project = await _projects.GetByIdAsync(dto.ProjectId)
                 ?? throw new NotFoundException("Proyecto no encontrado");

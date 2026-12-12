@@ -1,17 +1,13 @@
-<div class="min-h-screen bg-gradient-to-br from-background via-background to-coral/85 bg-fixed">
+<div class="min-h-screen bg-gradient-to-br from-background via-background to-cyan/20 bg-fixed">
   <!-- Mobile Header -->
   <header
     class="lg:hidden fixed top-0 left-0 right-0 z-50 bg-card/95 backdrop-blur-xl border-b border-border/50 px-4 py-3"
   >
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <div
-          class="w-9 h-9 bg-gradient-to-br from-coral via-yellow to-cyan rounded-xl flex items-center justify-center shadow-lg"
-        >
-          <lucide-icon [img]="icons.Clock" class="w-5 h-5 text-white"></lucide-icon>
-        </div>
+        <img src="/logo.svg?v=3" alt="" class="w-9 h-9 rounded-xl shadow-lg" />
         <span
-          class="text-xl font-display font-bold bg-gradient-to-r from-coral via-yellow to-cyan bg-clip-text text-transparent"
+          class="text-xl font-display font-bold bg-gradient-to-r from-coral to-cyan bg-clip-text text-transparent"
         >
           Zezame
         </span>
@@ -35,6 +31,7 @@
   <!-- Mobile Menu -->
   @if (mobileMenuOpen()) {
     <div
+      data-scroll-lock
       class="lg:hidden fixed inset-0 z-40 bg-background/95 backdrop-blur-xl pt-16 animate-fade-in"
     >
       <nav class="p-4 space-y-2">
@@ -46,7 +43,7 @@
             class="w-full flex items-center gap-3 px-4 py-4 rounded-xl transition-all duration-300"
             [class]="
               isActive(item.path)
-                ? 'bg-gradient-to-r from-coral/20 to-yellow/10 text-coral border border-coral/20'
+                ? 'bg-gradient-to-r from-coral/15 to-cyan/10 text-coral border border-coral/20'
                 : 'hover:bg-muted text-muted-foreground hover:text-foreground'
             "
           >
@@ -92,13 +89,9 @@
   >
     <!-- Logo -->
     <div class="flex items-center justify-center gap-3 mb-10">
-      <div
-        class="w-11 h-11 bg-gradient-to-br from-coral via-yellow to-cyan rounded-xl flex items-center justify-center shadow-lg"
-      >
-        <lucide-icon [img]="icons.Clock" class="w-6 h-6 text-white"></lucide-icon>
-      </div>
+      <img src="/logo.svg?v=3" alt="" class="w-11 h-11 rounded-xl shadow-lg" />
       <span
-        class="text-3xl font-display font-bold bg-gradient-to-r from-coral via-yellow to-cyan bg-clip-text text-transparent"
+        class="text-3xl font-display font-bold bg-gradient-to-r from-coral to-cyan bg-clip-text text-transparent"
       >
         Zezame
       </span>
@@ -114,7 +107,7 @@
             class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group"
             [class]="
               isActive(item.path)
-                ? 'bg-gradient-to-r from-coral/20 to-yellow/10 text-coral border border-coral/20'
+                ? 'bg-gradient-to-r from-coral/15 to-cyan/10 text-coral border border-coral/20'
                 : 'hover:bg-muted text-muted-foreground hover:text-foreground'
             "
           >
@@ -140,7 +133,7 @@
     <!-- User card -->
     <div class="mt-auto">
       <div
-        class="p-4 rounded-2xl bg-gradient-to-br from-coral/30 via-yellow/15 to-cyan/30 border border-border/50"
+        class="p-4 rounded-2xl bg-gradient-to-br from-coral/15 to-cyan/20 border border-border/50"
       >
         <div class="flex items-center gap-3">
           <app-user-avatar [name]="user().name" [avatarKey]="user().avatarKey" [size]="48" decorative class="rounded-xl border-2 border-coral/30" />

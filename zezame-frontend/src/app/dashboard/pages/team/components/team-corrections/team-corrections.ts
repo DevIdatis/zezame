@@ -65,6 +65,7 @@ export const KIND_LABELS: Record<CorrectionRequest['kind'], string> = {
  */
 @Component({
   selector: 'app-team-corrections',
+  host: { class: 'block' },
   imports: [LucideAngularModule, DatePipe],
   templateUrl: './team-corrections.html',
 })

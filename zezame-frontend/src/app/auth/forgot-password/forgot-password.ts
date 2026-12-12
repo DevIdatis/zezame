@@ -63,13 +63,13 @@ import { apiErrorMessage } from '../../core/api-error';
             </div>
 
             @if (error()) {
-              <p role="alert" class="text-sm text-coral bg-coral/10 rounded-xl px-4 py-2">{{ error() }}</p>
+              <p role="alert" class="text-sm text-destructive bg-destructive/10 rounded-xl px-4 py-2">{{ error() }}</p>
             }
 
             <button
               type="submit"
               [disabled]="submitting()"
-              class="w-full h-12 rounded-xl bg-gradient-to-r from-coral to-yellow text-white font-semibold disabled:opacity-60"
+              class="w-full h-12 rounded-xl bg-gradient-to-r from-brand to-brand-end text-white font-semibold disabled:opacity-60"
             >
               {{ submitting() ? 'Enviando…' : 'Enviar enlace' }}
             </button>

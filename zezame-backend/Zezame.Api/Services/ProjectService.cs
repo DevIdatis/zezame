@@ -28,7 +28,7 @@ namespace Zezame.Api.Services {
             var project = new Project {
                 Name = dto.Name,
                 Description = dto.Description,
-                Color = dto.Color ?? "from-coral to-yellow",
+                Color = dto.Color ?? "from-coral to-cyan",
                 Emoji = dto.Emoji,
                 Deadline = dto.Deadline,
                 Status = ProjectStatus.Active,
@@ -38,20 +38,21 @@ namespace Zezame.Api.Services {
 
             await _projects.AddAsync(project);
 
-            return MapToDto(project, owner.FullName);
+            return MapToDto(project, owner.FullName, owner);
         }
 
         public async Task<IEnumerable<ProjectDto>> GetProjectsAsync(Guid userId, ProjectStatus? status = null) {
             var user = await _users.GetByIdAsync(userId) ?? throw new UnauthorizedException();
             var seesAll = user.Role is OrganizationRole.Admin or OrganizationRole.Owner;
             var projects = await _projects.GetAllWithStatsAsync(userId, status, seesAll);
-            return projects.Select(p => MapToDto(p, p.Owner?.FullName ?? "Unknown"));
+            return projects.Select(p => MapToDto(p, p.Owner?.FullName ?? "Unknown", user));
         }
 
         public async Task<ProjectDto?> GetByIdAsync(Guid id, Guid userId) {
             await _auth.EnsureCanAccessProjectAsync(userId, id);
             var project = await _projects.GetByIdWithMembersAsync(id);
-            return project == null ? null : MapToDto(project, project.Owner?.FullName ?? "Unknown");
+            var viewer = await _users.GetByIdAsync(userId);
+            return project == null ? null : MapToDto(project, project.Owner?.FullName ?? "Unknown", viewer);
         }
 
         public async Task<ProjectDto> UpdateAsync(Guid projectId, Guid userId, UpdateProjectDto dto) {
@@ -64,12 +65,14 @@ namespace Zezame.Api.Services {
             if (dto.Description is not null) project.Description = dto.Description;
             if (dto.Color is not null) project.Color = dto.Color;
             if (dto.Emoji is not null) project.Emoji = dto.Emoji;
-            if (dto.Deadline.HasValue) project.Deadline = dto.Deadline;
+            if (dto.ClearDeadline) project.Deadline = null;
+            else if (dto.Deadline.HasValue) project.Deadline = dto.Deadline;
             if (dto.Status is not null && Enum.TryParse<ProjectStatus>(dto.Status, true, out var st))
                 project.Status = st;
 
             await _projects.UpdateAsync(project);
-            return MapToDto(project, project.Owner?.FullName ?? "Unknown");
+            var viewer = await _users.GetByIdAsync(userId);
+            return MapToDto(project, project.Owner?.FullName ?? "Unknown", viewer);
         }
 
         public async Task DeleteAsync(Guid projectId, Guid userId) {
@@ -142,7 +145,14 @@ namespace Zezame.Api.Services {
                 NotificationType.Project, NotificationCategory.Tasks);
         }
 
-        private static ProjectDto MapToDto(Project p, string ownerName) {
+        /// <summary>Espejo de AuthorizationService.EnsureCanManageProjectAsync, para la interfaz.</summary>
+        private static bool CanManage(Project p, User? viewer) =>
+            viewer is not null && (
+                viewer.Role is OrganizationRole.Admin or OrganizationRole.Owner
+                || p.OwnerId == viewer.Id
+                || (viewer.Role == OrganizationRole.Manager && (p.Members?.Any(m => m.UserId == viewer.Id) ?? false)));
+
+        private static ProjectDto MapToDto(Project p, string ownerName, User? viewer) {
             var totalSeconds = p.TimeEntries?
                 .Where(te => te.Type == EntryType.Work && !te.IsDeleted)
                 .Sum(Durations.Seconds) ?? 0;
@@ -170,7 +180,8 @@ namespace Zezame.Api.Services {
                 tasksTotal,
                 p.OwnerId,
                 ownerName,
-                p.CreatedAt
+                p.CreatedAt,
+                CanManage(p, viewer)
             );
         }
         private static UserOrgDto MapToDtoUser(User n)
