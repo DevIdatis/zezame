@@ -13,7 +13,9 @@ namespace Zezame.Api.Models.DTOs {
         string? Color,
         string? Emoji,
         DateTime? Deadline,
-        string? Status
+        string? Status,
+        // Deadline null significa «no cambiar»; para quitar la fecha de finalización, true.
+        bool ClearDeadline = false
     );
 
     public record ProjectDto(
@@ -31,6 +33,8 @@ namespace Zezame.Api.Models.DTOs {
         int TasksTotal,
         Guid OwnerId,
         string OwnerName,
-        DateTime CreatedAt
+        DateTime CreatedAt,
+        // Si quien lo pide puede editarlo, gestionar miembros y borrarlo (misma regla que la API).
+        bool CanManage = false
     );
 }

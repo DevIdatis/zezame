@@ -240,6 +240,8 @@ export interface Project {
   ownerId: string;
   ownerName: string;
   createdAt: string;
+  /** Si quien lo ve puede editarlo, gestionar miembros y borrarlo (lo decide la API). */
+  canManage: boolean;
 }
 
 export interface CreateProjectRequest {
@@ -257,6 +259,8 @@ export interface UpdateProjectRequest {
   emoji?: string | null;
   deadline?: string | null;
   status?: string | null;
+  /** true para quitar la fecha de finalización (deadline null significa «no cambiar»). */
+  clearDeadline?: boolean;
 }
 
 // Coincide con ActivityDto del backend
@@ -445,7 +449,23 @@ export interface AppNotification {
   type: string; // 'Info' | 'Welcome' | 'Activity' | 'Project'
   isRead: boolean;
   createdAt: string;
+  /** De qué trata, para filtrar en la página de notificaciones. */
+  category?: NotificationCategory;
+  /** Ruta de la aplicación a la que lleva (p. ej. /dashboard/calendar), si la hay. */
+  link?: string | null;
 }
+
+export type NotificationCategory = 'General' | 'Timer' | 'Corrections' | 'Tasks' | 'Team' | 'Security';
+
+export interface NotificationPage {
+  items: AppNotification[];
+  total: number;
+  page: number;
+  pageSize: number;
+  unread: number;
+}
+
+export type NotificationBulkAction = 'read' | 'unread' | 'delete';
 
 // ===== Administración de plataforma (Fase 9) =====
 

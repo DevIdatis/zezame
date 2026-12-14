@@ -252,6 +252,7 @@ namespace Zezame.Infrastructure.Persistence {
 
             modelBuilder.Entity<Notification>()
                 .HasIndex(n => new { n.UserId, n.IsRead });
+            modelBuilder.Entity<Notification>().Property(n => n.Link).HasMaxLength(300);
 
             ConfigureBilling(modelBuilder);
 

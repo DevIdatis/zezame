@@ -1,6 +1,6 @@
 @if (open()) {
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 backdrop-blur-sm p-4"
     (click)="cancel()"
     (keydown.escape)="cancel()"
   >
@@ -8,18 +8,18 @@
       role="alertdialog"
       aria-modal="true"
       [attr.aria-label]="title()"
-      class="relative w-full max-w-md bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden"
+      class="relative w-full max-w-md bg-popover border border-border/60 rounded-2xl shadow-2xl overflow-hidden"
       (click)="$event.stopPropagation()"
     >
       <div
         class="absolute inset-x-0 top-0 h-1.5"
-        [class]="tone() === 'danger' ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+        [class]="tone() === 'danger' ? 'bg-destructive' : 'bg-gradient-to-r from-brand to-brand-end'"
       ></div>
       <div class="p-7">
         <div class="flex items-start gap-4">
           <div
             class="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center"
-            [class]="tone() === 'danger' ? 'bg-coral/10 text-coral' : 'bg-yellow/20 text-yellow-700'"
+            [class]="tone() === 'danger' ? 'bg-destructive/10 text-destructive' : 'bg-yellow/20 text-warning'"
           >
             <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5"></lucide-icon>
           </div>
@@ -42,7 +42,7 @@
             (click)="confirmed.emit()"
             [disabled]="busy()"
             class="h-10 px-4 rounded-xl font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-            [class]="tone() === 'danger' ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+            [class]="tone() === 'danger' ? 'bg-destructive' : 'bg-gradient-to-r from-brand to-brand-end'"
           >
             {{ busy() ? 'Procesando…' : confirmLabel() }}
           </button>

@@ -17,7 +17,7 @@ namespace Zezame.Api.Email {
             var expires = expiresAtUtc.ToString("dd/MM/yyyy HH:mm") + " UTC";
 
             var html = Layout(
-                accent: "#FF7A59, #FFD166",
+                accent: "#29788E, #F2A541",
                 icon: "🎯",
                 title: "Te han invitado a Zezame",
                 body: $@"<p style='margin:0 0 16px 0;'><strong>{inviter}</strong> te invita a unirte a la organización <strong>{org}</strong> con el rol <strong>{roleLabel}</strong>.</p>
@@ -35,7 +35,7 @@ namespace Zezame.Api.Email {
 
         public static OutgoingEmail EmailVerification(string to, string userName, string verifyUrl, TimeSpan ttl) {
             var html = Layout(
-                accent: "#22D3EE, #FFD166",
+                accent: "#5BB8CF, #29788E",
                 icon: "✉️",
                 title: "Verifica tu correo",
                 body: $@"<p style='margin:0 0 16px 0;'>¡Hola, <strong>{Enc(userName)}</strong>!</p>
@@ -50,7 +50,7 @@ namespace Zezame.Api.Email {
 
         public static OutgoingEmail PasswordReset(string to, string userName, string resetUrl, TimeSpan ttl) {
             var html = Layout(
-                accent: "#FF7A59, #EF4444",
+                accent: "#29788E, #C62828",
                 icon: "🔐",
                 title: "Restablecer contraseña",
                 body: $@"<p style='margin:0 0 16px 0;'>Hola, <strong>{Enc(userName)}</strong>.</p>
@@ -68,7 +68,7 @@ namespace Zezame.Api.Email {
         public static OutgoingEmail ForgottenTimer(string to, string userName, string elapsed, bool paused, string timerUrl) {
             var what = paused ? "en pausa" : "con el temporizador en marcha";
             var html = Layout(
-                accent: "#FFD166, #FF7A59",
+                accent: "#F2A541, #29788E",
                 icon: "⏰",
                 title: "¿Se te olvidó el temporizador?",
                 body: $@"<p style='margin:0 0 16px 0;'>Hola, <strong>{Enc(userName)}</strong>.</p>
@@ -87,7 +87,7 @@ namespace Zezame.Api.Email {
                 ? "Recibes este correo porque lo tienes activado en Ajustes › Notificaciones. Puedes desactivarlo cuando quieras."
                 : "Es un aviso de seguridad de tu cuenta: te lo enviamos siempre. Si no has sido tú, cambia tu contraseña.";
             var html = Layout(
-                accent: "#FF7A59, #FFB85C",
+                accent: "#29788E, #5BB8CF",
                 icon: "🔔",
                 title: title,
                 body: $@"<p style='margin:0 0 16px 0;'>Hola, <strong>{Enc(userName)}</strong>.</p>
@@ -118,24 +118,24 @@ namespace Zezame.Api.Email {
             return $@"<!DOCTYPE html>
 <html lang='es'>
 <head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>{Enc(title)}</title></head>
-<body style='margin:0;padding:0;background-color:#f7f7f7;font-family:-apple-system,BlinkMacSystemFont,""Segoe UI"",Roboto,Helvetica,Arial,sans-serif;'>
-  <table width='100%' cellpadding='0' cellspacing='0' border='0' style='background-color:#f7f7f7;padding:40px 20px;'>
+<body style='margin:0;padding:0;background-color:#f4f9fa;font-family:-apple-system,BlinkMacSystemFont,""Segoe UI"",Roboto,Helvetica,Arial,sans-serif;'>
+  <table width='100%' cellpadding='0' cellspacing='0' border='0' style='background-color:#f4f9fa;padding:40px 20px;'>
     <tr><td align='center'>
       <table width='100%' cellpadding='0' cellspacing='0' border='0' style='max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.05);'>
         <tr><td style='height:6px;background-image:linear-gradient(to right, {accent});'></td></tr>
         <tr><td align='center' style='padding:40px 20px 20px 20px;'>
-          <div style='background-color:#FFF5F2;width:64px;height:64px;border-radius:16px;line-height:64px;font-size:32px;margin:0 auto 20px auto;'>{icon}</div>
+          <div style='background-color:#E8F3F6;width:64px;height:64px;border-radius:16px;line-height:64px;font-size:32px;margin:0 auto 20px auto;'>{icon}</div>
           <h1 style='margin:0;color:#1a1a1a;font-size:24px;font-weight:700;'>{Enc(title)}</h1>
         </td></tr>
         <tr><td style='padding:0 40px 30px 40px;color:#4a4a4a;font-size:16px;line-height:1.6;'>
           {body}
           <table width='100%' cellpadding='0' cellspacing='0' border='0' style='margin:30px 0;'>
             <tr><td align='center'>
-              <a href='{safeUrl}' style='display:inline-block;background-image:linear-gradient(to right, #FF7A59, #FFB85C);background-color:#FF7A59;color:#ffffff;text-decoration:none;font-weight:600;font-size:16px;padding:14px 32px;border-radius:12px;'>{Enc(buttonLabel)}</a>
+              <a href='{safeUrl}' style='display:inline-block;background-image:linear-gradient(to right, #29788E, #2E849C);background-color:#29788E;color:#ffffff;text-decoration:none;font-weight:600;font-size:16px;padding:14px 32px;border-radius:12px;'>{Enc(buttonLabel)}</a>
             </td></tr>
           </table>
           <p style='margin:0 0 10px 0;font-size:14px;color:#888888;'>Si el botón no funciona, copia este enlace en tu navegador:</p>
-          <p style='margin:0 0 20px 0;font-size:12px;color:#FF7A59;word-break:break-all;'>{safeUrl}</p>
+          <p style='margin:0 0 20px 0;font-size:12px;color:#29788E;word-break:break-all;'>{safeUrl}</p>
           <p style='margin:0;font-size:14px;color:#888888;'>{footnote}</p>
         </td></tr>
       </table>

@@ -15,7 +15,8 @@ describe('Cumpleaños en Ajustes (BL-38)', () => {
     http.expectOne(url).flush({ ...saved, consentAt: saved.month ? '2026-01-01T00:00:00Z' : null });
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const button = (text: string) => Array.from(el.querySelectorAll('button')).find((b) => b.textContent!.includes(text));
+    const button = (text: string) =>
+      Array.from(el.querySelectorAll('button')).find((b) => (b.getAttribute('aria-label') ?? b.textContent!).includes(text));
     return { fixture, el, button, component: fixture.componentInstance };
   }
 
@@ -38,6 +39,9 @@ describe('Cumpleaños en Ajustes (BL-38)', () => {
     fixture.detectChanges();
     expect(el.querySelector('[role="status"]')!.textContent).toContain('el 7 de marzo');
     expect(button('Quitar mi cumpleaños')).toBeDefined();
+    // Guardado y sin cambios: ni botón de guardar ni casilla.
+    expect(button('Guardar cumpleaños')).toBeUndefined();
+    expect(el.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
   it('ajusta el día al cambiar a un mes más corto y permite el 29 de febrero', () => {

@@ -26,10 +26,10 @@ const PLAN_FEATURES: Record<PlanCode, string[]> = {
 };
 
 const STATUS_INFO: Record<SubscriptionStatus, { label: string; classes: string }> = {
-  Active: { label: 'Activa', classes: 'bg-emerald-100 text-emerald-700' },
+  Active: { label: 'Activa', classes: 'bg-success/10 text-success' },
   Trialing: { label: 'En prueba', classes: 'bg-cyan/15 text-foreground' },
-  PastDue: { label: 'Pago pendiente', classes: 'bg-yellow/20 text-amber-700' },
-  Incomplete: { label: 'Incompleta', classes: 'bg-yellow/20 text-amber-700' },
+  PastDue: { label: 'Pago pendiente', classes: 'bg-yellow/20 text-warning' },
+  Incomplete: { label: 'Incompleta', classes: 'bg-yellow/20 text-warning' },
   Canceled: { label: 'Cancelada', classes: 'bg-muted text-muted-foreground' },
 };
 

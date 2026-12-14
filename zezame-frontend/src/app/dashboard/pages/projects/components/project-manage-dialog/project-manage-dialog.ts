@@ -2,14 +2,16 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, EventEmitter, inject, Input, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Loader2, Plus } from 'lucide-angular';
-import { Project, User, UserOrgDto } from '../../../../../core/models';
+import { Project, UpdateProjectRequest, UserOrgDto } from '../../../../../core/models';
+import { apiErrorMessage } from '../../../../../core/api-error';
+import { DatePicker } from '../../../../../shared/form-controls';
 import { ProjectService } from 'services/project.service';
 import { UserService } from 'services/user.service';
 import { UserAvatar } from '../../../../../shared/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-project-manage-dialog',
-  imports: [CommonModule, FormsModule, LucideAngularModule, UserAvatar],
+  imports: [CommonModule, FormsModule, LucideAngularModule, UserAvatar, DatePicker],
   templateUrl: './project-manage-dialog.html',
   styleUrl: './project-manage-dialog.scss',
 })
@@ -26,19 +28,28 @@ export class ProjectManageDialog {
   selectedStatus = signal<'Active' | 'Paused' | 'Completed'>('Active');
   editableName = signal('');
   editableDescription = signal('');
+  /** Fecha de finalización en formato YYYY-MM-DD ('' = sin fecha). */
+  editableDeadline = signal('');
+  error = signal<string | null>(null);
   members = signal<UserOrgDto[]>([]);
   availableUsers = signal<UserOrgDto[]>([]);
   searchUser = signal('');
   saving = signal(false);
 
   statuses = [
-    { value: 'Active', label: 'Activo', color: 'bg-lime/20 text-lime border-lime/30' },
-    { value: 'Paused', label: 'Pausado', color: 'bg-yellow/20 text-yellow border-yellow/30' },
-    { value: 'Completed', label: 'Completado', color: 'bg-cyan/20 text-cyan border-cyan/30' },
+    { value: 'Active', label: 'Activo', color: 'bg-success/10 text-success border-success/30' },
+    { value: 'Paused', label: 'Pausado', color: 'bg-yellow/20 text-warning border-yellow/40' },
+    { value: 'Completed', label: 'Completado', color: 'bg-cyan/15 text-coral border-cyan/30' },
   ];
 
+  /** Sin permiso, el diálogo solo muestra el proyecto (la API rechazaría los cambios). */
+  get canManage(): boolean {
+    return this.project?.canManage ?? false;
+  }
+
   ngOnInit(): void {
-    this.loadAvailableUsers();
+    // La lista de la organización solo hace falta para añadir miembros.
+    if (this.canManage) this.loadAvailableUsers();
   }
 
   ngOnChanges(): void {
@@ -46,6 +57,9 @@ export class ProjectManageDialog {
       this.selectedStatus.set(this.project.status as any);
       this.editableName.set(this.project.name);
       this.editableDescription.set(this.project.description || '');
+      this.editableDeadline.set(this.project.deadline?.slice(0, 10) ?? '');
+      this.error.set(null);
+      if (this.canManage && this.availableUsers().length === 0) this.loadAvailableUsers();
       this.loadMembers();
     }
   }
@@ -113,13 +127,22 @@ export class ProjectManageDialog {
 
   // Guardar cambios
   save(): void {
-    if (!this.project) return;
+    if (!this.project || !this.canManage) return;
+    const name = this.editableName().trim();
+    if (!name) {
+      this.error.set('El proyecto necesita un nombre.');
+      return;
+    }
     this.saving.set(true);
+    this.error.set(null);
 
-    const payload = {
-      name: this.editableName(),
+    const deadline = this.editableDeadline();
+    const payload: UpdateProjectRequest = {
+      name,
       description: this.editableDescription(),
       status: this.selectedStatus(),
+      deadline: deadline ? new Date(deadline).toISOString() : null,
+      clearDeadline: !deadline,
     };
 
     this.projectService.update(this.project.id, payload).subscribe({
@@ -128,7 +151,10 @@ export class ProjectManageDialog {
         this.updated.emit(updated);
         this.close();
       },
-      error: () => this.saving.set(false),
+      error: (err) => {
+        this.error.set(apiErrorMessage(err, 'No se pudieron guardar los cambios.'));
+        this.saving.set(false);
+      },
     });
   }
 

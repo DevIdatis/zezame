@@ -24,13 +24,13 @@ import {
   isTwoFactorChallenge,
 } from '../../core/models';
 import { roleName } from '../../core/organizations';
-import { AsyncPipe } from '@angular/common';
+import { AsyncPipe, NgClass } from '@angular/common';
 import { PasswordInput, PasswordMatch, passwordsMatch, strongPassword } from '../../shared/password-input/password-input';
 import { ErrorModalService } from '../../core/services/error-modal.service';
 
 @Component({
   selector: 'app-login-register',
-  imports: [FormsModule, ReactiveFormsModule, LucideAngularModule, AsyncPipe, PasswordInput, PasswordMatch],
+  imports: [FormsModule, ReactiveFormsModule, LucideAngularModule, AsyncPipe, NgClass, PasswordInput, PasswordMatch],
   templateUrl: './login-register.html',
   styleUrl: './login-register.scss',
 })
@@ -107,7 +107,7 @@ export class LoginRegister implements OnChanges {
         organizationName: v.organizationName ?? '',
       };
       this.auth.register(body).subscribe({
-        next: () => this.router.navigate(['/dashboard']),
+        next: () => this.enterApp(),
         error: (e) =>
           this.errorModal.open({
             title: 'No se pudo crear la cuenta',
@@ -147,6 +147,15 @@ export class LoginRegister implements OnChanges {
       this.focusCode();
       return;
     }
+    this.enterApp();
+  }
+
+  /**
+   * Sesión iniciada: cierra el modal (vaciando el formulario, también la contraseña) y entra.
+   * Si se quedaba abierto, volvía a salir con los datos escritos al cerrar sesión.
+   */
+  private enterApp(): void {
+    this.closeModal();
     this.router.navigate(['/dashboard']);
   }
 
@@ -163,10 +172,7 @@ export class LoginRegister implements OnChanges {
     }
     this.codeError = '';
     this.auth.loginTwoFactor(this.challenge, code).subscribe({
-      next: () => {
-        this.challenge = null;
-        this.router.navigate(['/dashboard']);
-      },
+      next: () => this.enterApp(),
       error: (e) => {
         const message: string = e.error?.message ?? 'Revisa tu conexión e inténtalo de nuevo.';
         // Reto caducado o bloqueo: hay que volver a la contraseña.

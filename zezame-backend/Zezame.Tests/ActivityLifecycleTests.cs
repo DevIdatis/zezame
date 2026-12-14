@@ -43,8 +43,8 @@ namespace Zezame.Tests {
             Assert.False(string.IsNullOrEmpty(task.GetProperty("assignedToName").GetString()));
             Assert.Equal("Campaña Ñandú", task.GetProperty("projectName").GetString());
 
-            // La empleada no crea tareas, pero ve las del proyecto.
-            AssertStatus(HttpStatusCode.Forbidden, await s.Employee.Client.PostAsJsonAsync("/api/activities", new { name = "X", projectId = s.ProjectId }));
+            // La empleada no crea tareas para otras personas (BL-19: solo para sí), y ve las del proyecto.
+            AssertStatus(HttpStatusCode.Forbidden, await s.Employee.Client.PostAsJsonAsync("/api/activities", new { name = "X", projectId = s.ProjectId, assignedToId = s.Colleague.UserId }));
             var list = await Body(await s.Employee.Client.GetAsync($"/api/activities/by-project/{s.ProjectId}"));
             Assert.Equal(1, list.GetArrayLength());
 
@@ -72,6 +72,29 @@ namespace Zezame.Tests {
             // La persona asignada no edita ni borra: solo cambia el estado.
             AssertStatus(HttpStatusCode.Forbidden, await s.Colleague.Client.PutAsJsonAsync($"/api/activities/{id}", new { name = "Otro" }));
             AssertStatus(HttpStatusCode.Forbidden, await s.Colleague.Client.DeleteAsync($"/api/activities/{id}"));
+        }
+
+        [Fact]
+        public async Task A_member_creates_tasks_for_herself_but_not_outside_her_projects() {
+            var s = await ScenarioAsync();
+
+            // BL-19: desde el temporizador, una empleada del proyecto crea su tarea (sin asignar → para ella).
+            var own = await CreateTaskAsync(s.Employee, s.ProjectId, "Preparar el informe");
+            Assert.Equal(s.Employee.UserId, own.GetProperty("assignedToId").GetGuid());
+            var explicitSelf = await CreateTaskAsync(s.Employee, s.ProjectId, "Revisar textos", s.Employee.UserId);
+            Assert.Equal(s.Employee.UserId, explicitSelf.GetProperty("assignedToId").GetGuid());
+            var mine = await Body(await s.Employee.Client.GetAsync("/api/activities/my"));
+            Assert.Equal(2, mine.GetArrayLength());
+
+            // Puede cambiar el estado de la suya, pero no editarla ni borrarla (eso es de quien gestiona).
+            var id = own.GetProperty("id").GetGuid();
+            await EnsureOk(await s.Employee.Client.PatchAsJsonAsync($"/api/activities/{id}/status", new { status = "Done" }));
+            AssertStatus(HttpStatusCode.Forbidden, await s.Employee.Client.DeleteAsync($"/api/activities/{id}"));
+
+            // Fuera de sus proyectos, nada: ni se confirma que el proyecto exista.
+            var other = await Body(await s.Owner.Client.PostAsJsonAsync("/api/projects", new { name = "Privado" }));
+            var otherId = other.GetProperty("id").GetGuid();
+            AssertStatus(HttpStatusCode.NotFound, await s.Employee.Client.PostAsJsonAsync("/api/activities", new { name = "X", projectId = otherId }));
         }
 
         [Fact]

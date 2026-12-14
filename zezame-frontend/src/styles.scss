@@ -8,47 +8,57 @@
 /* Variables y modo oscuro */
 @layer base {
   :root {
-    --background: 45 100% 98%;
-    --foreground: 240 20% 10%;
+    /* Paleta «Petróleo + ámbar», a partir del pie de idatis.org (#2E849C). Los nombres de los
+       tokens (coral, yellow, cyan, lime) se mantienen para no tocar cada plantilla:
+       coral = petróleo, yellow = ámbar, cyan = turquesa claro, lime = verde. */
+    --background: 190 40% 97%;
+    --foreground: 200 30% 12%;
 
-    --card: 0 0% 93%;
-    --card-foreground: 240 20% 10%;
+    --card: 195 20% 94%;
+    --card-foreground: 200 30% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 240 20% 10%;
+    --popover-foreground: 200 30% 12%;
 
-    --primary: 16 90% 60%;
+    --primary: 193 55% 36%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 180 70% 50%;
+    --secondary: 192 55% 58%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 45 30% 92%;
-    --muted-foreground: 240 10% 40%;
+    --muted: 195 25% 91%;
+    --muted-foreground: 200 12% 38%;
 
-    --accent: 50 100% 55%;
-    --accent-foreground: 240 20% 10%;
+    --accent: 34 87% 60%;
+    --accent-foreground: 200 30% 12%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    /* Rojo para errores y acciones peligrosas (borrar, dar de baja, suspender). */
+    --destructive: 0 70% 46%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 45 20% 78%;
-    --input: 45 20% 88%;
-    --ring: 16 90% 60%;
+    --border: 195 18% 80%;
+    --input: 195 20% 88%;
+    --ring: 193 55% 36%;
 
     --radius: 1rem;
 
     /* Colores custom */
-    --coral: 16 90% 60%;
-    --coral-light: 16 95% 75%;
-    --cyan: 180 70% 50%;
-    --cyan-light: 180 80% 70%;
-    --yellow: 50 100% 55%;
-    --purple: 270 70% 60%;
-    --lime: 85 70% 50%;
+    --coral: 193 55% 36%;
+    --coral-light: 193 45% 62%;
+    --brand-start: 193 55% 34%;
+    --brand-end: 193 50% 43%;
+    --overlay: 200 45% 6%;
+    --success: 152 55% 28%;
+    --warning: 30 80% 32%;
+    --cyan: 192 55% 52%;
+    --cyan-light: 192 60% 72%;
+    --yellow: 34 87% 58%;
+    --purple: 210 50% 42%; /* azul profundo, acompaña al petróleo */
+    --lime: 150 40% 42%;
 
     /* Gradientes */
-    --gradient-primary: linear-gradient(135deg, hsl(var(--coral)) 0%, hsl(var(--yellow)) 100%);
+    /* Botón principal y textos destacados: petróleo (sin mezclar con el ámbar, que da grises). */
+    --gradient-primary: linear-gradient(135deg, hsl(var(--brand-start)) 0%, hsl(var(--brand-end)) 100%);
     --gradient-secondary: linear-gradient(135deg, hsl(var(--cyan)) 0%, hsl(var(--purple)) 100%);
     --gradient-fun: linear-gradient(
       135deg,
@@ -56,12 +66,12 @@
       hsl(var(--purple)) 50%,
       hsl(var(--cyan)) 100%
     );
-    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(45 50% 98%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(190 40% 98%) 100%);
 
     /* Sombras */
     --shadow-soft: 0 4px 20px -4px hsl(var(--coral) / 0.2);
     --shadow-glow: 0 0 40px -10px hsl(var(--coral) / 0.4);
-    --shadow-card: 0 10px 40px -15px hsl(240 20% 10% / 0.1);
+    --shadow-card: 0 10px 40px -15px hsl(200 30% 12% / 0.1);
 
     /* Sidebar */
     --sidebar-background: 0 0% 98%;
@@ -75,42 +85,47 @@
   }
 
   .dark {
-    --background: 240 15% 8%;
-    --foreground: 45 20% 95%;
+    --background: 195 40% 9%;
+    --foreground: 190 20% 95%;
 
-    --card: 240 15% 12%;
-    --card-foreground: 45 20% 95%;
+    --card: 195 30% 13%;
+    --card-foreground: 190 20% 95%;
 
-    --popover: 240 15% 12%;
-    --popover-foreground: 45 20% 95%;
+    --popover: 195 30% 13%;
+    --popover-foreground: 190 20% 95%;
 
-    --primary: 16 90% 60%;
+    --primary: 193 55% 52%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 180 70% 50%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 192 58% 64%;
+    --secondary-foreground: 195 40% 9%;
 
-    --muted: 240 15% 18%;
-    --muted-foreground: 45 12% 68%;
+    --muted: 195 25% 18%;
+    --muted-foreground: 195 12% 68%;
 
-    --accent: 50 100% 55%;
-    --accent-foreground: 240 20% 10%;
+    --accent: 36 90% 64%;
+    --accent-foreground: 200 30% 12%;
 
-    --destructive: 0 72% 55%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 80% 66%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 240 14% 24%;
-    --input: 240 14% 24%;
-    --ring: 16 90% 62%;
+    --border: 195 20% 24%;
+    --input: 195 20% 24%;
+    --ring: 193 55% 55%;
 
-    /* Colores custom más vivos para que destaquen sobre el fondo oscuro */
-    --coral: 14 92% 64%;
-    --coral-light: 16 95% 75%;
-    --cyan: 180 74% 56%;
-    --cyan-light: 180 82% 70%;
-    --yellow: 48 96% 62%;
-    --purple: 270 80% 72%;
-    --lime: 84 66% 58%;
+    /* Colores custom más claros para que destaquen sobre el fondo oscuro */
+    --coral: 193 55% 55%;
+    --coral-light: 192 58% 70%;
+    --brand-start: 193 55% 38%;
+    --brand-end: 193 52% 46%;
+    --overlay: 200 45% 3%;
+    --success: 150 45% 60%;
+    --warning: 36 90% 64%;
+    --cyan: 192 58% 64%;
+    --cyan-light: 192 62% 76%;
+    --yellow: 36 90% 64%;
+    --purple: 208 60% 68%;
+    --lime: 150 42% 58%;
 
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
@@ -256,7 +271,8 @@
 
   .btn-danger {
     @apply px-6 py-3 rounded-xl font-semibold text-destructive-foreground transition-all duration-300;
-    background-image: linear-gradient(135deg, hsl(var(--destructive)) 0%, hsl(var(--coral)) 100%);
+    background-color: hsl(var(--destructive));
+    background-image: linear-gradient(135deg, hsl(var(--destructive)) 0%, hsl(var(--destructive) / 0.82) 100%);
     box-shadow: 0 4px 20px -4px hsl(var(--destructive) / 0.35);
   }
 
@@ -386,6 +402,17 @@
 *::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--coral) / 0.6);
   background-clip: content-box;
+}
+
+/*
+ * Con un diálogo modal abierto (aria-modal) o el menú móvil, la página de fondo no se desplaza.
+ * scrollbar-gutter reserva el hueco de la barra para que el contenido no salte al abrirlo.
+ */
+html {
+  scrollbar-gutter: stable;
+}
+html:has([aria-modal='true'], [data-scroll-lock]) {
+  overflow: hidden;
 }
 
 /* Contenedor con scroll vertical y desvanecido superior/inferior sutil */

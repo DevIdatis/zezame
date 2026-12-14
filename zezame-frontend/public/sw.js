@@ -8,10 +8,10 @@
  *    iconos, para que la app instalada arranque rápido.
  * Para retirarlo en caliente: publicar un sw.js que llame a self.registration.unregister().
  */
-const VERSION = 'v1';
+const VERSION = 'v3'; // v2: colores de IDATIS · v3: logo nuevo
 const STATIC_CACHE = `zezame-static-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
-const PRECACHE = [OFFLINE_URL, '/icons/icon-192.png', '/favicon.ico'];
+const PRECACHE = [OFFLINE_URL, '/icons/icon-192.png', '/favicon.ico', '/logo.svg'];
 const MAX_ENTRIES = 150;
 // main-ABCD1234.js, chunk-ABCD1234.js, styles-ABCD1234.css, media/fuente-ABCD1234.woff2…
 const HASHED = /-[A-Z0-9]{8}\.(?:js|css|woff2?|ttf|png|jpe?g|svg|webp)$/;

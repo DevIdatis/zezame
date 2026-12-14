@@ -5,7 +5,6 @@ import { ProjectTasksDialog } from './project-tasks-dialog';
 import { ActivityService } from '../../../../../core/services/activity.service';
 import { ProjectService } from 'services/project.service';
 import { AuthService } from 'services/auth.service';
-import { AuthorizationService } from 'services/authorization.service';
 import { ACTIVITY_STATUS_LABELS, Activity, Project } from '../../../../../core/models';
 
 const project = { id: 'p1', name: 'Campaña', emoji: null } as Project;
@@ -29,11 +28,11 @@ describe('ProjectTasksDialog', () => {
         { provide: ActivityService, useValue: activities },
         { provide: ProjectService, useValue: { getProjectMembers: () => of([{ id: 'u2', fullName: 'Lucía Peñalver' }]) } },
         { provide: AuthService, useValue: { currentUser$: new BehaviorSubject({ id: 'me' }) } },
-        { provide: AuthorizationService, useValue: { hasMinimumRole: () => manager } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ProjectTasksDialog);
-    fixture.componentRef.setInput('project', project);
+    // Lo que puede hacer cada persona viene en el proyecto (canManage).
+    fixture.componentRef.setInput('project', { ...project, canManage: manager });
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
   }
@@ -92,7 +91,7 @@ describe('ProjectTasksDialog', () => {
     expect(c.error()).toContain('estimación');
   });
 
-  it('un empleado solo cambia el estado de sus tareas y no ve editar ni borrar', async () => {
+  it('un empleado solo cambia el estado de sus tareas, no ve editar ni borrar, y crea las suyas (BL-19)', async () => {
     manager = false;
     await setup([task({ id: 'mine', name: 'Mía', assignedToId: 'me' }), task({ id: 'other', name: 'Ajena', assignedToId: 'u2' })]);
     const el = fixture.nativeElement as HTMLElement;
@@ -100,6 +99,12 @@ describe('ProjectTasksDialog', () => {
     expect(el.querySelector('[role=combobox][aria-label="Estado de Ajena"]')).toBeNull();
     expect(el.querySelector('[aria-label^="Editar"]')).toBeNull();
     expect(el.querySelector('[aria-label^="Borrar"]')).toBeNull();
-    expect(text()).not.toContain('Nueva tarea');
+    // BL-19: puede crear tareas, que se le asignan a ella (sin elegir persona).
+    expect(text()).toContain('Nueva tarea');
+    const c = fixture.componentInstance;
+    c.startNew();
+    fixture.detectChanges();
+    expect(text()).toContain('Se asignará a ti.');
+    expect(el.querySelector('#task-assignee')).toBeNull();
   });
 });

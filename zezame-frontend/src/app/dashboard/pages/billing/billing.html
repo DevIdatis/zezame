@@ -12,9 +12,9 @@
       class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
       [class]="
         b.kind === 'success'
-          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+          ? 'bg-success/10 text-success border border-success/30'
           : b.kind === 'error'
-            ? 'bg-coral/10 text-coral border border-coral/30'
+            ? 'bg-destructive/10 text-destructive border border-destructive/30'
             : 'bg-cyan/10 text-foreground border border-cyan/30'
       "
       [attr.role]="b.kind === 'error' ? 'alert' : 'status'"
@@ -55,7 +55,7 @@
   } @else if (subscription(); as sub) {
     @if (fallbackToFree()) {
       <div class="flex gap-3 rounded-xl bg-yellow/15 border border-yellow/40 px-4 py-3 text-sm" role="status">
-        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-amber-600"></lucide-icon>
+        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-warning"></lucide-icon>
         <p>
           Tu suscripción al plan <strong>{{ sub.plan.name }}</strong> está
           <strong>{{ statusInfo[sub.status].label.toLowerCase() }}</strong>. Mientras tanto se aplican las condiciones del
@@ -64,8 +64,8 @@
       </div>
     }
     @if (sub.usage.overLimit) {
-      <div class="flex gap-3 rounded-xl bg-coral/10 border border-coral/30 px-4 py-3 text-sm" role="status">
-        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-coral"></lucide-icon>
+      <div class="flex gap-3 rounded-xl bg-destructive/10 border border-destructive/30 px-4 py-3 text-sm" role="status">
+        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-destructive"></lucide-icon>
         <p>
           Tienes {{ sub.usage.activeUsers }} usuarios activos y tu plan incluye {{ sub.usage.limit }} plazas. Nadie pierde
           el acceso, pero no podrás invitar ni reactivar usuarios hasta ampliar el plan o desactivar a alguien.
@@ -99,7 +99,7 @@
             }
           </p>
           @if (sub.cancelAtPeriodEnd) {
-            <p class="text-sm text-amber-700">
+            <p class="text-sm text-warning">
               Has cancelado la suscripción: al terminar el periodo pasarás al plan Gratis.
             </p>
           }
@@ -109,7 +109,7 @@
             type="button"
             (click)="openPortal()"
             [disabled]="redirecting() !== null"
-            class="mt-2 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-gradient-to-r from-coral to-yellow text-white font-semibold disabled:opacity-60"
+            class="mt-2 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-gradient-to-r from-brand to-brand-end text-white font-semibold disabled:opacity-60"
           >
             <lucide-icon [img]="icons.ExternalLink" class="w-4 h-4" aria-hidden="true"></lucide-icon>
             {{ redirecting() === 'portal' ? 'Abriendo…' : 'Gestionar suscripción' }}
@@ -141,7 +141,7 @@
           >
             <div
               class="h-full rounded-full transition-all"
-              [class]="seatPercent() >= 100 ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+              [class]="seatPercent() >= 100 ? 'bg-destructive' : 'bg-gradient-to-r from-brand to-brand-end'"
               [style.width.%]="seatPercent()"
             ></div>
           </div>
@@ -188,7 +188,7 @@
           >
             @if (isCurrent(plan)) {
               <span
-                class="absolute -top-3 left-6 text-xs font-semibold px-3 py-1 rounded-full bg-gradient-to-r from-coral to-yellow text-white"
+                class="absolute -top-3 left-6 text-xs font-semibold px-3 py-1 rounded-full bg-gradient-to-r from-brand to-brand-end text-white"
                 >Plan actual</span
               >
             }
@@ -198,7 +198,7 @@
               <span class="text-3xl font-display font-bold">{{ price(plan) }}</span>
               <span class="text-sm text-muted-foreground"> {{ priceSuffix(plan) }}</span>
             </p>
-            <p class="mt-1 text-xs text-emerald-700" [class.min-h-[2rem]]="hasYearly()">
+            <p class="mt-1 text-xs text-success" [class.min-h-[2rem]]="hasYearly()">
               @if (period() === 'Yearly' && yearlySaving(plan) > 0) {
                 Ahorras un {{ yearlySaving(plan) }}% frente al pago mensual
               }
@@ -274,7 +274,7 @@
                   type="button"
                   (click)="checkout(plan)"
                   [disabled]="redirecting() !== null || !!blockedReason()"
-                  class="w-full h-11 rounded-xl font-semibold bg-gradient-to-r from-coral to-yellow text-white disabled:opacity-60 disabled:cursor-not-allowed"
+                  class="w-full h-11 rounded-xl font-semibold bg-gradient-to-r from-brand to-brand-end text-white disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {{ redirecting() === plan.code ? 'Redirigiendo a Stripe…' : 'Contratar ' + plan.name }}
                 </button>

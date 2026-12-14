@@ -26,7 +26,7 @@
             <button type="button" (click)="go('regenerate')" class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted transition-colors">
               Nuevos códigos
             </button>
-            <button type="button" (click)="go('disable')" class="border border-red-500/40 text-red-500 bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-red-500/10 transition-colors">
+            <button type="button" (click)="go('disable')" class="border border-destructive/40 text-destructive bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-destructive/10 transition-colors">
               Desactivar
             </button>
           } @else {
@@ -47,7 +47,7 @@
             <label for="tfa-first" class="text-sm font-medium">Confirma tu contraseña para empezar</label>
             <input id="tfa-first" type="password" autocomplete="current-password" [value]="password()"
               (input)="password.set($any($event.target).value)"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50" />
             <ng-container *ngTemplateOutlet="actions; context: { label: 'Continuar' }" />
           </form>
         }
@@ -65,7 +65,7 @@
               </ol>
               <input id="tfa-first" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"
                 [value]="code()" (input)="code.set($any($event.target).value)"
-                class="w-40 rounded-lg border border-border bg-background px-3 py-2 text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+                class="w-40 rounded-lg border border-border bg-background px-3 py-2 text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-coral/50" />
               <ng-container *ngTemplateOutlet="actions; context: { label: 'Activar' }" />
             </form>
           }
@@ -96,7 +96,7 @@
             </label>
             <div class="flex justify-end">
               <button type="button" (click)="finish()" [disabled]="!saved()"
-                class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold disabled:opacity-50">
+                class="bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold disabled:opacity-50">
                 Hecho
               </button>
             </div>
@@ -108,13 +108,13 @@
               <label for="tfa-first" class="text-sm font-medium">Contraseña</label>
               <input id="tfa-first" type="password" autocomplete="current-password" [value]="password()"
                 (input)="password.set($any($event.target).value)"
-                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+                class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral/50" />
             </div>
             <div class="space-y-1">
               <label for="tfa-code" class="text-sm font-medium">Código de la app (o de recuperación)</label>
               <input id="tfa-code" type="text" autocomplete="one-time-code" maxlength="11" [value]="code()"
                 (input)="code.set($any($event.target).value)"
-                class="w-48 rounded-lg border border-border bg-background px-3 py-2 text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+                class="w-48 rounded-lg border border-border bg-background px-3 py-2 text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-coral/50" />
             </div>
             <ng-container *ngTemplateOutlet="actions; context: { label: 'Desactivar' }" />
           </form>
@@ -125,13 +125,13 @@
             <label for="tfa-first" class="text-sm font-medium">Código de la app</label>
             <input id="tfa-first" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" [value]="code()"
               (input)="code.set($any($event.target).value)"
-              class="block w-40 rounded-lg border border-border bg-background px-3 py-2 text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-cyan/50" />
+              class="block w-40 rounded-lg border border-border bg-background px-3 py-2 text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-coral/50" />
             <ng-container *ngTemplateOutlet="actions; context: { label: 'Generar' }" />
           </form>
         }
       }
       @if (error()) {
-        <p role="alert" class="text-sm text-red-500">{{ error() }}</p>
+        <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
       }
     </div>
   }
@@ -141,7 +141,7 @@
   <div class="flex justify-end gap-2">
     <button type="button" (click)="go('idle')" class="border border-border bg-card px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-muted">Cancelar</button>
     <button type="submit" [disabled]="busy()"
-      class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-1.5 rounded-lg text-sm font-semibold disabled:opacity-50">
+      class="bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white px-4 py-1.5 rounded-lg text-sm font-semibold disabled:opacity-50">
       {{ busy() ? 'Un momento…' : label }}
     </button>
   </div>

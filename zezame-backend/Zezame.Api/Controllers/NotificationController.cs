@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Zezame.Api.Models.DTOs;
 using Zezame.Api.Services;
+using Zezame.Domain.Entities;
 
 namespace Zezame.Api.Controllers {
     [Authorize]
@@ -16,6 +17,20 @@ namespace Zezame.Api.Controllers {
         public async Task<ActionResult<IEnumerable<NotificationDto>>> List()
             => Ok(await _notifications.GetMineAsync(UserGuid()));
 
+        /// <summary>Página de notificaciones (filtros: solo sin leer y tipo).</summary>
+        [HttpGet("page")]
+        public async Task<ActionResult<NotificationPageDto>> Page(
+            [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+            [FromQuery] bool unread = false, [FromQuery] string? category = null) {
+            NotificationCategory? cat = null;
+            if (!string.IsNullOrWhiteSpace(category)) {
+                if (!Enum.TryParse<NotificationCategory>(category, true, out var parsed) || !Enum.IsDefined(parsed))
+                    return BadRequest(new { message = "Tipo de notificación no válido." });
+                cat = parsed;
+            }
+            return Ok(await _notifications.GetPageAsync(UserGuid(), page, pageSize, unread, cat));
+        }
+
         [HttpGet("unread-count")]
         public async Task<ActionResult<int>> UnreadCount()
             => Ok(await _notifications.UnreadCountAsync(UserGuid()));
@@ -24,6 +39,20 @@ namespace Zezame.Api.Controllers {
         public async Task<IActionResult> MarkRead(Guid id) {
             var ok = await _notifications.MarkReadAsync(id, UserGuid());
             return ok ? NoContent() : NotFound();
+        }
+
+        [HttpPatch("{id}/unread")]
+        public async Task<IActionResult> MarkUnread(Guid id) {
+            var ok = await _notifications.MarkUnreadAsync(id, UserGuid());
+            return ok ? NoContent() : NotFound();
+        }
+
+        /// <summary>Marcar como leídas o no leídas, o borrar, varias a la vez.</summary>
+        [HttpPost("bulk")]
+        public async Task<ActionResult<int>> Bulk(NotificationBulkDto dto) {
+            if (dto.Action is not ("read" or "unread" or "delete"))
+                return BadRequest(new { message = "Acción no válida (usa read, unread o delete)." });
+            return Ok(await _notifications.BulkAsync(UserGuid(), dto));
         }
 
         [HttpPost("read-all")]

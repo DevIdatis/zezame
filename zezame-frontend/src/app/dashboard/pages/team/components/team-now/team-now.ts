@@ -13,6 +13,7 @@ import { SignalRService } from '../../../../../core/services/signalR.service';
  */
 @Component({
   selector: 'app-team-now',
+  host: { class: 'block' },
   imports: [LucideAngularModule],
   template: `
     <section class="bg-card/80 backdrop-blur-sm border border-border rounded-2xl p-5" aria-labelledby="team-now-title">
@@ -39,7 +40,7 @@ import { SignalRService } from '../../../../../core/services/signalR.service';
       </div>
 
       @if (error()) {
-        <p class="text-sm text-coral">{{ error() }}</p>
+        <p class="text-sm text-destructive">{{ error() }}</p>
       } @else if (people().length === 0 && !loading()) {
         <p class="text-sm text-muted-foreground">No hay personas que puedas ver.</p>
       } @else {
@@ -127,9 +128,9 @@ export class TeamNow implements OnInit, OnDestroy {
   badge(p: TeamStatus) {
     switch (p.state) {
       case 'working':
-        return { icon: Activity, bg: 'bg-lime/15', fg: 'text-emerald-700' };
+        return { icon: Activity, bg: 'bg-lime/15', fg: 'text-success' };
       case 'paused':
-        return { icon: Coffee, bg: 'bg-yellow/20', fg: 'text-amber-700' };
+        return { icon: Coffee, bg: 'bg-yellow/20', fg: 'text-warning' };
       default:
         return { icon: Moon, bg: 'bg-muted', fg: 'text-muted-foreground' };
     }

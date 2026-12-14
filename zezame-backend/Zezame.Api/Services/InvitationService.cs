@@ -234,7 +234,7 @@ namespace Zezame.Api.Services {
             await notifications.NotifyAsync(invitedBy,
                 "Invitación aceptada ✅",
                 $"{user.FullName} ({user.Email}) se ha unido a tu organización.",
-                NotificationType.Info, NotificationCategory.Team);
+                NotificationType.Info, NotificationCategory.Team, link: "/dashboard/team");
             await notifications.NotifyAsync(user.Id,
                 "¡Bienvenid@ a Zezame! 🎉",
                 $"Ya formas parte de {user.Organization?.Name}. Empieza a fichar tu tiempo.",

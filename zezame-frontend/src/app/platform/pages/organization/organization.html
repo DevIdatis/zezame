@@ -5,7 +5,7 @@
   </a>
 
   @if (notice()) {
-    <div class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm bg-emerald-50 text-emerald-800 border border-emerald-200" role="status">
+    <div class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm bg-success/10 text-success border border-success/30" role="status">
       {{ notice() }}
       <button type="button" (click)="notice.set(null)" class="text-xs font-semibold hover:underline">Cerrar</button>
     </div>
@@ -34,9 +34,9 @@
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-2xl lg:text-3xl font-display font-bold">{{ d.organization.name }}</h1>
           @if (d.organization.isActive) {
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Activa</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-success/10 text-success">Activa</span>
           } @else {
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-coral/10 text-coral">Suspendida</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">Suspendida</span>
           }
         </div>
         <p class="text-sm text-muted-foreground">
@@ -56,7 +56,7 @@
           <button
             type="button"
             (click)="openDialog('suspend')"
-            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl font-semibold text-white bg-coral hover:opacity-90 transition-opacity"
+            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl font-semibold text-white bg-destructive hover:opacity-90 transition-opacity"
           >
             <lucide-icon [img]="icons.PauseCircle" class="w-4 h-4" aria-hidden="true"></lucide-icon> Suspender
           </button>
@@ -64,7 +64,7 @@
           <button
             type="button"
             (click)="openDialog('reactivate')"
-            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl font-semibold text-white bg-gradient-to-r from-coral to-yellow hover:opacity-90 transition-opacity"
+            class="inline-flex items-center gap-2 h-10 px-4 rounded-xl font-semibold text-white bg-gradient-to-r from-brand to-brand-end hover:opacity-90 transition-opacity"
           >
             <lucide-icon [img]="icons.PlayCircle" class="w-4 h-4" aria-hidden="true"></lucide-icon> Reactivar
           </button>
@@ -73,8 +73,8 @@
     </div>
 
     @if (!d.organization.isActive) {
-      <div class="flex gap-3 rounded-xl bg-coral/10 border border-coral/30 px-4 py-3 text-sm" role="status">
-        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-coral" aria-hidden="true"></lucide-icon>
+      <div class="flex gap-3 rounded-xl bg-destructive/10 border border-destructive/30 px-4 py-3 text-sm" role="status">
+        <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-destructive" aria-hidden="true"></lucide-icon>
         <p>Organización suspendida: ninguno de sus usuarios puede iniciar sesión ni usar la aplicación. Sus datos se conservan.</p>
       </div>
     }
@@ -91,14 +91,14 @@
           @if (!d.subscription.plan.isFree) {
             <span
               class="text-xs font-semibold px-2 py-0.5 rounded-full"
-              [class]="d.organization.billed ? 'bg-emerald-50 text-emerald-700' : 'bg-yellow/20 text-amber-700'"
+              [class]="d.organization.billed ? 'bg-success/10 text-success' : 'bg-yellow/20 text-warning'"
             >
               {{ d.organization.billed ? 'Cobrada en Stripe' : 'Asignación manual sin cobro' }}
             </span>
           }
         </div>
         @if (d.subscription.effectivePlan.code !== d.subscription.plan.code) {
-          <p class="text-sm text-amber-700">Ahora se aplican las condiciones de {{ d.subscription.effectivePlan.name }}.</p>
+          <p class="text-sm text-warning">Ahora se aplican las condiciones de {{ d.subscription.effectivePlan.name }}.</p>
         }
         <dl class="grid grid-cols-2 gap-y-2 text-sm">
           <dt class="text-muted-foreground">Plazas</dt>
@@ -160,7 +160,7 @@
                 <td class="px-5 py-3">{{ roleLabel[m.role] ?? m.role }}</td>
                 <td class="px-5 py-3">
                   @if (m.isActive) {
-                    <span class="text-emerald-700">Activo</span>
+                    <span class="text-success">Activo</span>
                   } @else {
                     <span class="text-muted-foreground">Desactivado</span>
                   }
@@ -209,7 +209,7 @@
 <!-- Diálogos -->
 @if (dialog(); as kind) {
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 backdrop-blur-sm p-4"
     (click)="closeDialog()"
     (keydown.escape)="closeDialog()"
   >
@@ -217,11 +217,11 @@
       role="dialog"
       aria-modal="true"
       [attr.aria-labelledby]="'dialog-title'"
-      class="relative w-full max-w-md bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden"
+      class="relative w-full max-w-md bg-popover border border-border/60 rounded-2xl shadow-2xl overflow-hidden"
       (click)="$event.stopPropagation()"
       (submit)="$event.preventDefault(); submit()"
     >
-      <div class="absolute inset-x-0 top-0 h-1.5" [class]="kind === 'suspend' ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"></div>
+      <div class="absolute inset-x-0 top-0 h-1.5" [class]="kind === 'suspend' ? 'bg-destructive' : 'bg-gradient-to-r from-brand to-brand-end'"></div>
       <div class="p-7 space-y-4">
         <div class="flex items-start justify-between gap-4">
           <h2 id="dialog-title" class="text-lg font-display font-semibold">
@@ -250,7 +250,7 @@
           @case ('plan') {
             @if (managedByStripe()) {
               <div class="flex gap-3 rounded-xl bg-yellow/15 border border-yellow/40 px-4 py-3 text-sm" role="status">
-                <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-amber-600" aria-hidden="true"></lucide-icon>
+                <lucide-icon [img]="icons.AlertTriangle" class="w-5 h-5 shrink-0 text-warning" aria-hidden="true"></lucide-icon>
                 <p>Esta organización paga su plan con Stripe. Cambia el plan o cancélalo en Stripe; el cambio llegará aquí automáticamente.</p>
               </div>
             } @else {
@@ -307,7 +307,7 @@
         }
 
         @if (dialogError()) {
-          <p class="text-sm text-coral" role="alert">{{ dialogError() }}</p>
+          <p class="text-sm text-destructive" role="alert">{{ dialogError() }}</p>
         }
 
         <div class="flex justify-end gap-3 pt-2">
@@ -324,7 +324,7 @@
               type="submit"
               [disabled]="busy() || !canSubmit()"
               class="h-10 px-4 rounded-xl font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-              [class]="kind === 'suspend' ? 'bg-coral' : 'bg-gradient-to-r from-coral to-yellow'"
+              [class]="kind === 'suspend' ? 'bg-destructive' : 'bg-gradient-to-r from-brand to-brand-end'"
             >
               @if (busy()) {
                 Procesando…

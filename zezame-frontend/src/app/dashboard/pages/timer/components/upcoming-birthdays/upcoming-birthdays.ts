@@ -8,6 +8,7 @@ import { birthdayLabel } from '../../../settings/components/birthday-settings/bi
 /** BL-38: «Cumpleaños esta semana» en el inicio. No se muestra si no hay ninguno. */
 @Component({
   selector: 'app-upcoming-birthdays',
+  host: { class: 'block' },
   imports: [LucideAngularModule, UserAvatar],
   templateUrl: './upcoming-birthdays.html',
 })

@@ -51,8 +51,8 @@
       <p class="text-sm text-muted-foreground" role="status">Cargando…</p>
     }
     @if (error()) {
-      <p class="text-sm text-coral" role="alert">{{ error() }}</p>
+      <p class="text-sm text-destructive" role="alert">{{ error() }}</p>
     }
-    <p class="text-sm text-lime-700 min-h-5" role="status">{{ status() }}</p>
+    <p class="text-sm text-success min-h-5" role="status">{{ status() }}</p>
   </div>
 </div>

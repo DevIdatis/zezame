@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, isDevMode, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 /** Evento de Chrome/Edge/Android para ofrecer la instalación (no está en los tipos del DOM). */
@@ -8,14 +8,46 @@ export interface BeforeInstallPromptEvent extends Event {
 }
 
 /**
- * BL-39: registra el service worker (public/sw.js). Solo en el navegador y en un contexto
- * seguro (https o localhost); si falla, la web sigue funcionando igual.
+ * BL-39: registra el service worker (public/sw.js). Solo en el navegador, en un contexto
+ * seguro (https o localhost) y en producción; si falla, la web sigue funcionando igual.
+ *
+ * En desarrollo (`ng serve`) no se registra y se retira el que hubiera: los chunks de
+ * desarrollo cambian de contenido sin cambiar de nombre (Vite reescribe sus importaciones con
+ * `?v=hash`), y el service worker los serviría viejos tras reiniciar el servidor: F5 fallaba con
+ * «504 Outdated Optimize Dep» y solo Ctrl+F5 (que salta el service worker) lo arreglaba.
+ * Para probar la PWA en desarrollo (E2E, guía de verificación): `localStorage['zezame:pwa-dev'] = '1'`.
  */
-export function registerServiceWorker(win: Window = window): void {
+export const PWA_DEV_FLAG = 'zezame:pwa-dev';
+
+export function registerServiceWorker(win: Window = window, production = !isDevMode()): void {
   if (!('serviceWorker' in win.navigator) || !win.isSecureContext) return;
+  if (!production && !devOptIn(win)) {
+    unregisterServiceWorkers(win);
+    return;
+  }
   const register = () => win.navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   if (win.document.readyState === 'complete') register();
   else win.addEventListener('load', register, { once: true });
+}
+
+function devOptIn(win: Window): boolean {
+  try {
+    return win.localStorage?.getItem(PWA_DEV_FLAG) === '1';
+  } catch {
+    return false; // almacenamiento bloqueado
+  }
+}
+
+/** Retira los service workers de este origen y borra sus cachés (solo las de Zezame). */
+function unregisterServiceWorkers(win: Window): void {
+  win.navigator.serviceWorker
+    .getRegistrations()
+    .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+    .catch(() => undefined);
+  win.caches
+    ?.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('zezame-')).map((k) => win.caches.delete(k))))
+    .catch(() => undefined);
 }
 
 export type InstallHelp = 'installed' | 'prompt' | 'ios' | 'manual';

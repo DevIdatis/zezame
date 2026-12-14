@@ -17,7 +17,8 @@ describe('AssignActivityDialog («+» del temporizador)', () => {
   let fixture: ComponentFixture<AssignActivityDialog>;
   let c: AssignActivityDialog;
   let activities: jasmine.SpyObj<ActivityService>;
-  let manager = false;
+  // Rol en la organización (null = sin organización).
+  let role: string | null = 'Employee';
   let emitted: AssignSelection[];
 
   async function setup(mine: Activity[], byProject: Record<string, Activity[]>) {
@@ -30,7 +31,7 @@ describe('AssignActivityDialog («+» del temporizador)', () => {
         ...testProviders,
         { provide: ActivityService, useValue: activities },
         { provide: AuthService, useValue: { currentUser$: new BehaviorSubject({ id: 'me' }) } },
-        { provide: AuthorizationService, useValue: { hasMinimumRole: () => manager } },
+        { provide: AuthorizationService, useValue: { getRole: () => role } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AssignActivityDialog);
@@ -48,7 +49,7 @@ describe('AssignActivityDialog («+» del temporizador)', () => {
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  beforeEach(() => (manager = false));
+  beforeEach(() => (role = 'Employee'));
 
   it('muestra mis tareas abiertas y al elegir una asocia su proyecto y su tarea', async () => {
     await setup(
@@ -76,8 +77,7 @@ describe('AssignActivityDialog («+» del temporizador)', () => {
     expect(c.filtered().map((a) => a.name)).toEqual(['Abierta']);
   });
 
-  it('un manager crea una tarea real asignada a sí mismo y queda elegida', async () => {
-    manager = true;
+  it('BL-19: un empleado crea una tarea real asignada a sí mismo y queda elegida', async () => {
     await setup([], { p1: [] });
     activities.create.and.returnValue(of(task({ id: 'n', name: 'Reunión de planning', assignedToId: 'me' })));
     expect(text()).toContain('Nueva tarea en Campaña');
@@ -90,7 +90,8 @@ describe('AssignActivityDialog («+» del temporizador)', () => {
     expect(emitted[0]).toEqual({ projectId: 'p1', activityId: 'n', activityName: 'Reunión de planning' });
   });
 
-  it('un empleado no crea tareas: el texto queda como nota sin tarea', async () => {
+  it('sin organización no se crean tareas: el texto queda como nota sin tarea', async () => {
+    role = null;
     await setup([], { p1: [] });
     fixture.detectChanges();
     expect(text()).not.toContain('Crear tarea');

@@ -355,8 +355,10 @@ def main():
     record("API-TSK-01", "Manager crea una tarea asignada a Employee A", "Manager A", "POST", "/activities", 200, r)
     ta = (r.json or {}).get("id")
     CTXDATA["taskA"] = ta
-    r = ea.req("POST", "/activities", {"name": "x", "projectId": pa})
-    record("API-TSK-02", "Employee intenta crear una tarea", "Employee A", "POST", "/activities", 403, r)
+    # BL-19: un Employee del proyecto crea tareas para sí, pero no se las asigna a otra persona.
+    r = ea.req("POST", "/activities", {"name": "x", "projectId": pa,
+                                       "assignedToId": members['employee2.a@zezame.test']['id']})
+    record("API-TSK-02", "Employee intenta crear una tarea asignada a otra persona", "Employee A", "POST", "/activities", 403, r)
     r = ea.req("GET", "/activities/my")
     record("API-TSK-03", "Employee consulta sus tareas asignadas", "Employee A", "GET", "/activities/my",
            200, r, note=f"{len(r.json or [])} tarea(s)")

@@ -9,7 +9,7 @@
   @if (loading() && items().length === 0) {
     <p class="text-sm text-muted-foreground">Cargando…</p>
   } @else if (error()) {
-    <p class="text-sm text-red-500">{{ error() }}</p>
+    <p class="text-sm text-destructive">{{ error() }}</p>
   } @else if (items().length === 0) {
     <div class="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground">
       No hay correcciones pendientes de revisar.
@@ -66,7 +66,7 @@
             </div>
           }
           @if (rowError()?.id === c.id) {
-            <p class="text-sm text-red-500" role="alert">{{ rowError()!.message }}</p>
+            <p class="text-sm text-destructive" role="alert">{{ rowError()!.message }}</p>
           }
 
           <div class="flex flex-wrap justify-end gap-2">
@@ -78,7 +78,7 @@
                 type="button"
                 (click)="confirmReject(c)"
                 [disabled]="busy() === c.id"
-                class="px-3 py-1.5 rounded-lg text-sm font-semibold text-red-500 border-2 border-red-500/40 hover:bg-red-500/10 disabled:opacity-50"
+                class="px-3 py-1.5 rounded-lg text-sm font-semibold text-destructive border-2 border-destructive/40 hover:bg-destructive/10 disabled:opacity-50"
               >
                 Confirmar rechazo
               </button>
@@ -87,7 +87,7 @@
                 type="button"
                 (click)="startReject(c)"
                 [disabled]="busy() === c.id"
-                class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-semibold text-red-500 border-2 border-red-500/40 hover:bg-red-500/10 disabled:opacity-50"
+                class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-semibold text-destructive border-2 border-destructive/40 hover:bg-destructive/10 disabled:opacity-50"
               >
                 <lucide-icon [img]="icons.X" class="w-4 h-4" aria-hidden="true"></lucide-icon> Rechazar
               </button>
@@ -95,7 +95,7 @@
                 type="button"
                 (click)="approve(c)"
                 [disabled]="busy() === c.id"
-                class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-cyan to-lime text-white hover:opacity-90 disabled:opacity-50"
+                class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-brand to-brand-end text-white hover:opacity-90 disabled:opacity-50"
               >
                 <lucide-icon [img]="icons.Check" class="w-4 h-4" aria-hidden="true"></lucide-icon> Aprobar
               </button>

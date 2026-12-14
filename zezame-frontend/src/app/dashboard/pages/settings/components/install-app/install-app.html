@@ -12,7 +12,7 @@
       </div>
       @switch (pwa.help()) {
         @case ('installed') {
-          <p class="flex items-center gap-2 text-sm text-lime-700">
+          <p class="flex items-center gap-2 text-sm text-success">
             <lucide-icon [img]="icons.CircleCheck" class="w-4 h-4" aria-hidden="true"></lucide-icon>
             Ya estás usando la app instalada.
           </p>
@@ -21,7 +21,7 @@
           <button
             type="button"
             (click)="install()"
-            class="bg-gradient-to-r from-coral to-yellow hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity"
+            class="bg-gradient-to-r from-brand to-brand-end hover:opacity-90 text-white px-4 py-2 rounded-lg font-semibold transition-opacity"
           >
             Instalar la app
           </button>

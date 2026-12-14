@@ -24,6 +24,9 @@ module.exports = {
     'to-cyan',
     'to-yellow',
     'to-lime',
+    'from-purple',
+    'to-purple',
+    'to-amber-500',
     // Colores dinámicos de las tarjetas de estadísticas (bg-{color}/10, text-{color})
     'bg-coral/10',
     'bg-cyan/10',
@@ -33,6 +36,9 @@ module.exports = {
     'text-cyan',
     'text-yellow',
     'text-lime',
+    // Iconos por tipo en la página de notificaciones
+    'bg-purple/10',
+    'text-purple',
   ],
   prefix: '',
   theme: {
@@ -90,6 +96,16 @@ module.exports = {
           DEFAULT: 'hsl(var(--cyan))',
           light: 'hsl(var(--cyan-light))',
         },
+        // Botón principal: degradado de petróleo (oscuro → algo más claro), siempre con texto blanco.
+        brand: {
+          DEFAULT: 'hsl(var(--brand-start))',
+          end: 'hsl(var(--brand-end))',
+        },
+        // Fondo oscuro tras las ventanas (igual en claro y oscuro).
+        overlay: 'hsl(var(--overlay))',
+        // Estados: éxito y aviso (el error es «destructive»). Legibles en claro y en oscuro.
+        success: 'hsl(var(--success))',
+        warning: 'hsl(var(--warning))',
         yellow: 'hsl(var(--yellow))',
         purple: 'hsl(var(--purple))',
         lime: 'hsl(var(--lime))',

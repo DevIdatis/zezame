@@ -12,6 +12,7 @@ type Key = keyof NotificationPreferences;
  */
 @Component({
   selector: 'app-notification-settings',
+  host: { class: 'block' },
   imports: [LucideAngularModule],
   templateUrl: './notification-settings.html',
 })

@@ -21,6 +21,7 @@ export function birthdayLabel(month: number, day: number): string {
  */
 @Component({
   selector: 'app-birthday-settings',
+  host: { class: 'block' },
   imports: [LucideAngularModule, SelectField],
   templateUrl: './birthday-settings.html',
 })
@@ -43,6 +44,12 @@ export class BirthdaySettings implements OnInit {
     return Array.from({ length: max }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
   });
   readonly canSave = computed(() => !!this.month() && !!this.day() && this.consent() && !this.busy());
+  /** Hay un cambio sin guardar: solo entonces aparece el botón «Guardar». */
+  readonly dirty = computed(() => {
+    const s = this.saved();
+    if (!this.month() || !this.day()) return false;
+    return !s || String(s.month) !== this.month() || String(s.day) !== this.day();
+  });
   readonly savedLabel = computed(() => {
     const s = this.saved();
     return s ? birthdayLabel(s.month, s.day) : null;
@@ -84,7 +91,7 @@ export class BirthdaySettings implements OnInit {
       next: () => {
         this.busy.set(false);
         this.saved.set({ month, day });
-        this.status.set(`Guardado: tu equipo verá que cumples años el ${birthdayLabel(month, day)}.`);
+        this.status.set(`Guardado: el ${birthdayLabel(month, day)}.`);
       },
       error: (e) => {
         this.busy.set(false);
