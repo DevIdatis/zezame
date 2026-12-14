@@ -48,17 +48,13 @@
         Sin leer
       </button>
     </div>
-    <label class="sr-only" for="notification-category">Tipo de notificación</label>
-    <select
-      id="notification-category"
-      class="h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-coral/40 sm:w-60"
+    <app-select
+      class="block w-full sm:w-60"
+      ariaLabel="Tipo de notificación"
+      [options]="categoryOptions"
       [value]="category() ?? ''"
-      (change)="setCategory($any($event.target).value)"
-    >
-      @for (c of categories; track c.label) {
-        <option [value]="c.id ?? ''" [selected]="c.id === category()">{{ c.label }}</option>
-      }
-    </select>
+      (valueChange)="setCategory($event)"
+    />
   </div>
 
   @if (error()) {

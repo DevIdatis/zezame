@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { SelectField, type SelectOption } from '../../../shared/form-controls';
 import {
   LucideAngularModule,
   Bell,
@@ -43,7 +44,7 @@ const CATEGORY_META: Record<NotificationCategory, { label: string; icon: LucideI
  */
 @Component({
   selector: 'app-notifications',
-  imports: [LucideAngularModule],
+  imports: [LucideAngularModule, SelectField],
   templateUrl: './notifications.html',
 })
 export class Notifications implements OnInit {
@@ -57,6 +58,8 @@ export class Notifications implements OnInit {
     { id: null, label: 'Todos los tipos' },
     ...(Object.keys(CATEGORY_META) as NotificationCategory[]).map((id) => ({ id, label: CATEGORY_META[id].label })),
   ];
+  // Para el desplegable de la app (app-select): «Todos los tipos» es el valor vacío.
+  readonly categoryOptions: SelectOption[] = this.categories.map((c) => ({ value: c.id ?? '', label: c.label }));
 
   readonly items = signal<AppNotification[]>([]);
   readonly total = signal(0);
